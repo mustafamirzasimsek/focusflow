@@ -32,6 +32,8 @@ Görev takibi, odak sayacı ve önemli tarihler için ayrı araçlar arasında g
 
 Arayüz Türkçe ve İngilizce. Dil değişimi kendi yazdığın görev/notları değiştirmez. Cam efektleri tarayıcı ve cihaza göre değişebilir; desteklenmeyen yerlerde sade yüzey kullanılır.
 
+**Web Pomodoro uyarısı:** Çalışan süre tarayıcı sekmesinin başlığında görünür. Ayarlar → Deneyim → Pomodoro bitiş bildirimi bölümünden izin verirsen, tarayıcı çalışmaya devam ederken başka sekmede de bildirim alabilirsin. Tarayıcı kapalıysa veya işletim sistemi sekmeyi askıya alırsa zil ve bildirim zamanında çalışmayabilir. Web sürümü iPhone Dynamic Island veya Android sistem sayaçlarını kullanmaz.
+
 ## Ekran görüntüleri
 
 | Görev listesi | 24 dilimli Pomodoro | Turlu kronometre | Geri sayım |

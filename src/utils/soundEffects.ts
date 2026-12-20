@@ -90,14 +90,24 @@ export function setSoundPlaybackEnabled(enabled: boolean): void {
 }
 
 export async function playSoundEffect(key: SoundEffectKey, enabled: boolean, preview = false): Promise<boolean> {
-  if (!enabled || !inForeground()) return false;
+  return playCue(key, enabled, preview, false);
+}
+
+/** Only timer expiry can play while a web tab is hidden. Never wakes a suspended browser. */
+export function playWebPomodoroAlarm(key: 'pomodoroDone' | 'breakDone', enabled: boolean): Promise<boolean> {
+  return playCue(key, enabled, false, Platform.OS === 'web');
+}
+
+async function playCue(key: SoundEffectKey, enabled: boolean, preview: boolean, webBackground: boolean): Promise<boolean> {
+  const audible = () => webBackground || inForeground();
+  if (!enabled || !audible()) return false;
   const { source, lengthMs } = SOUNDS[key];
   const isAlert = key === 'pomodoroDone' || key === 'breakDone' || key === 'countdownDone';
   const ticket = gate.request(soundPriority(isAlert, key === 'uiTap', preview), lengthMs);
   if (!ticket) return false;
   if (Platform.OS === 'web') {
     if (preview) await previewUnlock();
-    const played = await webPlayer.play(source, () => ticket.canPlay() && inForeground());
+    const played = await webPlayer.play(source, () => ticket.canPlay() && audible());
     if (played) ticket.played(); else ticket.failed();
     return played;
   }

@@ -62,7 +62,11 @@ import {
   restorePomodoroTimer,
   type PomodoroTimerSnapshot,
 } from '@/utils/pomodoroHelpers';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { playSoundEffect, playWebPomodoroAlarm } from '@/utils/soundEffects';
+import {
+  primeWebPomodoroNotification, showWebPomodoroNotification,
+} from '@/utils/webPomodoroAlert';
+import { formatPomodoroTabTitle, isRecentPomodoroDeadline } from '@/utils/pomodoroAlarmPolicy';
 import { createPomodoroDisplayClock } from '@/utils/pomodoroDisplayClock';
 import { createPomodoroCheckpointQueue, pomodoroCompletionId, NATIVE_POMODORO_KEY } from '@/utils/pomodoroCheckpoint';
 import {
@@ -613,7 +617,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const alreadyLogged = completionLogId !== null && loggedCompletions.current.has(completionLogId);
       if (awardProgress && (!alreadyLogged || recovered)) {
         void triggerSuccessHaptic(hapticsEnabled);
-        if (expectedDeadline !== undefined && Date.now() - expectedDeadline < 2000) {
+        if (Platform.OS !== 'web' && expectedDeadline !== undefined && Date.now() - expectedDeadline < 2000) {
           void playSoundEffect(curPhase === 'odak' ? 'pomodoroDone' : 'breakDone', soundEnabled);
         }
 
@@ -823,6 +827,27 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return () => { active = false; clearInterval(interval); listener.remove(); };
   }, [applyPhaseCompletion, focusRecordsReady, timerCheckpoint, timerJournal, timerReady, todoWriter, todosLoading]);
 
+  const webAlertDeadline = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !isRunning || typeof document === 'undefined') return;
+    const original = document.title || 'Butino';
+    let lastTitle = '';
+    const update = () => {
+      // Don't overwrite a title set by a different route/component.
+      if (lastTitle && document.title !== lastTitle) return;
+      lastTitle = formatPomodoroTabTitle(displayClock.getSnapshot(), original);
+      document.title = lastTitle;
+    };
+    primeWebPomodoroNotification();
+    update();
+    const unsubscribe = displayClock.subscribe(update);
+    return () => {
+      unsubscribe();
+      if (document.title === lastTitle) document.title = original;
+    };
+  }, [displayClock, isRunning]);
+
   useEffect(() => {
     if (!isRunning || !timerReady || !focusRecordsReady || todosLoading) return;
 
@@ -832,6 +857,26 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const nextRemaining = computeRemainingSeconds(target);
       if (nextRemaining <= 0) {
         displayClock.publish(0);
+        if (Platform.OS === 'web' && typeof document !== 'undefined' &&
+          webAlertDeadline.current !== target && isRecentPomodoroDeadline(target)) {
+          webAlertDeadline.current = target;
+          const { phase: expiredPhase, language, soundEnabled } = latestRef.current;
+          const focus = expiredPhase === 'odak';
+          const cue = focus ? 'pomodoroDone' : 'breakDone';
+          const notice = focus ? translateText(language, 'Odak süresi bitti.', 'Focus time is up.')
+            : translateText(language, 'Mola bitti.', 'Break time is up.');
+          if (document.hidden) {
+            void showWebPomodoroNotification(notice, soundEnabled).then((shown) => {
+              if (!shown && webAlertDeadline.current === target &&
+                (endTimestampRef.current === null || endTimestampRef.current === target) &&
+                isRecentPomodoroDeadline(target)) {
+                void playWebPomodoroAlarm(cue, latestRef.current.soundEnabled);
+              }
+            });
+          } else {
+            void playWebPomodoroAlarm(cue, soundEnabled);
+          }
+        }
         completeCurrentPhase(true, target);
       } else {
         displayClock.publish(nextRemaining);

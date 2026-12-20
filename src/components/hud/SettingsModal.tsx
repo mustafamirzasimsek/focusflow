@@ -44,8 +44,60 @@ import { triggerSelectHaptic } from '@/utils/haptics';
 import { playSoundEffect, type SoundEffectKey } from '@/utils/soundEffects';
 import type { MemoryStats } from '@/utils/todoHelpers';
 import { openPrivacyNotice } from '@/utils/legalLinks';
+import { getWebPomodoroNotifications, requestWebPomodoroNotifications } from '@/utils/webPomodoroAlert';
 
 type Section = 'appearance' | 'language' | 'experience' | 'data';
+
+function WebPomodoroNotificationSetting() {
+  const { palette } = useAppTheme();
+  const { t } = useI18n();
+  const [status, setStatus] = useState<ReturnType<typeof getWebPomodoroNotifications>>('unsupported');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const refresh = () => setStatus(getWebPomodoroNotifications());
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+  if (status === 'unsupported') return null;
+  const label = t('Pomodoro bitiş bildirimi', 'Pomodoro finish notification');
+  const detail = status === 'granted'
+    ? t('İzin açık. Tarayıcı uykuya geçerse bildirim gecikebilir.', 'Allowed. If the browser goes to sleep, the alert may be delayed.')
+    : status === 'denied'
+      ? t('İzin kapalı. Tarayıcının site ayarlarından açabilirsin.', 'Blocked. You can allow it in the browser site settings.')
+      : t('Başka bir sekmedeyken, tarayıcı çalışıyorsa bildirim gösterir.', 'Shows an alert in another tab while the browser is running.');
+  const enable = () => {
+    if (busy || status !== 'default') return;
+    setBusy(true);
+    void requestWebPomodoroNotifications().then(setStatus).finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+      <View style={styles.toggleRow}>
+        <View style={styles.toggleMeta}>
+          <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{label}</Text>
+          <Text accessibilityLiveRegion="polite"
+            style={[styles.toggleDesc, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{detail}</Text>
+        </View>
+        {status === 'default' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Pomodoro bildirimlerine izin ver', 'Allow Pomodoro notifications')}
+            disabled={busy} accessibilityState={{ disabled: busy, busy }} onPress={enable}
+            style={({ pressed }) => [styles.motionChoice, {
+              backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
+              borderColor: palette.borderSubtle,
+            }]}>
+            <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
+              {t('İzin ver', 'Allow')}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </>
+  );
+}
+
 
 const SOUND_PREVIEWS: readonly [SoundEffectKey, string, string][] = [
   ['uiTap', 'Tuş sesi', 'Button tap'],
@@ -762,6 +814,7 @@ export function SettingsModal({
                       </Pressable>
                     </React.Fragment>
                   ))}
+                  <WebPomodoroNotificationSetting />
                   <View style={[styles.divider, { backgroundColor: palette.divider }]} />
                   {renderOnboardingEntry('mascot', t('Maskotu değiştir', 'Change mascot'),
                     t('Listenin sol üstünde sana eşlik edecek karakteri seç.', 'Choose the companion in the top corner of your list.'))}

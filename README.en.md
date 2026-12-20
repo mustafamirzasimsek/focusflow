@@ -27,6 +27,8 @@ You can turn a task into a focus session, check how long you have until a deadli
 | **Profile** | Keep your seven-day focus chart visible and review recent sessions. |
 | **Everyday controls** | Smoother bottom navigation, task-swipe feedback, and adjustable sound and vibration. Turkish and English remain available. |
 
+**Web Pomodoro alert:** The remaining time appears in the browser tab title. Allow notifications in Settings → Experience → Pomodoro finish notification to receive an alert while another tab is active and the browser keeps running the app. A closed or suspended browser cannot reliably play the chime or show the alert on time. The web version does not use iPhone Dynamic Island or Android system timers.
+
 ## Screenshots
 
 | Task list | 24-segment Pomodoro | Lap stopwatch | Countdowns |
