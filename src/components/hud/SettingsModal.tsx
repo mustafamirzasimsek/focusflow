@@ -8,6 +8,7 @@ import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Modal,
   Platform,
   Pressable,
@@ -44,6 +45,11 @@ import { triggerSelectHaptic } from '@/utils/haptics';
 import { playSoundEffect, type SoundEffectKey } from '@/utils/soundEffects';
 import type { MemoryStats } from '@/utils/todoHelpers';
 import { openPrivacyNotice } from '@/utils/legalLinks';
+import {
+  enableNativePomodoroAlerts, enableNativePreciseAlarm,
+  getNativePomodoroAlertState, subscribeNativePomodoroAlerts,
+} from '@/utils/nativePomodoroAlert';
+import type { NativePomodoroAlertState } from '@/utils/nativePomodoroAlertTypes';
 import { getWebPomodoroNotifications, requestWebPomodoroNotifications } from '@/utils/webPomodoroAlert';
 
 type Section = 'appearance' | 'language' | 'experience' | 'data';
@@ -91,6 +97,62 @@ function WebPomodoroNotificationSetting() {
             <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
               {t('İzin ver', 'Allow')}
             </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </>
+  );
+}
+
+
+function NativePomodoroNotificationSetting() {
+  const { palette } = useAppTheme();
+  const { t } = useI18n();
+  const [status, setStatus] = useState<NativePomodoroAlertState>('unsupported');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let active = true;
+    const refresh = () => { void getNativePomodoroAlertState().then((next) => { if (active) setStatus(next); }); };
+    refresh();
+    const unsubscribe = subscribeNativePomodoroAlerts(refresh);
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') refresh(); });
+    return () => { active = false; unsubscribe(); subscription.remove(); };
+  }, []);
+  if (status === 'unsupported') return null;
+  const detail = status === 'allowed'
+    ? t('Ekran kapalıyken uyarı cihazın bildirim ayarlarına göre gelir.', 'When the screen locks, alerts follow your device notification settings.')
+    : status === 'approximate'
+      ? t('İzin açık. Kesin alarm izni olmadan bildirim gecikebilir.', 'Notifications are allowed, but may arrive late without exact-alarm access.')
+      : status === 'blocked'
+        ? t('İzin kapalı. Telefonunun Butino bildirim ayarlarından açabilirsin.', 'Blocked. Allow notifications in your phone’s Butino settings.')
+        : t('Ekran kilitliyken de süre bitişinde bildirim al.', 'Get a notification when the timer ends with the screen locked.');
+  const actionLabel = status === 'approximate' ? t('Kesin alarm', 'Exact alarm') : t('İzin ver', 'Allow');
+  const enable = () => {
+    if (busy) return;
+    setBusy(true);
+    const task = status === 'approximate' ? enableNativePreciseAlarm() : enableNativePomodoroAlerts();
+    void task.then(setStatus).finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+      <View style={styles.toggleRow}>
+        <View style={styles.toggleMeta}>
+          <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
+            {t('Pomodoro bitiş bildirimi', 'Pomodoro finish notification')}
+          </Text>
+          <Text accessibilityLiveRegion="polite"
+            style={[styles.toggleDesc, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{detail}</Text>
+        </View>
+        {status === 'ask' || status === 'approximate' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} disabled={busy}
+            accessibilityState={{ disabled: busy, busy }} onPress={enable}
+            style={({ pressed }) => [styles.motionChoice, {
+              backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
+              borderColor: palette.borderSubtle,
+            }]}>
+            <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{actionLabel}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -814,7 +876,7 @@ export function SettingsModal({
                       </Pressable>
                     </React.Fragment>
                   ))}
-                  <WebPomodoroNotificationSetting />
+                  {Platform.OS === 'web' ? <WebPomodoroNotificationSetting /> : <NativePomodoroNotificationSetting />}
                   <View style={[styles.divider, { backgroundColor: palette.divider }]} />
                   {renderOnboardingEntry('mascot', t('Maskotu değiştir', 'Change mascot'),
                     t('Listenin sol üstünde sana eşlik edecek karakteri seç.', 'Choose the companion in the top corner of your list.'))}
