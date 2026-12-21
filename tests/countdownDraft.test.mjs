@@ -53,3 +53,9 @@ test('ordered writes recover after a failure, skip duplicates, and cannot revive
   await Promise.all([first, failed, clear, duplicate]);
   assert.deepEqual(writes.map((s) => s.draft?.title ?? null), ['blocked', null]);
 });
+
+
+test('a special day draft stays selected after the editor is reopened', () => {
+  const specialDay = { ...editor, draft: { ...draft, kind: 'special_day' } };
+  assert.deepEqual(restore(specialDay), specialDay);
+});

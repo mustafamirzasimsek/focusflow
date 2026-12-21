@@ -84,3 +84,12 @@ test('countdown form rejects a new past target but allows renaming an old timer 
   assert.deepEqual(validateCountdownSchedule(clock, null, now, previous), { ok: true, targetMs: previous });
   assert.deepEqual(validateCountdownSchedule({ ...clock, minute: '16' }, null, now, previous), { ok: false, field: 'past' });
 });
+
+
+test('saved special days round-trip together with existing countdown types', () => {
+  const events = [
+    { id: 'birthday', title: 'Doğum günü', kind: 'special_day', targetMs: 1803053100000 },
+    { id: 'legacy', title: 'Önceki kayıt', kind: 'other', targetMs: 1803053400000 },
+  ];
+  assert.deepEqual(readCountdowns(JSON.stringify(events)), events);
+});

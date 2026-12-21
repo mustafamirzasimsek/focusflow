@@ -29,7 +29,8 @@ const STORAGE_KEY = '@butino/countdowns_v1';
 type TimeField = 'hour' | 'minute';
 const timeOrder: readonly TimeField[] = ['hour', 'minute'];
 const kindNames: Record<CountdownKind, [string, string]> = {
-  exam: ['Sınav', 'Exam'], deadline: ['Teslim', 'Deadline'], event: ['Etkinlik', 'Event'], other: ['Diğer', 'Other'],
+  exam: ['Sınav', 'Exam'], deadline: ['Teslim', 'Deadline'], event: ['Etkinlik', 'Event'],
+  special_day: ['Özel gün', 'Special day'], other: ['Diğer', 'Other'],
 };
 const names: Record<TimeField, [string, string]> = { hour: ['Saat', 'Hour'], minute: ['Dakika', 'Minute'] };
 function to12(hour: string): string {

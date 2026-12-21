@@ -1,4 +1,4 @@
-export const COUNTDOWN_KINDS = ['exam', 'deadline', 'event', 'other'] as const;
+export const COUNTDOWN_KINDS = ['exam', 'deadline', 'event', 'special_day', 'other'] as const;
 export type CountdownKind = (typeof COUNTDOWN_KINDS)[number];
 export type CountdownEvent = { id: string; title: string; kind: CountdownKind; targetMs: number };
 export type ClockField = 'day' | 'month' | 'year' | 'hour' | 'minute' | 'second';
