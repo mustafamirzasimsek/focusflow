@@ -53,7 +53,7 @@ function FocusCompleteContent({
   // Yazılar kadran üstlerinden geçtikten sonra gelir.
   const [flies] = useState(dialOnScreen && !motion.reducedMotion);
   const [flight, setFlight] = useState<{ from: DialSpot; to: DialSpot } | 'waiting' | 'done'>(flies ? 'waiting' : 'done');
-  const text = flies ? { from: 0, title: 250, summary: 300, actions: 360 } : { from: 0.55, title: 0, summary: 55, actions: 110 };
+  const text = flies ? { from: 0, title: 290, summary: 330, actions: 380 } : { from: 0.55, title: 0, summary: 55, actions: 110 };
   const land = useCallback(() => setFlight('done'), []);
   const prepareFlight = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
     if (looking.current || flight !== 'waiting') return;

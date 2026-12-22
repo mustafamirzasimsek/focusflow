@@ -44,11 +44,34 @@ export const THEME_STAGE_CSS = `
 let pointer: { x: number; y: number; at: number } | null = null;
 let running: { commit: () => void; stop: () => void } | null = null;
 
-/** Cam geçişi parmağın değdiği yerden açılır; klavyeyle değişirse odaktaki düğmeden. */
+const PRESSABLE = 'button, a, input, [role="button"], [role="tab"], [role="radio"], [role="switch"], [role="checkbox"]';
+
+/**
+ * Cam geçişi parmağın değdiği yerden açılır; klavyeyle değişirse odaktaki düğmeden.
+ * Geçiş sürerken tarayıcı dokunuşu sayfanın fotoğrafına verir ve düğme duymaz. O dokunuş geçişi hemen
+ * bitirir ve parmağın altındaki düğmeye iletilir; tema düğmesine üst üste basmak da işler.
+ */
 export function trackStageOrigin(): (() => void) | undefined {
-  const note = (event: PointerEvent) => { pointer = { x: event.clientX, y: event.clientY, at: performance.now() }; };
-  document.addEventListener('pointerdown', note, { capture: true, passive: true });
-  return () => document.removeEventListener('pointerdown', note, true);
+  let missed = false;
+  const press = (event: PointerEvent) => {
+    pointer = { x: event.clientX, y: event.clientY, at: performance.now() };
+    missed = running !== null && event.target === document.documentElement;
+    if (!missed) return;
+    running?.commit();
+    running?.stop();
+    running = null;
+  };
+  const click = (event: MouseEvent) => {
+    if (!missed || event.target !== document.documentElement) return;
+    missed = false;
+    document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>(PRESSABLE)?.click();
+  };
+  document.addEventListener('pointerdown', press, { capture: true, passive: true });
+  document.addEventListener('click', click, true);
+  return () => {
+    document.removeEventListener('pointerdown', press, true);
+    document.removeEventListener('click', click, true);
+  };
 }
 
 function stageOrigin(width: number, height: number) {

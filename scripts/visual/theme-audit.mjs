@@ -28,6 +28,8 @@ export default async (scene) => {
         await p.js('location.reload()'); await p.sleep(3500 + throttle * 600); await p.tap(tabs[tab], { wait });
         await p.still(`C-${id}-fast`);
         console.log('stored', id, stored);
+        const first = { klasik: 'bios', liquid: 'bios', amber: 'klasik', lilac: 'bios', 'ultra-liquid-light': 'ultra-liquid' }[theme];
+        console.log(`RESULT quick-taps ${id} ${JSON.parse(stored).themeMode === first ? 'ok' : 'LOST ' + JSON.parse(stored).themeMode}`);
       }
     });
   }
