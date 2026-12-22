@@ -1,4 +1,4 @@
-import type { WithSpringConfig } from 'react-native-reanimated';
+import { Easing, type WithSpringConfig } from 'react-native-reanimated';
 import { useAppReducedMotion } from '@/theme/ThemeContext';
 
 /**
@@ -34,9 +34,31 @@ export const MOTION_DURATIONS = {
   pressOut: 150,
   reveal: 240,
   dismiss: 170,
+  select: 170,
+  expand: 250,
+  collapse: 190,
+  roll: 280,
+  reorder: 300,
 } as const;
 
 export type MotionDurationKey = keyof typeof MOTION_DURATIONS;
+
+/**
+ * Ortak hareket eğrileri. Giren öğe hızlı başlar ve yumuşak durur, çıkan öğe hızlanarak gider,
+ * yer değiştiren öğe iki uçta da yumuşar. Yeni bir geçiş kendi eğrisini tanımlamaz, buradan alır.
+ */
+export const MOTION_CURVES = {
+  enter: Easing.bezier(0.22, 1, 0.36, 1),
+  exit: Easing.bezier(0.4, 0, 1, 1),
+  move: Easing.bezier(0.3, 0.1, 0.2, 1),
+} as const;
+
+/** Aynı eğriler, tarayıcının kendi animasyon motoru için. */
+export const MOTION_CURVES_CSS = {
+  enter: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  exit: 'cubic-bezier(0.4, 0, 1, 1)',
+  move: 'cubic-bezier(0.3, 0.1, 0.2, 1)',
+} as const;
 
 /**
  * Parmak takipli kaydırma ve alt çekmece (bottom sheet) eşikleri.

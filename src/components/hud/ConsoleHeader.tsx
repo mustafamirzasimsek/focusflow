@@ -1,14 +1,17 @@
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
   interpolateColor,
+  ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withTiming,
 } from 'react-native-reanimated';
 import {
   SearchPixelIcon,
@@ -19,9 +22,10 @@ import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { MASCOT_OPTIONS } from '@/components/onboarding/mascotChoices';
 import { useMascot } from '@/context/MascotContext';
 import { BevelButton } from '@/components/ui/BevelBox';
+import { RollingText } from '@/components/ui/RollingText';
 import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
-import { useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING } from '@/theme/tokens';
 import { getGreetingTr, type MemoryStats } from '@/utils/todoHelpers';
@@ -36,6 +40,44 @@ interface ConsoleHeaderProps {
 }
 
 const COMPACT_SCROLL_DISTANCE = 56;
+
+/** Günün ilerlemesi: dolgu yeni orana kayar, son görev bitince üstünden bir kez ışık geçer. */
+function DayProgressFill({ ratio, color, sheen, motionActive }: {
+  ratio: number; color: string; sheen: string; motionActive: boolean;
+}) {
+  const { reducedMotion } = useMotionPreference();
+  const still = reducedMotion || !motionActive;
+  const fill = useSharedValue(ratio);
+  const glint = useSharedValue(1);
+  const track = useSharedValue(0);
+  const before = useRef(ratio);
+
+  useEffect(() => {
+    const completedNow = ratio >= 1 && before.current < 1;
+    before.current = ratio;
+    fill.set(still ? ratio : withTiming(ratio, {
+      duration: MOTION_DURATIONS.slow, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
+    }));
+    if (completedNow && !still) {
+      glint.set(0);
+      glint.set(withDelay(MOTION_DURATIONS.normal, withTiming(1, {
+        duration: MOTION_DURATIONS.slow * 2, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never,
+      })));
+    }
+  }, [fill, glint, ratio, still]);
+
+  const fillStyle = useAnimatedStyle(() => ({ width: `${fill.get() * 100}%` }));
+  const glintStyle = useAnimatedStyle(() => ({
+    opacity: glint.get() >= 1 ? 0 : 0.55,
+    transform: [{ translateX: interpolate(glint.get(), [0, 1], [-46, track.get()]) }],
+  }));
+  return (
+    <View style={styles.progressLane} onLayout={(event) => { track.set(event.nativeEvent.layout.width); }}>
+      <Animated.View style={[styles.progressFill, { backgroundColor: color }, fillStyle]} />
+      <Animated.View pointerEvents="none" style={[styles.progressGlint, { backgroundColor: sheen }, glintStyle]} />
+    </View>
+  );
+}
 
 /**
  * Butino Görevler ekranı için editoryal, kaydırmaya duyarlı Grafit / Fildişi üst şerit.
@@ -192,7 +234,6 @@ export function ConsoleHeader({
   const greetingText = getGreetingTr(new Date().getHours(), lang);
   const completionRatio =
     stats.totalCount > 0 ? Math.min(1, Math.max(0, stats.completedCount / stats.totalCount)) : 0;
-  const progressPercent = `${Math.round(completionRatio * 100)}%` as const;
 
   return (
     <Animated.View
@@ -349,30 +390,15 @@ export function ConsoleHeader({
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: progressPercent,
-                    backgroundColor: allCompleted ? palette.success : palette.brand.primary,
-                  },
-                ]}
-              />
+              <DayProgressFill ratio={completionRatio} motionActive={isActive} sheen={palette.bevelLight}
+                color={allCompleted ? palette.success : palette.brand.primary} />
             </View>
 
             <View style={styles.ratioWrap}>
-              <Text
-                style={[
-                  styles.ratioText,
-                  NUMERIC_TEXT_STYLE,
-                  {
-                    color: allCompleted ? palette.success : palette.ink,
-                    fontFamily: FONTS.numeric,
-                  },
-                ]}
-              >
-                {stats.completedCount}/{stats.totalCount}
-              </Text>
+              <RollingText value={`${stats.completedCount}/${stats.totalCount}`} height={17} still={!isActive}
+                textStyle={[styles.ratioText, NUMERIC_TEXT_STYLE, {
+                  color: allCompleted ? palette.success : palette.ink, fontFamily: FONTS.numeric,
+                }]} />
               <Text
                 style={[
                   styles.ratioSuffix,
@@ -514,21 +540,23 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
     overflow: 'hidden',
   },
+  progressLane: { flex: 1, overflow: 'hidden' },
   progressFill: {
     height: '100%',
     borderRadius: RADIUS.sm,
   },
+  progressGlint: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 46 },
   ratioWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
   ratioText: {
-    fontSize: 11.5,
+    fontSize: 12,
     letterSpacing: 0.2,
   },
   ratioSuffix: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '500',
   },
 });

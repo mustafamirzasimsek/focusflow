@@ -1,0 +1,24 @@
+import React, { useEffect } from 'react';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+
+/** Açılır bölümlerin tek işareti. Bölüm açılırken aynı sürede yarım tur döner. */
+export function DisclosureGlyph({ open, color, size = 9 }: { open: boolean; color: string; size?: number }) {
+  const { reducedMotion } = useMotionPreference();
+  const turn = useSharedValue(open ? 1 : 0);
+  useEffect(() => {
+    turn.set(reducedMotion ? Number(open) : withTiming(Number(open), {
+      duration: open ? MOTION_DURATIONS.expand : MOTION_DURATIONS.collapse,
+      easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never,
+    }));
+  }, [open, reducedMotion, turn]);
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 180}deg` }] }));
+  return (
+    <Animated.View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={style}>
+      <Svg width={size} height={size} viewBox="0 0 9 9">
+        <Path d="M0 2h2v2h2v2h1V4h2V2h2v2H7v2H5v2H4V6H2V4H0z" fill={color} />
+      </Svg>
+    </Animated.View>
+  );
+}

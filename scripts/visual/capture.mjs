@@ -118,7 +118,7 @@ async function scene(name, options, run) {
     type: (text) => cdp('Input.insertText', { text }),
     async still(label) { const { data } = await cdp('Page.captureScreenshot', { format: 'png' }); await writeFile(join(out, `${label ?? name}.png`), Buffer.from(data, 'base64')); },
     async record(label, fn) {
-      frames = []; await cdp('Page.startScreencast', { format: 'jpeg', quality: 82, maxWidth: W * 1.25, maxHeight: H * 1.25, everyNthFrame: 1 });
+      frames = []; await cdp('Page.startScreencast', { format: 'jpeg', quality: 82, maxWidth: Math.round(W * 1.25), maxHeight: Math.round(H * 1.25), everyNthFrame: 1 });
       await sleep(250);
       try { await fn(); } finally {
         await cdp('Page.stopScreencast'); const got = frames; frames = null;

@@ -1,0 +1,79 @@
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { rollDirection, toRollingSlots } from '@/utils/rollingText';
+
+function Glyph({ char, direction, height, style, still }: {
+  char: string;
+  direction: 1 | -1;
+  height: number;
+  style: StyleProp<TextStyle>;
+  still: boolean;
+}) {
+  const [state, setState] = useState({ char, previous: '', turn: 0, direction });
+  if (state.char !== char) setState({ char, previous: state.char, turn: state.turn + 1, direction });
+  const { turn, previous } = state;
+  const sign = state.direction;
+  // Tamamlanan son dönüş. Yeni karakter geldiği anda ilerleme kendiliğinden sıfırdan başlar.
+  const settled = useSharedValue(turn);
+  useEffect(() => {
+    settled.set(still ? turn : withTiming(turn, {
+      duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
+    }));
+  }, [settled, still, turn]);
+
+  const incoming = useAnimatedStyle(() => {
+    const left = still ? 0 : Math.max(0, Math.min(1, turn - settled.get()));
+    return { opacity: 1 - left * 0.7, transform: [{ translateY: sign * height * left }] };
+  }, [height, sign, still, turn]);
+  const outgoing = useAnimatedStyle(() => {
+    const left = still ? 0 : Math.max(0, Math.min(1, turn - settled.get()));
+    return { opacity: left * 0.8, transform: [{ translateY: -sign * height * (1 - left) }] };
+  }, [height, sign, still, turn]);
+
+  return (
+    <View style={[styles.window, { height }]}>
+      <Animated.View style={incoming}>
+        <Text style={[style, { lineHeight: height }]}>{char}</Text>
+      </Animated.View>
+      {previous !== '' && !still ? (
+        <Animated.View style={[styles.outgoing, outgoing]}>
+          <Text style={[style, { lineHeight: height }]}>{previous}</Text>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Mekanik sayaç: yalnızca değişen basamak döner. Eş genişlikli rakam yazı tipiyle kullanılır.
+ * Ekran okuyucu tek bir metin duyar.
+ */
+export function RollingText({ value, height, textStyle, style, still = false, testID }: {
+  value: string;
+  height: number;
+  textStyle?: StyleProp<TextStyle>;
+  style?: StyleProp<ViewStyle>;
+  /** Sürekli akan sayaçta dönüşü kapatır; rakam anında değişir. */
+  still?: boolean;
+  testID?: string;
+}) {
+  const { reducedMotion } = useMotionPreference();
+  const [track, setTrack] = useState<{ value: string; direction: 1 | -1 }>({ value, direction: 1 });
+  if (track.value !== value) setTrack({ value, direction: rollDirection(track.value, value) });
+  return (
+    <View accessible accessibilityLabel={value} testID={testID} style={[styles.row, style]}>
+      {toRollingSlots(value).map((slot) => (
+        <Glyph key={slot.key} char={slot.char} direction={track.direction} height={height} style={textStyle}
+          still={still || reducedMotion} />
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row' },
+  window: { overflow: 'hidden' },
+  outgoing: { position: 'absolute', left: 0, top: 0 },
+});

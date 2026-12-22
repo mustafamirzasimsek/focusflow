@@ -6,8 +6,8 @@ import Animated, {
   Easing,
   Extrapolation,
   FadeInDown,
+  FadeOut,
   LinearTransition,
-  SlideOutRight,
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
@@ -18,7 +18,12 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { FlightNode } from '@/components/nav/FocusTaskFlight';
+import { listRowMarker } from '@/components/todo/ListMotion';
+import { Collapsible } from '@/components/ui/Collapsible';
+import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
 import { MaterialEdge } from '@/components/ui/MaterialEdge';
+import { StampCheck } from '@/components/ui/StampCheck';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import {
   CheckPixelIcon,
   ClosePixelIcon,
@@ -30,6 +35,7 @@ import { getCategoryLabel, getScheduleLabel } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
 import {
   GESTURE_THRESHOLDS,
+  MOTION_CURVES,
   MOTION_DURATIONS,
   MOTION_SPRINGS,
   useMotionPreference,
@@ -37,6 +43,7 @@ import {
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
+  MIN_TOUCH_TARGET,
   NUMERIC_TEXT_STYLE,
   RADIUS,
   THEME_SHADOWS,
@@ -82,6 +89,9 @@ export const TodoItemCard = memo(function TodoItemCard({
   const flightSource = useRef<FlightNode>(null);
 
   const subtaskProgress = getSubtaskProgress(item);
+  const subtasksComplete = subtaskProgress.total > 0 && subtaskProgress.done === subtaskProgress.total;
+  const subtaskInk = subtasksComplete ? palette.success
+    : subtasksExpanded ? palette.brand.primary : palette.inkMuted;
   const scheduleBadgeLabel =
     item.schedule === 'tomorrow' || item.schedule === 'someday'
       ? getScheduleLabel(item.schedule, lang)
@@ -92,7 +102,6 @@ export const TodoItemCard = memo(function TodoItemCard({
   const categoryColor = palette[category.colorKey];
   const priorityColor = palette[priority.colorKey];
 
-  const checkScale = useSharedValue(item.completed ? 1 : 0.85);
   const contentOpacity = useSharedValue(item.completed ? 0.62 : 1);
   const completionFrame = useSharedValue(0);
   const previousCompletion = useRef({ id: item.id, completed: item.completed });
@@ -108,35 +117,26 @@ export const TodoItemCard = memo(function TodoItemCard({
     const changed = before.id === item.id && before.completed !== item.completed;
     previousCompletion.current = { id: item.id, completed: item.completed };
 
-    cancelAnimation(checkScale);
     cancelAnimation(contentOpacity);
     cancelAnimation(completionFrame);
     const animate = changed && motionActive && !reducedMotion;
     const bodyTarget = item.completed ? 0.62 : 1;
-    const checkTarget = item.completed ? 1 : 0.85;
     contentOpacity.set(animate ? withTiming(bodyTarget, { duration: MOTION_DURATIONS.fast + 20 }) : bodyTarget);
     completionFrame.set(0);
 
     if (animate && item.completed) {
       // The item arrives here only after local storage confirms completion.
-      checkScale.set(withSequence(
-        withSpring(1.13, MOTION_SPRINGS.tactile),
-        withSpring(1, MOTION_SPRINGS.snappy)
-      ));
       completionFrame.set(withSequence(
         withTiming(0.76, { duration: 95, easing: Easing.out(Easing.quad) }),
         withTiming(0, { duration: 235, easing: Easing.inOut(Easing.quad) })
       ));
-    } else {
-      checkScale.set(animate ? withTiming(checkTarget, { duration: 140 }) : checkTarget);
     }
 
     return () => {
-      cancelAnimation(checkScale);
       cancelAnimation(contentOpacity);
       cancelAnimation(completionFrame);
     };
-  }, [item.id, item.completed, checkScale, contentOpacity, completionFrame, motionActive, reducedMotion]);
+  }, [item.id, item.completed, contentOpacity, completionFrame, motionActive, reducedMotion]);
 
   const fireThresholdHaptic = useCallback(
     (direction: 'left' | 'right') => {
@@ -156,6 +156,25 @@ export const TodoItemCard = memo(function TodoItemCard({
   const commitSwipeDelete = useCallback(() => {
     onDelete(item.id);
   }, [item.id, onDelete]);
+
+  // Düğmeyle silme, kaydırarak silmeyle aynı yoldan çıkar: kart sola kayar, altından "Sil" görünür.
+  const handleDeletePress = useCallback(() => {
+    if (isCommittingDelete.get() === 1) return;
+    void triggerImpactHaptic(settings.hapticsEnabled);
+    if (reducedMotion) {
+      onDelete(item.id);
+      return;
+    }
+    isCommittingDelete.set(1);
+    settleDirection.set(-1);
+    translateX.set(withTiming(
+      DELETE_EXIT_OFFSET,
+      { duration: MOTION_DURATIONS.normal, easing: MOTION_CURVES.exit },
+      (finished) => {
+        if (finished) scheduleOnRN(commitSwipeDelete);
+      }
+    ));
+  }, [commitSwipeDelete, isCommittingDelete, item.id, onDelete, reducedMotion, settings.hapticsEnabled, settleDirection, translateX]);
 
   const panGesture = useMemo(
     () =>
@@ -361,10 +380,6 @@ export const TodoItemCard = memo(function TodoItemCard({
 
   const completionFrameStyle = useAnimatedStyle(() => ({ opacity: completionFrame.get() }));
 
-  const checkAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: checkScale.get() }],
-  }));
-
   const bodyAnimStyle = useAnimatedStyle(() => ({
     opacity: contentOpacity.get(),
   }));
@@ -390,12 +405,13 @@ export const TodoItemCard = memo(function TodoItemCard({
   return (
     <Animated.View
       entering={animateCellLifecycle ? FadeInDown.duration(MOTION_DURATIONS.fast + 20) : undefined}
-      exiting={animateCellLifecycle ? SlideOutRight.duration(MOTION_DURATIONS.fast) : undefined}
+      exiting={animateCellLifecycle ? FadeOut.duration(MOTION_DURATIONS.instant) : undefined}
       layout={
         animateCellLifecycle
-          ? LinearTransition.springify().damping(18).stiffness(240)
+          ? LinearTransition.duration(MOTION_DURATIONS.reorder).easing(MOTION_CURVES.enter)
           : undefined
       }
+      {...listRowMarker(item.id)}
       style={styles.cardMargin}
     >
       <View style={styles.swipeContainer}>
@@ -500,24 +516,9 @@ export const TodoItemCard = memo(function TodoItemCard({
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       onToggle(item.id);
                     }}
-                    hitSlop={8}
-                    style={({ pressed }) => [styles.checkboxHit, pressed && { backgroundColor: palette.successSoft, borderRadius: RADIUS.sm }]}
+                    style={({ pressed }) => [styles.checkboxHit, pressed && { backgroundColor: palette.successSoft }]}
                   >
-                    <View
-                      style={[
-                        styles.checkboxOuter,
-                        {
-                          borderColor: item.completed ? palette.success : palette.borderSubtle,
-                          backgroundColor: item.completed ? palette.success : palette.bgSecondary,
-                        },
-                      ]}
-                    >
-                      {item.completed ? (
-                        <Animated.View style={checkAnimStyle}>
-                          <CheckPixelIcon size={14} color={palette.brand.onPrimary} />
-                        </Animated.View>
-                      ) : null}
-                    </View>
+                    <StampCheck checked={item.completed} motionActive={motionActive} />
                   </Pressable>
 
                   {/* Görev metni (dokunarak düzenle) */}
@@ -594,45 +595,24 @@ export const TodoItemCard = memo(function TodoItemCard({
                               void triggerSelectHaptic(settings.hapticsEnabled);
                               setSubtasksExpanded((prev) => !prev);
                             }}
-                            hitSlop={4}
-                            style={({ pressed }) => [
-                              styles.subtaskPill,
-                              {
-                                backgroundColor:
-                                  subtaskProgress.done === subtaskProgress.total
-                                    ? palette.successSoft
-                                    : subtasksExpanded
-                                    ? palette.brand.primarySoft
-                                    : palette.surfaceSecondary,
-                                borderColor:
-                                  subtaskProgress.done === subtaskProgress.total
-                                    ? palette.success
-                                    : subtasksExpanded
-                                    ? palette.brand.primaryBorder
-                                    : palette.borderSubtle,
-                                opacity: pressed ? 0.78 : 1,
-                              },
-                            ]}
+                            style={styles.subtaskPillHit}
                           >
-                            <Text
+                            <View
                               style={[
-                                styles.subtaskPillText,
-                                NUMERIC_TEXT_STYLE,
+                                styles.subtaskPill,
                                 {
-                                  color:
-                                    subtaskProgress.done === subtaskProgress.total
-                                      ? palette.success
-                                      : subtasksExpanded
-                                      ? palette.brand.primary
-                                      : palette.inkMuted,
-                                  fontFamily: FONTS.numeric,
+                                  backgroundColor: subtasksComplete ? palette.successSoft
+                                    : subtasksExpanded ? palette.brand.primarySoft : palette.surfaceSecondary,
+                                  borderColor: subtasksComplete ? palette.success
+                                    : subtasksExpanded ? palette.brand.primaryBorder : palette.borderSubtle,
                                 },
                               ]}
                             >
-                              {`${subtaskProgress.done}/${subtaskProgress.total} ${
-                                subtasksExpanded ? '▴' : '▾'
-                              }`}
-                            </Text>
+                              <Text style={[styles.subtaskPillText, NUMERIC_TEXT_STYLE, { color: subtaskInk, fontFamily: FONTS.numeric }]}>
+                                {`${subtaskProgress.done}/${subtaskProgress.total}`}
+                              </Text>
+                              <DisclosureGlyph open={subtasksExpanded} color={subtaskInk} />
+                            </View>
                           </Pressable>
                         ) : null}
 
@@ -664,52 +644,39 @@ export const TodoItemCard = memo(function TodoItemCard({
                   {/* Sakin sağ eylemler: Odaklan + Sil (aksan yalnızca birincil CTA'da) */}
                   <View style={styles.rightActions}>
                     {!item.completed && onFocus ? (
-                      <Pressable
+                      <TactilePressable
                         accessibilityRole="button"
                         accessibilityLabel={t(
                           'Bu görevde Pomodoro başlat',
                           'Start Pomodoro for this task'
                         )}
                         onPress={() => onFocus(item, flightSource.current)}
-                        hitSlop={6}
-                        style={({ pressed }) => [
-                          styles.actionBtn,
-                          {
-                            backgroundColor: pressed
-                              ? palette.surfaceInteractive
-                              : palette.surfaceSecondary,
-                            borderColor: palette.borderSubtle,
-                          },
-                        ]}
+                        sink={0.1}
+                        style={styles.actionHit}
                       >
-                        <PlayPixelIcon size={12} color={palette.inkMuted} />
-                      </Pressable>
+                        <View style={[styles.actionBtn, { backgroundColor: palette.surfaceSecondary, borderColor: palette.borderSubtle }]}>
+                          <PlayPixelIcon size={13} color={palette.inkMuted} />
+                        </View>
+                      </TactilePressable>
                     ) : null}
 
-                    <Pressable
+                    <TactilePressable
                       accessibilityRole="button"
                       accessibilityLabel={t('Görevi sil', 'Delete task')}
-                      onPress={() => onDelete(item.id)}
-                      hitSlop={6}
-                      style={styles.deleteBtn}
+                      onPress={handleDeletePress}
+                      sink={0.14}
+                      style={styles.deleteHit}
                     >
                       <ClosePixelIcon size={13} color={palette.inkSubtle} />
-                    </Pressable>
+                    </TactilePressable>
                   </View>
                 </View>
 
-                {subtasksExpanded && item.subtasks && item.subtasks.length > 0 ? (
-                  <View
-                    style={[
-                      styles.subtasksDrawer,
-                      {
-                        borderTopColor: palette.divider,
-                        backgroundColor: palette.bgSecondary,
-                      },
-                    ]}
-                  >
+                {item.subtasks && item.subtasks.length > 0 ? (
+                  <Collapsible open={subtasksExpanded} animateHeight={Platform.OS === 'web'}
+                    style={[styles.subtasksDrawer, { borderTopColor: palette.divider, backgroundColor: palette.bgSecondary }]}>
                     {item.subtasks.map((sub) => (
-                      <Pressable
+                      <TactilePressable
                         key={sub.id}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: sub.done }} aria-checked={sub.done}
@@ -718,28 +685,12 @@ export const TodoItemCard = memo(function TodoItemCard({
                           void triggerSelectHaptic(settings.hapticsEnabled);
                           onToggleSubtask?.(item.id, sub.id);
                         }}
-                        style={({ pressed }) => [
-                          styles.subtaskCheckRow,
-                          { opacity: pressed ? 0.78 : 1 },
-                        ]}
+                        sink={0.012}
+                        backgroundColor={palette.bgSecondary}
+                        pressedBackgroundColor={palette.surfaceInteractive}
+                        style={styles.subtaskCheckRow}
                       >
-                        <View
-                          style={[
-                            styles.subtaskCheckBox,
-                            {
-                              backgroundColor: sub.done
-                                ? palette.success
-                                : palette.surface,
-                              borderColor: sub.done
-                                ? palette.success
-                                : palette.borderSubtle,
-                            },
-                          ]}
-                        >
-                          {sub.done ? (
-                            <CheckPixelIcon size={10} color={palette.brand.onPrimary} />
-                          ) : null}
-                        </View>
+                        <StampCheck checked={sub.done} size={18} motionActive={motionActive} restBackground={palette.surface} />
                         <Text
                           style={[
                             styles.subtaskTitle,
@@ -752,9 +703,9 @@ export const TodoItemCard = memo(function TodoItemCard({
                         >
                           {sub.title}
                         </Text>
-                      </Pressable>
+                      </TactilePressable>
                     ))}
-                  </View>
+                  </Collapsible>
                 ) : null}
               </View>
             </View>
@@ -835,27 +786,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minWidth: 0,
-    paddingLeft: 13,
-    paddingRight: 10,
-    paddingVertical: 13,
-    gap: 12,
+    paddingRight: 3,
   },
+  // Kutu 22 piksel görünür; dokunma alanı kartın sol kenarından metne kadar bütün yükseklik.
   checkboxHit: {
-    paddingVertical: 4,
+    alignSelf: 'stretch',
+    minHeight: MIN_TOUCH_TARGET,
+    paddingLeft: 13,
+    paddingRight: 12,
     justifyContent: 'center',
     flexShrink: 0,
-  },
-  checkboxOuter: {
-    width: 22,
-    height: 22,
-    borderWidth: 1.5,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   textPressable: {
     flex: 1,
     minWidth: 0,
+    paddingVertical: 13,
   },
   textBlock: {
     minWidth: 0,
@@ -887,37 +832,39 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   schedulePillText: {
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontWeight: '500',
   },
+  subtaskPillHit: {
+    minHeight: 36,
+    minWidth: MIN_TOUCH_TARGET,
+    marginVertical: -7,
+    paddingHorizontal: 2,
+    justifyContent: 'center',
+  },
   subtaskPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderWidth: 1,
     borderRadius: RADIUS.sm,
   },
   subtaskPillText: {
-    fontSize: 10,
+    fontSize: 11.5,
   },
   subtasksDrawer: {
     borderTopWidth: 1,
-    paddingLeft: 47,
-    paddingRight: 14,
-    paddingVertical: 9,
-    gap: 7,
+    paddingVertical: 3,
   },
   subtaskCheckRow: {
+    minHeight: MIN_TOUCH_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  subtaskCheckBox: {
-    width: 16,
-    height: 16,
-    borderWidth: 1.25,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingLeft: 47,
+    paddingRight: 14,
+    gap: 11,
   },
   subtaskTitle: {
     fontSize: 13,
@@ -942,25 +889,31 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   focusPillText: {
-    fontSize: 10,
+    fontSize: 11.5,
   },
   rightActions: {
+    alignSelf: 'stretch',
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    alignItems: 'stretch',
     flexShrink: 0,
   },
+  actionHit: {
+    width: MIN_TOUCH_TARGET,
+    minHeight: MIN_TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   actionBtn: {
-    width: 32,
-    height: 32,
+    width: 34,
+    height: 34,
     borderWidth: 1,
     borderRadius: RADIUS.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  deleteBtn: {
-    width: 28,
-    height: 32,
+  deleteHit: {
+    width: 38,
+    minHeight: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
   },

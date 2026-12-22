@@ -16,12 +16,13 @@ import type { FlightNode } from '@/components/nav/FocusTaskFlight';
 import { SlotFilterBar } from '@/components/hud/SlotFilterBar';
 import { PlusPixelIcon } from '@/components/icons/RetroIcons';
 import { TaskModal } from '@/components/todo/TaskModal';
+import { ListMotion } from '@/components/todo/ListMotion';
 import { TodoItemCard } from '@/components/todo/TodoItemCard';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
 import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
-import { MOTION_DURATIONS } from '@/theme/motion';
+import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import type { CategoryId, SortOrder, StatusFilter, TodoItem } from '@/types/todo';
@@ -39,6 +40,7 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
   const ultra = isUltraTheme(settings.themeMode);
   const liquidWeb = isWeb && (settings.liquidGlass || ultra);
   const { t } = useI18n();
+  const { reducedMotion } = useMotionPreference();
   const {
     todos,
     todosLoading,
@@ -225,7 +227,9 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
               </View>
             </View>
           ) : (
+            <ListMotion items={visibleTodos} enabled={isActive && !reducedMotion}>
             <Animated.FlatList
+              testID="todo-list"
               data={visibleTodos}
               keyExtractor={(item) => item.id}
               keyboardShouldPersistTaps="handled"
@@ -283,6 +287,7 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
                 )
               }
             />
+            </ListMotion>
           )}
 
           {/* Başparmak bölgesi tekil Cobalt marka aksiyon tuşu */}

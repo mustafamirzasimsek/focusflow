@@ -1,0 +1,93 @@
+import React, { useEffect, useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  interpolate,
+  interpolateColor,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { CheckPixelIcon } from '@/components/icons/RetroIcons';
+import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
+import { useAppTheme } from '@/theme/ThemeContext';
+import { RADIUS } from '@/theme/tokens';
+
+/**
+ * Görev, alt adım ve odak görevinin ortak onay kutusu: zemin ortadan dolar, işaret damga gibi basılır.
+ * Ekran ilk açıldığında veya satır yeniden kurulduğunda oynamaz; yalnızca durum değişince oynar.
+ */
+export function StampCheck({ checked, size = 22, motionActive = true, restBackground }: {
+  checked: boolean;
+  size?: number;
+  motionActive?: boolean;
+  restBackground?: string;
+}) {
+  const { palette } = useAppTheme();
+  const { reducedMotion } = useMotionPreference();
+  const fill = useSharedValue(checked ? 1 : 0);
+  const stamp = useSharedValue(checked ? 1 : 0);
+  const give = useSharedValue(0);
+  const before = useRef(checked);
+
+  useEffect(() => {
+    if (before.current === checked) return;
+    before.current = checked;
+    cancelAnimation(fill);
+    cancelAnimation(stamp);
+    const target = checked ? 1 : 0;
+    if (!motionActive || reducedMotion) {
+      fill.set(target);
+      stamp.set(target);
+      return;
+    }
+    fill.set(withTiming(target, {
+      duration: checked ? MOTION_DURATIONS.fast : MOTION_DURATIONS.pressOut,
+      easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
+    }));
+    stamp.set(checked
+      ? withSpring(1, MOTION_SPRINGS.tactile)
+      : withTiming(0, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.exit }));
+    // İşaret yukarıdan iner, kutu darbeyi alıp yerine döner.
+    if (checked) {
+      give.set(withSequence(
+        withTiming(1, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.exit }),
+        withSpring(0, MOTION_SPRINGS.tactile),
+      ));
+    }
+  }, [checked, fill, give, motionActive, reducedMotion, stamp]);
+
+  const restEdge = palette.inkSubtle;
+  const chosen = palette.success;
+  const frame = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(fill.get(), [0, 1], [restEdge, chosen]),
+    transform: [{ scale: 1 - 0.12 * give.get() }],
+  }), [chosen, restEdge]);
+  const core = useAnimatedStyle(() => ({
+    opacity: Math.min(1, fill.get() * 1.6),
+    transform: [{ scale: interpolate(fill.get(), [0, 1], [0.35, 1]) }],
+  }));
+  const mark = useAnimatedStyle(() => ({
+    opacity: Math.min(1, stamp.get() * 1.4),
+    transform: [{ scale: interpolate(stamp.get(), [0, 1], [1.9, 1]) }],
+  }));
+
+  return (
+    <Animated.View style={[styles.box, { width: size, height: size, backgroundColor: restBackground ?? palette.bgSecondary }, frame]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.success }, core]} />
+      <View style={styles.center}>
+        <Animated.View style={mark}>
+          <CheckPixelIcon size={Math.round(size * 0.64)} color={palette.brand.onPrimary} />
+        </Animated.View>
+      </View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { borderWidth: 1.5, borderRadius: RADIUS.sm, overflow: 'hidden' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});
