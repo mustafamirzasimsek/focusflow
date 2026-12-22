@@ -81,7 +81,7 @@ function useWebAccessibility(language: 'tr' | 'en', palette: Palette, liquid: bo
       }
       #root [data-testid="mascot-picker"]:focus-visible { outline: none !important; }
       /* These fields sit in a frame that turns the accent colour on focus. */
-      #root [data-framed-field]:focus-visible { outline: none !important; }
+      #root input[data-framed-field]:focus-visible { outline: none !important; }
       @media (forced-colors: active) {
         #root :focus-visible { outline: 2px solid Highlight !important; }
       }

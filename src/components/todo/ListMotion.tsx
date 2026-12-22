@@ -75,7 +75,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
     const wasDone = new Map(previous.items.map((item) => [item.id, item.completed]));
     const filtered = snapshot.ghosts.length > 1;
     const toggled = this.props.items.some((item) => wasDone.has(item.id) && wasDone.get(item.id) !== item.completed);
-    const delay = toggled ? COMPLETE_HOLD_MS : filtered ? 50 : 0;
+    const delay = toggled ? COMPLETE_HOLD_MS : filtered ? 20 : 0;
 
     for (const { id, fromY } of plan.moved) {
       const row = rows.get(id);
