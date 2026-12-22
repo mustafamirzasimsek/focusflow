@@ -68,7 +68,7 @@ function FocusCompleteContent({
     <Modal visible transparent animationType="none" onRequestClose={onDismiss}>
       <View style={styles.backdrop}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim }, motion.scrim]} />
-        <Pressable accessibilityRole="button" focusable={false} accessibilityElementsHidden
+        <Pressable accessibilityRole="button" focusable={false} tabIndex={-1} aria-hidden accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           accessibilityLabel={t('Kapanış penceresini kapat', 'Close completion modal')}
           onPress={onDismiss} style={StyleSheet.absoluteFill} />

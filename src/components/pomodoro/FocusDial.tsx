@@ -14,13 +14,11 @@ import { withAlpha } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { isUltraTheme } from '@/types/todo';
 import { DIAL_SEGMENTS, litSegments, nextDialStep } from '@/utils/dialSteps';
-import { SegmentDial, spectrum } from './SegmentDial';
+import { LightTrail, prismTrail, SegmentDial, spectrum } from './SegmentDial';
 
 const STEP_MS = 20;
 const SWEEP_MS = 680;
 const PRISM_SWEEP_MS = 1050;
-const TRAIL = [1, 0.52, 0.24] as const;
-const PRISM_TRAIL = [1, 0.86, 0.7, 0.54, 0.38, 0.22, 0.1] as const;
 const DEGREES = 360 / DIAL_SEGMENTS;
 
 /**
@@ -54,15 +52,9 @@ function IgnitionSweep({ size, colors, running, prism }: {
       transform: [{ rotate: `${prism ? value * 360 : Math.round(value * DIAL_SEGMENTS) * DEGREES}deg` }],
     };
   }, [prism]);
-  const unit = size / 200;
-  const bar = { width: 7 * unit, height: 17.5 * unit, top: 7.5 * unit };
   return (
     <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, orbit]}>
-      {(prism ? PRISM_TRAIL : TRAIL).map((opacity, index) => (
-        <View key={opacity} style={[StyleSheet.absoluteFill, styles.spoke, { transform: [{ rotate: `${-index * DEGREES}deg` }] }]}>
-          <View style={[styles.bar, bar, { opacity, backgroundColor: colors[Math.min(index, colors.length - 1)] }]} />
-        </View>
-      ))}
+      <LightTrail size={size} colors={colors} long={prism} />
     </Animated.View>
   );
 }
@@ -86,12 +78,14 @@ function PrismPool({ running, progress, color }: { running: boolean; progress: n
 }
 
 /** Sayaç kadranı: Başlat'ta bir tur ışık, sıfırlama ve süre değişiminde dilim dilim geçiş. */
-export const FocusDial = React.memo(function FocusDial({ size, progressRatio, running, wound = 0, activeColor }: {
+export const FocusDial = React.memo(function FocusDial({ size, progressRatio, running, wound = 0, stepMs = STEP_MS, activeColor }: {
   size: number;
   progressRatio: number;
   running: boolean;
   /** Kurulu süre, dilim olarak. Sayaç işlerken 0 verilir. */
   wound?: number;
+  /** Dilimlerin yanma aralığı. İlk kurulumda kolun hızına uyar. */
+  stepMs?: number;
   activeColor: string;
 }) {
   const { reducedMotion } = useMotionPreference();
@@ -103,22 +97,21 @@ export const FocusDial = React.memo(function FocusDial({ size, progressRatio, ru
   const colors = useMemo(() => ({
     lit: prism ? spectrum(isDark) : activeColor, idle, light: '#FFFFFF', dark: isDark,
   }), [activeColor, idle, isDark, prism]);
-  const sweep = useMemo(() => prism ? ['#FFFFFF', ...[1, 4, 8, 12, 17, 22].map((at) => colors.lit[at])] : [activeColor],
-    [activeColor, colors, prism]);
+  const sweep = useMemo(() => prism ? prismTrail(isDark) : [activeColor], [activeColor, isDark, prism]);
   const target = litSegments(progressRatio);
   const [shown, setShown] = useState(target);
   if (shown !== target && (reducedMotion || Math.abs(shown - target) === 1)) setShown(target);
   const [armed, setArmed] = useState(wound);
-  if (armed !== wound && (reducedMotion || Math.abs(armed - wound) === 1)) setArmed(wound);
+  if (armed !== wound && (reducedMotion || (stepMs === STEP_MS && Math.abs(armed - wound) === 1))) setArmed(wound);
 
   useEffect(() => {
     if (shown === target && armed === wound) return;
     const timer = setTimeout(() => {
       setShown((current) => nextDialStep(current, target));
       setArmed((current) => nextDialStep(current, wound));
-    }, STEP_MS);
+    }, stepMs);
     return () => clearTimeout(timer);
-  }, [armed, shown, target, wound]);
+  }, [armed, shown, stepMs, target, wound]);
 
   return (
     <View style={{ width: size, height: size }}>
@@ -127,9 +120,4 @@ export const FocusDial = React.memo(function FocusDial({ size, progressRatio, ru
       <IgnitionSweep size={size} colors={sweep} running={running} prism={prism} />
     </View>
   );
-});
-
-const styles = StyleSheet.create({
-  spoke: { alignItems: 'center' },
-  bar: { position: 'absolute', borderRadius: 1.5 },
 });

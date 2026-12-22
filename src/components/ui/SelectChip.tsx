@@ -44,7 +44,7 @@ export function SelectChip({
     }));
   }, [on, reducedMotion, selected]);
 
-  const ink = accent ?? palette.brand.primary;
+  const ink = accent ?? (palette.isDark ? palette.brand.primaryMuted : palette.brand.primary);
   const soft = accentSoft ?? palette.brand.primarySoft;
   const edge = accentBorder ?? palette.brand.primaryBorder;
   const restBg = restBackground ?? palette.surface;

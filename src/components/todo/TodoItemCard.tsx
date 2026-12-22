@@ -21,7 +21,6 @@ import type { FlightNode } from '@/components/nav/FocusTaskFlight';
 import { listRowMarker } from '@/components/todo/ListMotion';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
-import { MaterialEdge } from '@/components/ui/MaterialEdge';
 import { StampCheck } from '@/components/ui/StampCheck';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import {
@@ -496,7 +495,7 @@ export const TodoItemCard = memo(function TodoItemCard({
           <Animated.View style={[styles.cardShadowWrap, cardSwipeStyle]}>
             <View
               ref={flightSource}
-              {...ultraSurface(palette.mode, 'row')} testID={raisedLinked ? 'task-linked-material' : 'task-normal-material'}
+              {...ultraSurface(palette.mode, item.completed ? 'row-rest' : 'row')} testID={raisedLinked ? 'task-linked-material' : 'task-normal-material'}
               collapsable={false}
               style={[
                 styles.cardSurface,
@@ -507,7 +506,8 @@ export const TodoItemCard = memo(function TodoItemCard({
                 },
               ]}
             >
-              {raisedLinked && <MaterialEdge light={palette.bevelLight} shade={palette.bevelDark} strength={palette.isDark ? .52 : .66} />}
+              {/* Dokunuş bütün satırı aydınlatır; vurgu kartın köşelerini izler. */}
+              <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, { backgroundColor: palette.surfaceInteractive }, bodyPressStyle]} />
               <Animated.View
                 testID="task-completion-frame"
                 pointerEvents="none"
@@ -548,7 +548,6 @@ export const TodoItemCard = memo(function TodoItemCard({
                     onPressOut={() => bodyPress.set(withTiming(0, { duration: MOTION_DURATIONS.pressOut }))}
                     style={styles.textPressable}
                   >
-                    <Animated.View pointerEvents="none" style={[styles.bodyPressSurface, { backgroundColor: palette.surfaceInteractive }, bodyPressStyle]} />
                     <Animated.View style={[styles.textBlock, bodyAnimStyle]}>
                       <Text
                         style={[
@@ -826,10 +825,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     paddingVertical: 13,
-  },
-  bodyPressSurface: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: RADIUS.sm,
   },
   textBlock: {
     minWidth: 0,

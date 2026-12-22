@@ -30,7 +30,11 @@ export default async (sceneAll) => {
       await p.js(`(()=>{const live=[...document.querySelectorAll('[data-testid^=tab-pane-]')].find(e=>e.getAttribute('aria-hidden')!=='true');const s=[...live.querySelectorAll('*')].find(e=>e.scrollHeight>e.clientHeight+80&&/auto|scroll/.test(getComputedStyle(e).overflowY));if(s)s.scrollTop=560;return !!s})()`);
       await p.sleep(500); await p.still(`${id}-5me2`);
       await p.tap(tabs.list, { wait: 700 }); await p.tap('Görevi düzenle: Matematik', { wait: 900 }); await p.still(`${id}-6sheet`);
-      await p.tap('Kapat', { wait: 600 }); await p.tap('Sistem ayarları', { wait: 900 }); await p.still(`${id}-7settings`);
+      await p.tap('Kapat', { wait: 600 });
+      const row = await p.js(`(()=>{const e=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label').startsWith('Görevi düzenle: Matematik')).getBoundingClientRect();return{x:e.x+e.width/2,y:e.y+e.height/2}})()`);
+      await p.cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [row] }); await p.sleep(200); await p.still(`${id}-6press`);
+      await p.cdp('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await p.sleep(200);
+      await p.tap('Sistem ayarları', { wait: 900 }); await p.still(`${id}-7settings`);
     });
     if (deep) await scene(`run-${id}`, { theme, glass, path: '/pomodoro', timer: midTimer }, async (p) => { await p.sleep(1800); await p.still(`${id}-8running`); });
     if (deep) await scene(`done-${id}`, { theme, glass, path: '/pomodoro', timer: doneTimer }, async (p) => {
@@ -46,7 +50,7 @@ export default async (sceneAll) => {
   for (const [theme, glass] of [['klasik', false], ['bios', true], ['ultra-liquid', false]]) {
     const id = `${theme}${glass ? '-glass' : ''}`;
     await scene(`wind-${id}`, { theme, glass }, async (p) => {
-      await p.tap(tabs.focus, { wait: 900 });
+      await p.record(`first-${id}`, async () => { await p.tap(tabs.focus, { wait: 1700 }); });
       await p.record(`wind-${id}`, async () => {
         const up = await turn(p, 25, 43, 1100); await p.sleep(250); await p.still(`${id}-winding`); await up(); await p.sleep(700);
         await p.tap('15 dakika', { wait: 900 }); await p.tap('Sayacı başlat', { wait: 2300 });

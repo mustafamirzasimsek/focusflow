@@ -25,7 +25,7 @@ const KNOB = 26;
  * Kurma kolu. Süre, mutfak saati gibi kadranın kenarı çevrilerek kurulur: bir tur bir saattir, beşin
  * katlarında hafifçe tutunur. Kol yalnız kendi üzerindeki dokunuşu alır; kadranın üstünden sayfa kayar.
  */
-export function DialCrown({ size, minutes, min, max, color, available, onTurn, onSet }: {
+export function DialCrown({ size, minutes, min, max, color, available, parked, onTurn, onSet }: {
   size: number;
   minutes: number;
   min: number;
@@ -33,6 +33,8 @@ export function DialCrown({ size, minutes, min, max, color, available, onTurn, o
   color: string;
   /** Sayaç işlerken ya da duraklatılmışken kol çekilir. */
   available: boolean;
+  /** Uygulama yeni açıldı: kol sıfırda bekler, sonra kurulu süreye döner. */
+  parked: boolean;
   onTurn: (minutes: number) => void;
   onSet: (minutes: number) => void;
 }) {
@@ -40,7 +42,7 @@ export function DialCrown({ size, minutes, min, max, color, available, onTurn, o
   const material = useMaterial();
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
-  const turned = useSharedValue(minutes * DEGREES_PER_MINUTE);
+  const turned = useSharedValue(parked ? 0 : minutes * DEGREES_PER_MINUTE);
   const shown = useSharedValue(available ? 1 : 0);
   const held = useSharedValue(0);
   const dragging = useSharedValue(false);
@@ -55,10 +57,10 @@ export function DialCrown({ size, minutes, min, max, color, available, onTurn, o
   useEffect(() => {
     if (dragging.get()) return;
     current.set(minutes);
-    const next = minutes * DEGREES_PER_MINUTE;
+    const next = parked ? 0 : minutes * DEGREES_PER_MINUTE;
     cancelAnimation(turned);
     turned.set(reducedMotion ? next : withSpring(next, MOTION_SPRINGS.gentle));
-  }, [current, dragging, minutes, reducedMotion, turned]);
+  }, [current, dragging, minutes, parked, reducedMotion, turned]);
 
   useEffect(() => {
     const next = available ? 1 : 0;

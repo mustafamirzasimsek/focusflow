@@ -30,6 +30,6 @@ const DIAL_MIN = 156;
  * altındaki satır kadranın arkasında kalmaz. Yüzen alt çubuk ekrandan biraz daha yer alır.
  */
 export function fitDial(windowHeight: number, floatingDock: boolean): number {
-  const missing = Math.max(0, (floatingDock ? 876 : 836) - windowHeight);
+  const missing = Math.max(0, (floatingDock ? 856 : 836) - windowHeight);
   return Math.max(DIAL_MIN, Math.min(DIAL_MAX, DIAL_MAX - missing));
 }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { DIAL_SEGMENTS } from '@/utils/dialSteps';
 
@@ -71,6 +72,33 @@ export const SegmentDial = React.memo(function SegmentDial({ size, lit, wound, c
       })}
     </Svg>
   );
+});
+
+const TRAIL = [1, 0.52, 0.24] as const;
+const PRISM_TRAIL = [1, 0.86, 0.7, 0.54, 0.38, 0.22, 0.1] as const;
+
+/** Kadranı dolaşan ışığın başı ve kuyruğu. Dönmeyi, saran görünüm yapar; baş saat 12'dedir. */
+export const LightTrail = React.memo(function LightTrail({ size, colors, long }: {
+  size: number; colors: readonly string[]; long: boolean;
+}) {
+  const unit = size / 200;
+  const bar = { width: 7 * unit, height: 17.5 * unit, top: 7.5 * unit };
+  return (long ? PRISM_TRAIL : TRAIL).map((opacity, index) => (
+    <View key={opacity} style={[StyleSheet.absoluteFill, styles.spoke, { transform: [{ rotate: `${-index * STEP}deg` }] }]}>
+      <View style={[styles.bar, bar, { opacity, backgroundColor: colors[Math.min(index, colors.length - 1)] }]} />
+    </View>
+  ));
+});
+
+/** Tam dönen ışıkta beyaz baş, arkasında ışığın ayrılan renkleri. */
+export function prismTrail(dark: boolean): readonly string[] {
+  const colors = spectrum(dark);
+  return ['#FFFFFF', ...[1, 4, 8, 12, 17, 22].map((at) => colors[at])];
+}
+
+const styles = StyleSheet.create({
+  spoke: { alignItems: 'center' },
+  bar: { position: 'absolute', borderRadius: 1.5 },
 });
 
 /** Prizmadan çıkan ışık: buz mavisinden güle, oradan altına. Her dilime bir renk. */

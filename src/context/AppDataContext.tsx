@@ -147,7 +147,8 @@ interface AppDataContextValue {
   skipPhase: () => void;
   selectPhase: (phase: PomodoroPhase) => void;
   selectPreset: (preset: PomodoroPreset) => void;
-  setCustomPhaseDuration: (minutes: number) => void;
+  /** `quiet`: süre zaten ekranda çevrilerek kuruldu, ayrıca bildirim gösterilmez. */
+  setCustomPhaseDuration: (minutes: number, quiet?: boolean) => void;
   logManualFocusMinutes: (minutes: number) => boolean;
   setFocusedTodoId: (id: string | null) => void;
 }
@@ -988,7 +989,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setCustomPhaseDuration = useCallback(
-    (minutes: number) => {
+    (minutes: number, quiet = false) => {
       if (!timerReady || deadlineWritePending.current !== null) return;
       const validMinutes = clampCustomMinutes(minutes);
       if (validMinutes === null) return;
@@ -1000,6 +1001,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         [phase]: validMinutes,
       }));
       setRemainingSeconds(validMinutes * 60);
+      if (quiet) return;
       showToast(
         translateText(
           settings.language,

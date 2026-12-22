@@ -11,6 +11,7 @@ import {
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
 import { FocusDial } from '@/components/pomodoro/FocusDial';
+import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { playSoundEffect } from '@/utils/soundEffects';
@@ -364,6 +365,7 @@ export function StopwatchPanel({
           backgroundColor={palette.display.face}
           innerStyle={styles.dialWell}
         >
+          {settings.crtEnabled && <ScreenTexture display={palette.display} radius={RADIUS.md} />}
           <View style={styles.dialContainer}>
             <FocusDial
               size={216}
@@ -372,21 +374,31 @@ export function StopwatchPanel({
               activeColor={palette.brand.primary}
             />
             <View pointerEvents="none" style={styles.dialOverlay}>
-              <Text
-                accessibilityLiveRegion="none"
-                style={[
-                  styles.clockText,
-                  isLongFormat && styles.clockTextLong,
-                  NUMERIC_TEXT_STYLE,
-                  material.digits,
-                  {
-                    color: palette.display.ink,
-                    fontFamily: FONTS.numericBold,
-                  },
-                ]}
-              >
-                {formattedClock}
-              </Text>
+              <View>
+                {settings.crtEnabled && palette.display.texture === 'ghost' ? (
+                  <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={[
+                    styles.clockText, isLongFormat && styles.clockTextLong, NUMERIC_TEXT_STYLE, styles.ghostClock,
+                    { color: palette.display.ink, fontFamily: FONTS.numericBold },
+                  ]}>
+                    {formattedClock.replace(/\d/g, '8')}
+                  </Text>
+                ) : null}
+                <Text
+                  accessibilityLiveRegion="none"
+                  style={[
+                    styles.clockText,
+                    isLongFormat && styles.clockTextLong,
+                    NUMERIC_TEXT_STYLE,
+                    material.digits,
+                    {
+                      color: palette.display.ink,
+                      fontFamily: FONTS.numericBold,
+                    },
+                  ]}
+                >
+                  {formattedClock}
+                </Text>
+              </View>
               <Text
                 style={[
                   styles.dialStatus,
@@ -672,6 +684,7 @@ const styles = StyleSheet.create({
   clockTextLong: {
     fontSize: 24,
   },
+  ghostClock: { position: 'absolute', left: 0, top: 0, opacity: 0.06 },
   dialStatus: {
     fontSize: 11,
     letterSpacing: 1,

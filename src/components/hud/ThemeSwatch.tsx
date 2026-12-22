@@ -1,8 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { spectrum } from '@/components/pomodoro/SegmentDial';
-import { AMBIENCE_ALPHA, ambienceLayers, ultraSky } from '@/theme/ambienceField';
+import { AMBIENCE_ALPHA, ambienceLayers, ultraRoom } from '@/theme/ambienceField';
 import { lightLayer, materialFor } from '@/theme/material';
 import { glassPalette, type Finish } from '@/theme/surfaceRecipes';
 import { insetRadius, PALETTES, RADIUS } from '@/theme/tokens';
@@ -23,14 +24,14 @@ export const ThemeSwatch = React.memo(function ThemeSwatch({ mode, finish }: { m
   const palette = finish === 'matte' ? base : glassPalette(base);
   const material = materialFor(base, finish);
   const { isDark } = base;
-  const room = finish === 'matte' ? null : lightLayer(ambienceLayers(
-    finish === 'ultra' ? ultraSky(isDark ? 18.6 : 7.4, isDark) : base.ambient, isDark, AMBIENCE_ALPHA[finish][isDark ? 'dark' : 'light'], 30,
-  ));
+  const room = finish === 'matte' ? null : lightLayer(finish === 'ultra' ? ultraRoom(isDark ? 19 : 9, isDark)
+    : ambienceLayers(base.ambient, isDark, AMBIENCE_ALPHA.glass[isDark ? 'dark' : 'light']));
   const lit = finish === 'ultra' ? spectrum(isDark) : null;
   return (
     <View aria-hidden style={[styles.canvas, { backgroundColor: base.bg, borderColor: base.borderSubtle }, room]}>
       <View style={[styles.card, material.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
         <View style={[styles.well, material.well, { backgroundColor: base.display.face }]}>
+          <ScreenTexture display={base.display} radius={insetRadius('sm', 4)} />
           <Svg width={36} height={36} viewBox="0 0 36 36">
             <Path d={IDLE_PATH} stroke={base.display.idle} strokeWidth={2} strokeLinecap="round" opacity={0.34} />
             {Array.from({ length: LIT }, (_, index) => (

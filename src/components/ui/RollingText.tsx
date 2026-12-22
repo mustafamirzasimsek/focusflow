@@ -4,13 +4,14 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } 
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { rollDirection, toRollingSlots } from '@/utils/rollingText';
 
-function Glyph({ char, direction, lineHeight, height, style, still }: {
+function Glyph({ char, direction, lineHeight, height, style, still, ghost }: {
   char: string;
   direction: 1 | -1;
   lineHeight: number;
   height: number;
   style: StyleProp<TextStyle>;
   still: boolean;
+  ghost: boolean;
 }) {
   const [state, setState] = useState({ char, previous: '', turn: 0, direction });
   if (state.char !== char) setState({ char, previous: state.char, turn: state.turn + 1, direction });
@@ -33,8 +34,14 @@ function Glyph({ char, direction, lineHeight, height, style, still }: {
     return { opacity: left * 0.8, transform: [{ translateY: -sign * height * (1 - left) }] };
   }, [height, sign, still, turn]);
 
+  // Basamak dönerken pencerenin dışına taşmaz; durunca rakamın ışığı serbestçe yayılır.
+  const frame = useAnimatedStyle(() => ({
+    overflow: still || settled.get() >= turn ? 'visible' : 'hidden',
+  }), [still, turn]);
+
   return (
-    <View aria-hidden style={[styles.window, { height }]}>
+    <Animated.View aria-hidden style={[{ height }, frame]}>
+      {ghost && /\d/.test(char) ? <Text style={[style, styles.ghost, { lineHeight }]}>8</Text> : null}
       <Animated.View style={incoming}>
         <Text style={[style, { lineHeight }]}>{char}</Text>
       </Animated.View>
@@ -43,7 +50,7 @@ function Glyph({ char, direction, lineHeight, height, style, still }: {
           <Text style={[style, { lineHeight }]}>{previous}</Text>
         </Animated.View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -51,7 +58,7 @@ function Glyph({ char, direction, lineHeight, height, style, still }: {
  * Mekanik sayaç: yalnızca değişen basamak döner. Eş genişlikli rakam yazı tipiyle kullanılır.
  * Ekran okuyucu tek bir metin duyar.
  */
-export function RollingText({ value, height, textStyle, style, still = false, silent = false, testID }: {
+export function RollingText({ value, height, textStyle, style, still = false, silent = false, ghost = false, testID }: {
   value: string;
   height: number;
   textStyle?: StyleProp<TextStyle>;
@@ -60,6 +67,8 @@ export function RollingText({ value, height, textStyle, style, still = false, si
   still?: boolean;
   /** Etiketi olan bir düğmenin veya sayacın içindeyse ekran okuyucuda ayrı durak olmaz. */
   silent?: boolean;
+  /** LCD ekranda yanmayan hücreler: her basamağın arkasında belli belirsiz bir 8. */
+  ghost?: boolean;
   testID?: string;
 }) {
   const { reducedMotion } = useMotionPreference();
@@ -73,7 +82,7 @@ export function RollingText({ value, height, textStyle, style, still = false, si
       {toRollingSlots(value).map((slot) => (
         <Glyph key={slot.key} char={slot.char} direction={track.direction}
           lineHeight={height} height={height * fontScale} style={textStyle}
-          still={still || reducedMotion} />
+          still={still || reducedMotion} ghost={ghost} />
       ))}
     </View>
   );
@@ -81,6 +90,6 @@ export function RollingText({ value, height, textStyle, style, still = false, si
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
-  window: { overflow: 'hidden' },
+  ghost: { position: 'absolute', left: 0, top: 0, opacity: 0.06 },
   outgoing: { position: 'absolute', left: 0, top: 0 },
 });

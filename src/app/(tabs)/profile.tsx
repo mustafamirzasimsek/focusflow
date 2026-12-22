@@ -32,7 +32,6 @@ import { ProBadge } from '@/components/pro/ProBadge';
 import { DeleteAccountCard } from '@/components/profile/DeleteAccountCard';
 import { FocusInsightsCard } from '@/components/profile/FocusInsightsCard';
 import { BevelButton } from '@/components/ui/BevelBox';
-import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -527,29 +526,25 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
             </View>
 
           <View style={styles.headerActions}>
-            <TactilePressable
-              accessibilityRole="button"
+            <BevelButton
               accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
-              onPress={toggleThemeMode}
-              sink={0.08}
               backgroundColor={palette.surface}
               pressedBackgroundColor={palette.surfaceInteractive}
-              style={[styles.utilityBtn, material.key, { borderColor: palette.borderSubtle }]}
+              onPress={toggleThemeMode}
+              contentStyle={styles.utilityBtn}
             >
               <ThemeConsoleIcon size={17} color={palette.ink} />
-            </TactilePressable>
+            </BevelButton>
 
-            <TactilePressable
-              accessibilityRole="button"
+            <BevelButton
               accessibilityLabel={t('Sistem ayarları', 'Settings')}
-              onPress={openSettings}
-              sink={0.08}
               backgroundColor={palette.surface}
               pressedBackgroundColor={palette.surfaceInteractive}
-              style={[styles.utilityBtn, material.key, { borderColor: palette.borderSubtle }]}
+              onPress={openSettings}
+              contentStyle={styles.utilityBtn}
             >
               <SettingsPixelIcon size={17} color={palette.ink} />
-            </TactilePressable>
+            </BevelButton>
           </View>
         </View>
 
@@ -1249,8 +1244,6 @@ const styles = StyleSheet.create({
   utilityBtn: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderWidth: 1,
-    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -222,8 +222,8 @@ export function SettingsModal({
   const toggleItems = [
     {
       id: 'crt',
-      title: t('İnce Tarama Dokusu', 'Fine Scanline Texture'),
-      description: t('Ultra hafif mat ekran dokusu', 'Ultra-subtle matte display grain'),
+      title: t('Ekran Dokusu', 'Screen Texture'),
+      description: t('Her temanın sayaç ekranına kendi ince dokusu', 'A fine texture of its own on each theme’s timer'),
       enabled: settings.crtEnabled,
       onPress: toggleCrt,
     },
@@ -428,6 +428,7 @@ export function SettingsModal({
                 hitSlop={10}
                 style={({ pressed }) => [
                   styles.closeBtn,
+                  material.key,
                   {
                     backgroundColor: pressed
                       ? palette.surfaceInteractive
@@ -452,7 +453,7 @@ export function SettingsModal({
                     accessibilityLabel={t(`${sectionNames[id]} bölümüne git`, `Go to ${sectionNames[id]}`)}
                     onPress={() => jumpTo(id)}
                     backgroundColor={palette.surfaceSecondary} pressedBackgroundColor={palette.surfacePressed}
-                    style={[styles.sectionLink, { borderColor: palette.borderSubtle }]}>
+                    style={[styles.sectionLink, material.key, { borderColor: palette.borderSubtle }]}>
                     <Text style={[styles.sectionLinkText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{sectionNames[id]}</Text>
                   </TactilePressable>
                 ))}
@@ -461,35 +462,6 @@ export function SettingsModal({
               {/* Each palette offers both finishes in one card. */}
               <View style={styles.section} onLayout={(event) => { offsets.current.appearance = event.nativeEvent.layout.y; }}>
                 {sectionLabel('appearance')}
-
-                {demoAvailable ? (
-                  <View style={[styles.demoAppearanceCard, { backgroundColor: palette.dangerSoft, borderColor: palette.danger }]}>
-                    <Text accessibilityRole="header" style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
-                      {t('Demo arayüz', 'Demo interface')}
-                    </Text>
-                    <Text style={[styles.toggleDesc, { color: palette.danger, fontFamily: FONTS.uiSemiBold }]}>
-                      {t('Uyarı: Deneysel optik cam kararsız çalışabilir ve performansı düşürebilir.',
-                        'Warning: Experimental optical glass may be unstable or reduce performance.')}
-                    </Text>
-                    <Text style={[styles.toggleDesc, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                      {t('Kapattığında veya sayfayı yenilediğinde normal arayüz geri gelir.',
-                        'Switch off or reload to return to the normal interface.')}
-                    </Text>
-                    <Pressable
-                      testID="optical-demo-toggle"
-                      accessibilityRole="switch"
-                      accessibilityLabel={t('Demo arayüz', 'Demo interface')}
-                      accessibilityState={{ checked: demoEnabled }}
-                      aria-checked={demoEnabled}
-                      onPress={() => setDemoEnabled(!demoEnabled)}
-                      style={[styles.demoAppearanceToggle, { backgroundColor: demoEnabled ? palette.brand.primary : palette.surface, borderColor: palette.borderSubtle }]}
-                    >
-                      <Text style={[styles.toggleTitle, { color: demoEnabled ? palette.brand.onPrimary : palette.ink, fontFamily: FONTS.uiSemiBold }]}>
-                        {demoEnabled ? t('Demo arayüzü kapat', 'Turn off demo interface') : t('Demo arayüzü aç', 'Turn on demo interface')}
-                      </Text>
-                    </Pressable>
-                  </View>
-                ) : null}
 
                 <View accessibilityRole="radiogroup" accessibilityLabel={t('Tema ve görünüm', 'Theme and finish')} style={styles.themeGrid}>
                   {themeOptions.filter((_, index) => index % 2 === 0).map((_, rowIdx) => (
@@ -605,6 +577,31 @@ export function SettingsModal({
                     </View>
                   ))}
                 </View>
+
+                {demoAvailable ? (
+                  <View style={[styles.demoAppearanceCard, material.well, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]}>
+                    <Text accessibilityRole="header" style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
+                      {t('Demo arayüz', 'Demo interface')}
+                    </Text>
+                    <Text style={[styles.toggleDesc, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                      {t('Deneysel optik cam. Kararsız çalışabilir ve performansı düşürebilir; kapatınca ya da sayfayı yenileyince normal arayüz geri gelir.',
+                        'Experimental optical glass. It may be unstable and slow things down; switch it off or reload to return to the normal interface.')}
+                    </Text>
+                    <Pressable
+                      testID="optical-demo-toggle"
+                      accessibilityRole="switch"
+                      accessibilityLabel={t('Demo arayüz', 'Demo interface')}
+                      accessibilityState={{ checked: demoEnabled }}
+                      aria-checked={demoEnabled}
+                      onPress={() => setDemoEnabled(!demoEnabled)}
+                      style={[styles.demoAppearanceToggle, material.key, { backgroundColor: demoEnabled ? palette.brand.primary : palette.surface, borderColor: palette.borderSubtle }]}
+                    >
+                      <Text style={[styles.toggleTitle, { color: demoEnabled ? palette.brand.onPrimary : palette.ink, fontFamily: FONTS.uiSemiBold }]}>
+                        {demoEnabled ? t('Demo arayüzü kapat', 'Turn off demo interface') : t('Demo arayüzü aç', 'Turn on demo interface')}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
 
               {/* Dil Seçici — English & Türkçe */}
@@ -1506,7 +1503,7 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
   },
-  demoAppearanceCard: { borderWidth: 1, borderRadius: RADIUS.md, padding: 12, gap: 6, marginBottom: 8 },
+  demoAppearanceCard: { borderWidth: 1, borderRadius: RADIUS.md, padding: 12, gap: 6, marginTop: 10 },
   demoAppearanceToggle: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: RADIUS.sm, minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
   themeCardLabels: {
     flex: 1,

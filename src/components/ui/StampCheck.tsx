@@ -14,7 +14,6 @@ import Animated, {
 import { CheckPixelIcon } from '@/components/icons/RetroIcons';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { RADIUS } from '@/theme/tokens';
 
 /**
  * Görev, alt adım ve odak görevinin ortak onay kutusu: zemin ortadan dolar, işaret damga gibi basılır.
@@ -88,6 +87,6 @@ export function StampCheck({ checked, size = 22, motionActive = true, restBackgr
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1.5, borderRadius: RADIUS.sm, overflow: 'hidden' },
+  box: { borderWidth: 1.5, borderRadius: 6, overflow: 'hidden' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

@@ -14,6 +14,7 @@ import { useCountdownAlerts } from '@/components/countdown/useCountdownAlerts';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { MotionReveal } from '@/components/ui/MotionReveal';
+import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { RollingText } from '@/components/ui/RollingText';
 import { SelectChip } from '@/components/ui/SelectChip';
 import { SuccessSignal } from '@/components/ui/SuccessSignal';
@@ -117,7 +118,7 @@ function TimerFace({ targetMs, compact, stacked, active }: {
   active: boolean;
 }) {
   const values = useCountdownClock(targetMs, active);
-  const { palette: p } = useAppTheme();
+  const { palette: p, settings } = useAppTheme();
   const material = useMaterial();
   const { t } = useI18n();
   const units = [
@@ -138,8 +139,10 @@ function TimerFace({ targetMs, compact, stacked, active }: {
             <View key={unit} role="group" accessible={Platform.OS !== 'web'}
               accessibilityLabel={`${value} ${value === 1 ? singular : label.toLowerCase()}`}
               style={[styles.digitPad, stacked && styles.digitPadStacked, material.well, { backgroundColor: p.display.face }]}>
+              {settings.crtEnabled && <ScreenTexture display={p.display} radius={insetRadius('lg', 5)} />}
               <View testID={`countdown-${unit}`} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <RollingText value={number} height={Math.round(size * 1.18)}
+                  ghost={settings.crtEnabled && p.display.texture === 'ghost'}
                   textStyle={[NUMERIC_TEXT_STYLE, material.digits, { color: p.display.ink, fontSize: size, fontFamily: FONTS.numericBold }]} />
               </View>
               <Text aria-hidden importantForAccessibility="no" style={[styles.unit, stacked && styles.unitStacked, { color: p.display.ink }]}>{label}</Text>

@@ -38,11 +38,13 @@ function SegmentLabel({ index, position, label }: { index: number; position: Sha
 }
 
 /** Liste durumu, Pomodoro/Kronometre ve süre türü için tek bölmeli anahtar. */
-export function SegmentedControl<Id extends string>({ items, value, onChange, role = 'button', trackRef, testID, accessibilityLabel }: {
+export function SegmentedControl<Id extends string>({ items, value, onChange, role = 'button', slim = false, trackRef, testID, accessibilityLabel }: {
   items: readonly Segment<Id>[];
   value: Id;
   onChange: (id: Id) => void;
   role?: 'button' | 'tab';
+  /** İkinci derece anahtar: daha ince görünür, dokunma alanı aynı kalır. */
+  slim?: boolean;
   trackRef?: React.Ref<React.ComponentRef<typeof View>>;
   testID?: string;
   accessibilityLabel?: string;
@@ -82,8 +84,9 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
       testID={testID}
       accessibilityRole={role === 'tab' ? 'tablist' : undefined}
       accessibilityLabel={accessibilityLabel}
-      style={[styles.outer, material.well, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]}
+      style={[styles.outer, slim ? styles.bare : [material.well, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]]}
     >
+      {slim && <View pointerEvents="none" style={[styles.plate, material.well, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]} />}
       <View
         ref={trackRef}
         collapsable={false}
@@ -92,7 +95,7 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
       >
         <Animated.View
           pointerEvents="none"
-          style={[styles.thumb, material.thumb, { backgroundColor: palette.surfaceElevated }, thumb]}
+          style={[styles.thumb, slim && styles.slimThumb, material.thumb, { backgroundColor: palette.surfaceElevated }, thumb]}
         />
         {items.map((item, index) => {
           const selected = index === selectedIndex;
@@ -122,6 +125,9 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
 const styles = StyleSheet.create({
   // Dikey boşluk düğmelerin içindedir: kapsül küçük görünür, dokunma alanı bütün yüksekliktir.
   outer: { borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: 3 },
+  bare: { borderColor: 'transparent' },
+  plate: { position: 'absolute', left: -1, right: -1, top: 3, bottom: 3, borderWidth: 1, borderRadius: RADIUS.md },
+  slimThumb: { top: 7, bottom: 7 },
   track: { flexDirection: 'row', position: 'relative', minHeight: MIN_TOUCH_TARGET, overflow: 'hidden' },
   thumb: { position: 'absolute', top: 3, bottom: 3, left: 0, borderRadius: insetRadius('md', 4) },
   item: {

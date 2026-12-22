@@ -136,13 +136,15 @@ test('the timer reads clearly on every display face; dial marks stay visible', (
 });
 
 test('text stays readable on glass over the strongest room colour, at every hour in Ultra', async () => {
-  const { AMBIENCE_ALPHA, ultraSky } = await import('../src/theme/ambienceField.ts');
+  const { AMBIENCE_ALPHA, LAMP_ALPHA, sunColor, ultraSky } = await import('../src/theme/ambienceField.ts');
   const { GLASS_BODY } = await import('../src/theme/surfaceRecipes.ts');
   for (const m of THEME_MODES) {
     const p = PALETTES[m], tone = p.isDark ? 'dark' : 'light', ultra = m.startsWith('ultra');
-    const rooms = ultra ? Array.from({ length: 48 }, (_, half) => ultraSky(half / 2, p.isDark)) : [p.ambient];
-    for (const colors of rooms) for (const color of colors) {
-      const room = over(color, AMBIENCE_ALPHA[ultra ? 'ultra' : 'glass'][tone], p.bg);
+    const rooms = ultra ? Array.from({ length: 48 }, (_, half) => [ultraSky(half / 2, p.isDark), sunColor(half / 2)]) : [[p.ambient, '#FFFFFF']];
+    for (const [colors, lamp] of rooms) for (const color of colors) {
+      // En kötü yer: lambanın yarı gücü, köşe renginin tam ortasına düşerse.
+      const lit = p.isDark ? (ultra ? LAMP_ALPHA.dark : 0.09) / 2 : 0;
+      const room = over(lamp, lit, over(color, AMBIENCE_ALPHA[ultra ? 'ultra' : 'glass'][tone], p.bg));
       for (const ink of ['ink', 'inkMuted']) {
         assert.ok(ratio(p[ink], room) >= 4.5, `${m}: ${ink} straight on the room ${color}: ${ratio(p[ink], room)}`);
         assert.ok(ratio(p[ink], over(p.surface, GLASS_BODY[tone].surface, room)) >= 4.5, `${m}: ${ink} on glass over ${color}`);
@@ -160,4 +162,54 @@ test('the Ultra sky moves without jumps and repeats every day', async () => {
     a.forEach((color, i) => rgb(color).forEach((part, j) => assert.ok(Math.abs(part - rgb(b[i])[j]) <= 6, `${minute}`)));
   }
   assert.ok(sunPosition(7) < sunPosition(12) && sunPosition(12) < sunPosition(18));
+});
+
+test('Ultra mornings and evenings are lit from opposite sides, in clearly different colours', async () => {
+  const { sunColor, sunPosition, ultraSky } = await import('../src/theme/ambienceField.ts');
+  const gap = (a, b) => rgb(a).reduce((sum, part, i) => sum + Math.abs(part - rgb(b)[i]), 0) / 3;
+  const warmth = (color) => rgb(color)[0] - rgb(color)[2];
+  for (const dark of [true, false]) {
+    const [morning, noon, evening] = [7, 12, 18.5].map((hour) => ultraSky(hour, dark));
+    for (const [a, b] of [[morning, evening], [morning, noon], [noon, evening]]) {
+      assert.ok(a.reduce((sum, color, i) => sum + gap(color, b[i]), 0) / 3 >= 12, `${a} and ${b} look alike`);
+    }
+    assert.ok(warmth(morning[1]) > 0 && warmth(morning[0]) < 0, 'morning warmth comes from the left');
+    assert.ok(warmth(evening[0]) > 0 && warmth(evening[1]) < 0, 'evening warmth comes from the right');
+  }
+  assert.ok(sunPosition(18.5) - sunPosition(7) > 40);
+  assert.ok(warmth(sunColor(18)) > 60 && Math.abs(warmth(sunColor(12))) < 12);
+});
+
+test('the main Ultra button stays readable under its own light band', () => {
+  const css = readFileSync(new URL('../src/theme/ultraWeb.ts', import.meta.url), 'utf8');
+  const block = css.match(/\$\{L\} \$\{sur\}\[data-ultra-accent\] \{([^}]*)\}/)[1];
+  const tint = block.match(/--ulg-tint:(#[0-9a-f]{6})/i)[1];
+  const [r, g, b, a] = block.match(/--ulg-fill:linear-gradient\(176deg,rgba\(([\d.,]+)\)/)[1].split(',').map(Number);
+  const glint = Number(block.match(/--ulg-glint:rgba\(255,255,255,([\d.]+)\)/)[1]);
+  // Işık bandı ile dokunuş ışığı aynı yere düşebilir.
+  const brightest = over('#FFFFFF', glint, over('#FFFFFF', glint, over(toHex([r, g, b]), a, tint)));
+  const ratioNow = ratio(PALETTES['ultra-liquid-light'].primaryText, brightest);
+  assert.ok(ratioNow >= 4.5, `label on ${brightest}: ${ratioNow}`);
+});
+
+test('forms on glass sheets read as if the sheet were solid', () => {
+  for (const m of THEME_MODES.filter((mode) => !mode.startsWith('ultra'))) {
+    const p = PALETTES[m];
+    const face = m === 'liquid' ? '#FFFFFF' : p.surfaceElevated;
+    const sheet = over(face, GLASS_FINISH_ALPHA.sheet, p.isDark ? '#FFFFFF' : '#000000');
+    for (const ink of ['ink', 'inkMuted']) assert.ok(ratio(p[ink], sheet) >= 4.5, `${m}: ${ink} on the sheet: ${ratio(p[ink], sheet)}`);
+  }
+});
+
+test('selected chips in dark themes use the lighter brand tone', () => {
+  for (const m of THEME_MODES.filter((mode) => PALETTES[mode].isDark)) {
+    const { brand } = PALETTES[m];
+    assert.ok(ratio(brand.primaryMuted, brand.primarySoft) >= 6, `${m}: ${ratio(brand.primaryMuted, brand.primarySoft)}`);
+  }
+});
+
+test('each theme has a display texture of its own', () => {
+  const textures = THEME_MODES.map((m) => PALETTES[m].display.texture).filter((kind) => kind !== 'none');
+  assert.equal(new Set(textures).size, textures.length);
+  assert.equal(textures.length, 6);
 });

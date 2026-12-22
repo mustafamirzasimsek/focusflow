@@ -8,15 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Türkçe
 
+- **Yenilenen temalar:** Her temanın gövdesi, gömülü ekranı ve basılan tuşları var; ışık hep yukarıdan gelir. Mat görünüm kalıplanmış bir cihaz, cam görünüm arkasında yumuşak oda ışığı olan renkli cam gibidir. Her temanın sayaç ekranında kendine ait bir doku durur: LCD hücreleri, tarama çizgileri, nokta matris, piksel ızgara, kâğıt greni ya da saten. Ayarlardaki Ekran Dokusu ile kapatılır. Tema seçicide her temanın kendi küçük hali görünür.
+- **Ultra Liquid Glass:** Soluk görünen başlıklar ve rakamlar netleşti, kenarlar inceldi, sürekli oynayan ışıklar kalktı. Oda ışığı günün saatine göre değişir, sabah soldan akşam sağdan ısınır ve odak başlayınca kısılır. Kendi prizma kadranı, seans başlangıcı, bitişi ve cam sesleri var.
+- **Kadranı parmağınla kur:** Kadranın kenarındaki kolu çevir, bir tur bir saattir; beşin katlarında hafifçe tutunur. Uygulama açılınca kadran bir kez kendini kurar. Hazır süreler ve elle yazma yerinde duruyor. Klavye ve ekran okuyucuyla da ayarlanır.
+- **Gece moduna geçiş düzeldi:** Tema değişirken bazı tarayıcılarda bir an görünen beyaz kartlar ve kaybolan yazılar artık yok; yeni tema her yüzeyi boyandıktan sonra görünür.
+- **Derinlik:** Bir pencere ya da alttan açılan sayfa gelince ekran geriye çekilir, sayfayı parmağınla indirirken yerine döner. Alt çubuktaki seçim iki sekme arasında uzayıp toplanır. Mat temalarda tuşlar kenarına gömülür.
 - **Tek hareket dili:** Açılan, kapanan ve yer değiştiren her şey aynı süre ve eğrileri kullanır. Hareketi azaltma tercihi hepsinde geçerlidir.
 - **Görev listesi:** Tamamlanan görevin kutusu damgalanır, görev yeni yerine kayar; eklenen görev yerini açarak gelir, silinen görev düğmeyle de kaydırınca olduğu gibi çıkar. Web’de satırlar artık yerinden sıçramaz.
 - **Açılır bölümler:** Alt adımlar, kategoriler, arama, görev ayrıntıları, takvim, son oturumlar ve ses denemeleri yumuşak açılır ve kapanır.
 - **Dönen sayaçlar:** Görev sayıları ve geri sayım basamakları mekanik sayaç gibi döner; yalnızca değişen basamak hareket eder.
-- **Odak kadranı:** Başlat’ta kadranı bir tur ışık dolaşır, süre değişince dilimler sırayla yanar. Biten turda kadran tamamlanır ve onay işareti iner.
+- **Odak kadranı:** Başlat’ta kadranı bir tur ışık dolaşır, süre değişince dilimler sırayla yanar. Sayaç işlerken seçenekler geri çekilir. Tur bitince ışık son bir tur atar, dilimler renk değiştirir ve onay işareti iner.
 - **Alt çubuk:** Her sekmenin simgesi seçilince kendi küçük hareketini yapar.
 - **Başparmağa yakın düğmeler:** Odak kontrolleri, görev formunun ve geri sayım formunun Kaydet düğmesi hep ekranda kalır. Yeni geri sayım düğmesi, görev listesindeki gibi sağ alttadır.
 - **Daha büyük dokunma alanları:** Onay kutusu, alt adımlar, oynat, sil, süre ve faz seçimleri büyüdü; küçük yazılar okunur boya çıktı.
-- **Tema geçişi (web):** Yeni tema eski bir ekran gibi yukarıdan aşağı satır satır gelir; yazılar arada kaybolmaz.
+- **Tema geçişi:** Mat temada yeni görüntü eski bir ekran gibi yukarıdan aşağı satır satır gelir, camda dokunduğun yerden halka halinde açılır.
 - **Profil:** Özet, giriş kartının üstüne taşındı. Haftalık çubuklar sırayla yükselir.
 - **Ayarlar:** Açma kapama satırları kayan bir düğmeyle gösterilir.
 - **Güvenli silme:** Geri sayımda Sil’e çift dokunmak artık onay düğmesine denk gelip silmez. Görev silme kaydedilemezse kart yerine geri gelir.
@@ -24,15 +29,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### English
 
+- **Renewed themes:** Every theme has a body, a recessed display and keys you press, always lit from above. Matte looks like a moulded device; glass is tinted glass over a soft room light. Each theme has a texture of its own on the timer display: LCD cells, scanlines, dot matrix, pixel grid, paper grain or satin; the Screen Texture setting turns it off. The theme picker shows a small version of each theme.
+- **Ultra Liquid Glass:** Titles and digits that looked dim are crisp, rims are thinner and the constantly moving lights are gone. The room light follows the time of day, warm from the left in the morning and from the right in the evening, and dims when you focus. It has its own prism dial, session start, session end and glass sounds.
+- **Set the dial with your finger:** Turn the knob on the rim; one lap is one hour and it holds slightly at every five minutes. The dial winds itself once when the app opens. Presets and typing a number are still there. It works with a keyboard and a screen reader too.
+- **Night mode change fixed:** White cards and missing text that some browsers showed for a moment while the theme changed are gone; the new theme appears only after every surface is painted.
+- **Depth:** The screen steps back when a window or bottom sheet opens and returns as you pull the sheet down. The dock selection stretches between two tabs. Keys sink into their edge in matte themes.
 - **One motion language:** Everything that opens, closes or moves shares the same durations and curves. The reduced motion preference applies to all of it.
 - **Task list:** Completing a task stamps its box and slides it to its new place; a new task opens its own space, and the delete button now leaves the way a swipe does. Rows no longer jump on the web.
 - **Expanding sections:** Subtasks, categories, search, task details, calendar, recent sessions and sound previews open and close smoothly.
 - **Rolling counters:** Task counts and countdown digits roll like a mechanical counter; only the digit that changes moves.
-- **Focus dial:** Start sends one lap of light around the dial, and segments light in order when the duration changes. When a session ends the dial completes and the check mark lands.
+- **Focus dial:** Start sends one lap of light around the dial, and segments light in order when the duration changes. Options step back while the timer runs. When a session ends the light takes one last lap, the segments change colour and the check mark lands.
 - **Dock:** Each tab icon makes its own small move when selected.
 - **Buttons near your thumb:** Focus controls and the Save button in the task and countdown forms stay on screen. The add button for countdowns sits at the bottom right, like in the task list.
 - **Larger touch areas:** Checkbox, subtasks, play, delete, duration and phase choices are bigger, and tiny labels are now a readable size.
-- **Theme change (web):** The new theme arrives line by line from the top, like an old display; text no longer disappears in between.
+- **Theme change:** In matte themes the new look arrives line by line from the top, like an old display; in glass it opens as a ring from where you touched.
 - **Profile:** The overview moved above the sign-in card. Weekly bars rise in order.
 - **Settings:** On/off rows show a sliding switch.
 - **Safer deletes:** Double-tapping Delete on a countdown no longer lands on the confirm button. If a task delete cannot be saved, the card slides back.

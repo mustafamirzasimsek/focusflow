@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useAppData } from '@/context/AppDataContext';
-import { AMBIENCE_ALPHA, ambienceLayers, sunPosition, ultraSky } from './ambienceField';
+import { AMBIENCE_ALPHA, ambienceLayers, sunPosition, ultraRoom } from './ambienceField';
 import { finishOf, lightLayer } from './material';
 import { MOTION_CURVES, useMotionPreference } from './motion';
 import { useAppTheme } from './ThemeContext';
@@ -55,10 +55,9 @@ function UltraRoom({ dark, bg }: { dark: boolean; bg: string }) {
   }, [sun]);
 
   const shade = useAnimatedStyle(() => ({ opacity: quiet.get() * (dark ? 0.52 : 0.42) }));
-  const alpha = AMBIENCE_ALPHA.ultra[dark ? 'dark' : 'light'];
   return (
     <View {...HIDDEN} testID="ulg-canvas" style={[StyleSheet.absoluteFill, { backgroundColor: bg }]}>
-      <View style={[StyleSheet.absoluteFill, lightLayer(ambienceLayers(ultraSky(hour, dark), dark, alpha, sun))]} />
+      <View style={[StyleSheet.absoluteFill, lightLayer(ultraRoom(hour, dark))]} />
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: bg }, shade]} />
     </View>
   );

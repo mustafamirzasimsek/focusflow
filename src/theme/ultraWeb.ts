@@ -97,7 +97,7 @@ ${U} [data-ultra-surface="recessed"] {
 }
 ${U} [data-ultra-surface="hero"] > [data-ultra-surface="recessed"] { --ulg-radius: 18px; }
 ${U} [data-ultra-surface="recessed"]:focus-within {
-  outline: 2px solid #b5eaff !important; outline-offset: -2px !important;
+  outline: 1.5px solid #b5eaff !important; outline-offset: -1.5px !important;
 }
 ${U} [data-ultra-surface="indicator"] {
   --ulg-radius: 13px;
@@ -115,6 +115,14 @@ ${U} [data-ultra-surface="row"] {
   --ulg-elevation: 0 12px 20px -17px rgba(0,2,12,.9);
 }
 ${U} [data-ultra-surface="row"]:hover { --ulg-tint: rgb(24 38 72 / .86); }
+/* Biten görev: ışığı sönmüş, zemine oturmuş cam. */
+${U} [data-ultra-surface="row-rest"] {
+  --ulg-radius: 18px;
+  --ulg-fill: linear-gradient(rgba(255,255,255,0),rgba(255,255,255,0));
+  --ulg-tint: rgb(5 9 22 / .42);
+  --ulg-bevel: inset 0 0 0 1px rgba(255,255,255,.055);
+  --ulg-elevation: 0 0 0 0 transparent;
+}
 ${U} #root ${sur}:focus-visible { outline: 2px solid #bbe9ff !important; outline-offset: -3px !important; }
 ${U} ${rich}::before, ${U} ${rich}::after {
   content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
@@ -248,9 +256,16 @@ ${L} [data-ultra-surface="row"] {
   --ulg-elevation:0 12px 20px -17px rgba(34,62,122,.55);
 }
 ${L} [data-ultra-surface="row"]:hover {--ulg-tint:rgb(228 238 255 / .88);}
+${L} [data-ultra-surface="row-rest"] {
+  --ulg-fill:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,0));
+  --ulg-tint:rgb(188 206 236 / .42);
+  --ulg-bevel:inset 0 0 0 1px rgba(70,104,164,.12);
+  --ulg-elevation:0 0 0 0 transparent;
+}
 ${L} ${sur}[data-ultra-accent] {
   --ulg-tint:#2e508e;
-  --ulg-fill:linear-gradient(176deg,rgba(157,190,250,.22),rgba(157,190,250,.03) 52%,rgba(14,32,76,.26));
+  --ulg-fill:linear-gradient(176deg,rgba(157,190,250,.16),rgba(157,190,250,.02) 52%,rgba(14,32,76,.26));
+  --ulg-glint:rgba(255,255,255,.07);
   --ulg-bevel:inset 0 1px 0 rgba(190,212,255,.7), inset 0 -1px 0 rgba(14,32,76,.4);
   --ulg-elevation:0 14px 22px -13px rgba(34,62,132,.72);
 }

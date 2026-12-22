@@ -58,17 +58,9 @@ export const LIQUID_WEB_CSS = `
   ${PRISM_SURFACES}[style*="--butino-optical-lens"] {
     backdrop-filter: var(--butino-optical-lens) blur(1.35px) saturate(150%);
   }
-  /* Açılan pencerelerde yazının arkası sakindir; kırılma yalnız kenardadır. */
-  [data-testid="crystal-settings"] > div:nth-child(-n+2) {
-    background-image: linear-gradient(90deg,
-      transparent, var(--crystal-settings-backing) 8px,
-      var(--crystal-settings-backing) calc(100% - 8px), transparent);
-  }
-  [data-testid="crystal-settings"] > div:first-child {
-    --crystal-settings-backing: color-mix(in srgb, var(--butino-glass-solid, #f7fbff) 95%, transparent);
-  }
-  [data-testid="crystal-settings"] > div:nth-child(2) {
-    --crystal-settings-backing: var(--butino-glass-solid, #f7fbff);
+  /* Açılan pencere kalın camdır: arkadaki yazı form alanlarına karışmaz, ışık yalnız kenarda kırılır. */
+  [data-testid="crystal-settings"], [data-testid="crystal-sheet"] {
+    --prism-center: rgb(var(--butino-glass-face, 255 255 255) / ${GLASS_FINISH_ALPHA.sheet});
   }
   [data-testid="crystal-dock"] { --prism-center: rgb(var(--butino-glass-face, 255 255 255) / var(--glass-dock-opacity, .58)); }
   /* Only the foreground glass samples the backdrop while a translucent panel is open. */
@@ -133,7 +125,6 @@ export const LIQUID_WEB_CSS = `
       border-color: var(--butino-glass-line, #8DAACF) !important;
     }
     ${PRISM_SURFACES}::before { display: none; }
-    [data-testid="crystal-settings"] > div:nth-child(-n+2) { background-image: none; }
   }
 `;
 

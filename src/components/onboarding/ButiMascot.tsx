@@ -13,6 +13,7 @@ import Animated, {
 import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { PALETTES } from '@/theme/tokens';
 import { useMascotSignature } from './mascotMotion';
 import type { OnboardingSceneId } from './onboardingData';
 
@@ -39,7 +40,8 @@ export function ButiMascot({
   still = false,
   accessory,
 }: ButiMascotProps) {
-  const { palette } = useAppTheme();
+  // Maskot camdan değildir: yüzü ve gövdesi her görünümde dolu renktir.
+  const palette = PALETTES[useAppTheme().palette.mode];
   const { reducedMotion } = useMotionPreference();
   const isRose = palette.mode === 'rose';
   const motionOff = reducedMotion || still;
