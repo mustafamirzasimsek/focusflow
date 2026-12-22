@@ -1099,6 +1099,7 @@ export default function PomodoroScreen({
           onDismiss={dismissCompletedSessionPrompt}
           onStartBreak={startBreakFromPrompt}
           onCompleteLinkedTodo={(id) => toggleTodo(id, true)}
+          dialOnScreen={isFocusTabActive && instrumentMode === 'pomodoro'}
           findDial={findDial}
           onDialLift={liftDial}
         />

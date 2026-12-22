@@ -11,7 +11,7 @@ import { SegmentDial, spectrum } from './SegmentDial';
 /** Kadranın ekrandaki ortası ve çapı. */
 export interface DialSpot { x: number; y: number; size: number }
 
-const FLIGHT_MS = 520;
+const FLIGHT_MS = 500;
 
 /** Tur bitince sayacın kadranı kaybolmaz: küçülerek bitiş penceresindeki yerine uçar. */
 export function DialFlight({ from, to, onLand }: { from: DialSpot; to: DialSpot; onLand: () => void }) {

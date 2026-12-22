@@ -49,10 +49,12 @@ const Rays = React.memo(function Rays({ size, colors }: { size: number; colors: 
  * Biten turun anı. Kadran sayaçtaki gibi dolu başlar; ışık son bir tur atar, geçtiği dilimler tamamlandı
  * rengine döner, tur kapanınca onay işareti damga gibi iner. Ultra'da o anda ışık renklerine ayrılıp dağılır.
  */
-export function CompletionDial({ size, held = false }: {
+export function CompletionDial({ size, held = false, prompt = false }: {
   size: number;
   /** Sayacın kadranı buraya uçarken bekler; konunca aynı yerden devam eder. */
   held?: boolean;
+  /** Uçuştan sonra ışık beklemeden yola çıkar. */
+  prompt?: boolean;
 }) {
   const { palette } = useAppTheme();
   const { reducedMotion } = useMotionPreference();
@@ -74,9 +76,9 @@ export function CompletionDial({ size, held = false }: {
 
   useEffect(() => {
     if (full || held) return;
-    const timer = setTimeout(() => setStep((current) => current + 1), step === 0 ? START_MS : STEP_MS);
+    const timer = setTimeout(() => setStep((current) => current + 1), step === 0 && !prompt ? START_MS : STEP_MS);
     return () => clearTimeout(timer);
-  }, [full, held, step]);
+  }, [full, held, prompt, step]);
 
   useEffect(() => {
     if (!full) return;

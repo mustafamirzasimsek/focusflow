@@ -29,14 +29,16 @@ export interface FocusCompleteModalProps {
   onDismiss: () => void;
   onStartBreak: () => void;
   onCompleteLinkedTodo: (todoId: string) => Promise<boolean>;
-  /** Sayaç kadranının ekrandaki yeri; ekranda değilse `null`. */
+  /** Kadran şu an ekranda: bitiş onun uçuşuyla başlar. */
+  dialOnScreen: boolean;
+  /** Sayaç kadranının ekrandaki yeri; bulunamazsa `null`. */
   findDial: (found: (spot: DialSpot | null) => void) => void;
   /** Kadran yerinden kalktı: sayaçtaki kopyası gizlenir. */
   onDialLift: () => void;
 }
 
 function FocusCompleteContent({
-  summary, onDismiss, onStartBreak, onCompleteLinkedTodo, findDial, onDialLift,
+  summary, onDismiss, onStartBreak, onCompleteLinkedTodo, dialOnScreen, findDial, onDialLift,
   motion,
 }: Omit<FocusCompleteModalProps, 'summary'> & {
   summary: CompletedSessionSummary;
@@ -48,7 +50,10 @@ function FocusCompleteContent({
   const dialSize = Math.min(148, Math.max(104, Math.round(height * 0.18)));
   const looking = useRef(false);
   // Kadran sayaçtan pencereye uçar: önce yeri bulunur, uçuş bitince pencerenin kadranı devralır.
-  const [flight, setFlight] = useState<{ from: DialSpot; to: DialSpot } | 'waiting' | 'done'>(motion.reducedMotion ? 'done' : 'waiting');
+  // Yazılar kadran üstlerinden geçtikten sonra gelir.
+  const [flies] = useState(dialOnScreen && !motion.reducedMotion);
+  const [flight, setFlight] = useState<{ from: DialSpot; to: DialSpot } | 'waiting' | 'done'>(flies ? 'waiting' : 'done');
+  const text = flies ? { from: 0, title: 250, summary: 300, actions: 360 } : { from: 0.55, title: 0, summary: 55, actions: 110 };
   const land = useCallback(() => setFlight('done'), []);
   const prepareFlight = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
     if (looking.current || flight !== 'waiting') return;
@@ -100,18 +105,22 @@ function FocusCompleteContent({
           accessibilityLabel={t('Kapanış penceresini kapat', 'Close completion modal')}
           onPress={onDismiss} style={StyleSheet.absoluteFill} />
 
-        <Animated.View accessibilityViewIsModal onLayout={prepareFlight} style={[styles.dialogWrap, THEME_SHADOWS[p.mode].floating, motion.panel]}>
+        {/* Kadranın yeri bulunana kadar pencere görünmez; sayaçtaki kadran bir an bile kaybolmaz. */}
+        <View onLayout={prepareFlight} style={[styles.dialogWrap, flight === 'waiting' && styles.unseen]}>
+        <Animated.View accessibilityViewIsModal style={[styles.dialog, THEME_SHADOWS[p.mode].floating, motion.panel]}>
           <BevelBox variant="elevated" backgroundColor={p.surfaceElevated} style={{ borderColor: p.borderSubtle }}>
             <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(230, height * 0.87) }}
               contentContainerStyle={styles.inner}>
               <View style={styles.header}>
-                <CompletionDial size={dialSize} held={flight !== 'done'} />
-                <Text accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
-                  {t('Odak turu tamamlandı', 'Focus session complete')}
-                </Text>
+                <CompletionDial size={dialSize} held={flight !== 'done'} prompt={flies} />
+                <MotionReveal delay={text.title} from={text.from} duration={220} travel={6}>
+                  <Text accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
+                    {t('Odak turu tamamlandı', 'Focus session complete')}
+                  </Text>
+                </MotionReveal>
               </View>
 
-              <MotionReveal delay={55} duration={185} travel={7} style={[styles.summary, { backgroundColor: p.bgSecondary, borderColor: p.borderSubtle }]}>
+              <MotionReveal delay={text.summary} from={text.from} duration={220} travel={7} style={[styles.summary, { backgroundColor: p.bgSecondary, borderColor: p.borderSubtle }]}>
                 <View style={styles.metrics}>
                   <Text style={[styles.caption, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
                     {t('Odak süresi', 'Focus time')}
@@ -152,7 +161,7 @@ function FocusCompleteContent({
                 ) : null}
               </MotionReveal>
 
-              <MotionReveal delay={110} duration={170} travel={5} style={styles.actions}>
+              <MotionReveal delay={text.actions} from={text.from} duration={200} travel={5} style={styles.actions}>
                 <Text style={[styles.breakHint, { color: p.inkMuted, fontFamily: FONTS.ui }]}>
                   {t('Mola sen başlatınca başlar.', 'Your break starts when you choose.')}
                 </Text>
@@ -169,6 +178,7 @@ function FocusCompleteContent({
             </ScrollView>
           </BevelBox>
         </Animated.View>
+        </View>
         {typeof flight === 'object' && <DialFlight from={flight.from} to={flight.to} onLand={land} />}
       </View>
     </Modal>
@@ -187,6 +197,8 @@ export function FocusCompleteModal({ summary, ...props }: FocusCompleteModalProp
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.lg },
   dialogWrap: { width: '100%', maxWidth: 430 },
+  dialog: { width: '100%' },
+  unseen: { opacity: 0 },
   inner: { padding: SPACING.xl, gap: SPACING.lg },
   header: { alignItems: 'center', gap: 14, paddingTop: HEADER_TOP },
   title: { fontSize: 21, lineHeight: 27, fontWeight: '700', textAlign: 'center' },
