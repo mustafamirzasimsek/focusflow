@@ -119,16 +119,17 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
 }
 
 const styles = StyleSheet.create({
-  outer: { borderWidth: 1, borderRadius: RADIUS.md, padding: 3 },
-  track: { flexDirection: 'row', position: 'relative', minHeight: MIN_TOUCH_TARGET - 6, overflow: 'hidden' },
-  thumb: { position: 'absolute', top: 0, bottom: 0, left: 0, borderWidth: 1, borderRadius: RADIUS.sm },
+  // Dikey boşluk düğmelerin içindedir: kapsül küçük görünür, dokunma alanı bütün yüksekliktir.
+  outer: { borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: 3 },
+  track: { flexDirection: 'row', position: 'relative', minHeight: MIN_TOUCH_TARGET, overflow: 'hidden' },
+  thumb: { position: 'absolute', top: 3, bottom: 3, left: 0, borderWidth: 1, borderRadius: RADIUS.sm },
   item: {
     flex: 1,
     minWidth: 0,
     flexDirection: 'row',
     gap: 5,
     paddingHorizontal: 3,
-    paddingVertical: 5,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1,

@@ -73,8 +73,9 @@ export class ListMotion extends React.Component<ListMotionProps> {
       this.props.items.map((item) => item.id), nextTops, window.innerHeight);
 
     const wasDone = new Map(previous.items.map((item) => [item.id, item.completed]));
+    const filtered = snapshot.ghosts.length > 1;
     const toggled = this.props.items.some((item) => wasDone.has(item.id) && wasDone.get(item.id) !== item.completed);
-    const delay = toggled ? COMPLETE_HOLD_MS : 0;
+    const delay = toggled ? COMPLETE_HOLD_MS : filtered ? 50 : 0;
 
     for (const { id, fromY } of plan.moved) {
       const row = rows.get(id);
@@ -86,12 +87,13 @@ export class ListMotion extends React.Component<ListMotionProps> {
       rows.get(id)?.animate?.([
         { opacity: 0, transform: 'translateY(-10px) scale(0.975)' },
         { opacity: 1, transform: 'none' },
-      ], { duration: MOTION_DURATIONS.reveal, delay: 40 + order * 26, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
+      ], { duration: MOTION_DURATIONS.reveal, delay: 40 + delay + order * 26, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
     });
-    this.fadeOut(snapshot.ghosts);
+    this.fadeOut(snapshot.ghosts, filtered ? MOTION_DURATIONS.instant : MOTION_DURATIONS.fast);
   }
 
-  private fadeOut(ghosts: Snapshot['ghosts']) {
+  /** Süzgeç değişiminde birçok satır birden gider; yazılar üst üste binmesin diye daha hızlı çekilir. */
+  private fadeOut(ghosts: Snapshot['ghosts'], duration: number) {
     const content = document.querySelector(HOST)?.firstElementChild;
     if (!(content instanceof HTMLElement)) return;
     for (const { node, top } of ghosts) {
@@ -102,7 +104,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
       Object.assign(node.style, { position: 'absolute', top: `${top}px`, left: '0', right: '0', pointerEvents: 'none' });
       content.appendChild(node);
       const fade = node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }],
-        { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES_CSS.move, fill: 'forwards' });
+        { duration, easing: MOTION_CURVES_CSS.move, fill: 'forwards' });
       fade.onfinish = fade.oncancel = () => node.remove();
     }
   }

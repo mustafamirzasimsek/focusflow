@@ -40,7 +40,7 @@ export default async (scene) => {
     await p.record('sheet-close', async () => { await p.tap('Kapat', { wait: 700 }); });
   });
   await scene('list-empty', { empty: true }, (p) => p.still());
-  await scene('list-theme', {}, (p) => p.record('theme', async () => { await p.tap('Temayı değiştir', { wait: 1000 }); await p.tap('Temayı değiştir', { wait: 1000 }); }));
+  await scene('list-theme', {}, (p) => p.record('theme', async () => { await p.tap('Temayı değiştir', { wait: 1100 }); await p.tap('Temayı değiştir', { wait: 1100 }); }));
   await scene('tabs', {}, (p) => p.record('tabs', async () => {
     await p.tap(tabs.focus, { wait: 900 }); await p.tap(tabs.count, { wait: 900 }); await p.tap(tabs.me, { wait: 1300 }); await p.tap(tabs.list, { wait: 900 });
     await p.drag(340, 640, 70, 640, { ms: 260 }); await p.sleep(900);
@@ -109,7 +109,7 @@ export default async (scene) => {
     await p.still('small-list'); await p.tap(tabs.focus, { wait: 1000 }); await p.still('small-focus'); await p.tap(tabs.count, { wait: 1000 }); await p.still('small-count'); await p.tap('Yeni geri sayım ekle', { wait: 900 }).catch(() => p.tap('Yeni ekle', { wait: 900 })); await p.still('small-count-form');
   });
   await scene('reduced', { reduced: true }, async (p) => {
-    await p.record('reduced', async () => { await p.tap('Matematik finaline çalış', { wait: 700 }); await p.tap(tabs.focus, { wait: 700 }); await p.tap(tabs.me, { wait: 700 }); });
+    await p.record('reduced', async () => { await p.tap('Matematik finaline çalış', { wait: 700 }); await p.tap(tabs.focus, { wait: 700 }); await p.still('focus-toast'); await p.tap(tabs.me, { wait: 700 }); });
     await p.still();
   });
 };

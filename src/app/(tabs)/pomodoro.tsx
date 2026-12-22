@@ -51,6 +51,7 @@ import { QuickCaptureSheet } from '@/components/todo/QuickCaptureSheet';
 import { MotionReveal } from '@/components/ui/MotionReveal';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { Collapsible } from '@/components/ui/Collapsible';
+import { FRAMED_FIELD } from '@/components/ui/framedField';
 import { RollingText } from '@/components/ui/RollingText';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SelectChip } from '@/components/ui/SelectChip';
@@ -659,7 +660,6 @@ export default function PomodoroScreen({
                     activeColor={phaseAccent}
                     idleColor={palette.inkSubtle}
                     highlightColor={palette.surfaceElevated}
-                    precisionFinish={{ rim: palette.bevelOutline, tickEdge: palette.bevelLight, dark: palette.isDark }}
                   />
                 </Animated.View>
 
@@ -682,6 +682,7 @@ export default function PomodoroScreen({
                 >
                   {/* Süre seçerken basamaklar döner; sayaç işlerken her saniye dönmez, anında değişir. */}
                   <RollingText
+                    silent
                     value={formattedTime}
                     still={isRunning || !isFocusTabActive}
                     height={Math.round((isLongDuration ? 42 : 54) * digitScale)}
@@ -754,7 +755,7 @@ export default function PomodoroScreen({
                         },
                       ]}
                     >
-                      <TextInput
+                      <TextInput {...FRAMED_FIELD}
                         ref={customInputRef}
                         value={customInputText}
                         onChangeText={(text) => {
@@ -909,7 +910,7 @@ export default function PomodoroScreen({
         </ScrollView>
 
         {/* Kontroller kaydırılan içeriğin dışında: ekran kısa olsa da başparmağın altında kalır. */}
-        <Collapsible open={instrumentMode === 'pomodoro'} style={[styles.controlDeck, liquidWeb && { paddingBottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
+        <Collapsible open={instrumentMode === 'pomodoro'} style={[styles.controlDeck, { borderTopColor: palette.borderSubtle }, liquidWeb && { paddingBottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
         <View style={styles.controlsRow}>
           <BevelButton
             accessibilityLabel={resetConfirming ? t('Sıfırlamayı onayla', 'Confirm reset') : t('Sayacı sıfırla', 'Reset timer')}
@@ -1133,6 +1134,7 @@ const styles = StyleSheet.create({
   presetText: { fontSize: 13 },
   customEditorWrap: {
     width: '100%',
+    alignSelf: 'center',
     maxWidth: 292,
     gap: 6,
   },
@@ -1264,8 +1266,9 @@ const styles = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
     paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
+    paddingTop: SPACING.sm + 2,
     paddingBottom: SPACING.sm,
+    borderTopWidth: 1,
   },
   resetHint: { fontSize: 13, lineHeight: 18, textAlign: 'center', paddingTop: 7 },
   controlsRow: {

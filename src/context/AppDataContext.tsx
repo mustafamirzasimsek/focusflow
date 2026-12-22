@@ -111,7 +111,7 @@ interface AppDataContextValue {
   updateTodo: (id: string, payload: TaskPayload) => Promise<boolean>;
   toggleTodo: (id: string, inlineFeedback?: boolean) => Promise<boolean>;
   toggleSubtask: (todoId: string, subtaskId: string) => void;
-  deleteTodo: (id: string) => void;
+  deleteTodo: (id: string) => Promise<boolean>;
   clearCompleted: () => Promise<boolean>;
   undoLastDelete: () => void;
   exportBackupJson: () => string;
@@ -553,7 +553,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [settings.hapticsEnabled, showToast]);
 
   const deleteTodo = useCallback((id: string) => {
-    void commitTodos((prev) => prev.some((item) => item.id === id) ? prev.filter((item) => item.id !== id) : prev,
+    return commitTodos((prev) => prev.some((item) => item.id === id) ? prev.filter((item) => item.id !== id) : prev,
       (previous, next) => {
         setFocusedTodo((prevId) => prevId === id ? null : prevId);
         announceDeletion(previous, next, translateText(settings.language, 'Görev silindi', 'Task deleted'));

@@ -36,6 +36,8 @@ export interface SaveToastProps {
   onUndo?: () => void;
   onDismiss?: () => void;
   hasFab?: boolean;
+  /** Alta sabitlenmiş denetimlerin yüksekliği; bildirim onların üstünde durur. */
+  deck?: number;
 }
 
 const TOAST_DISMISS_DISTANCE = Math.round(GESTURE_THRESHOLDS.swipeDistance * 0.5);
@@ -46,6 +48,7 @@ export function SaveToast({
   onUndo,
   onDismiss,
   hasFab = false,
+  deck = 0,
 }: SaveToastProps) {
   const { palette, settings } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -250,7 +253,7 @@ export function SaveToast({
 
   const toastShadow = THEME_SHADOWS[palette.mode].floating;
   const hasUndo = !!(displayedToast.canUndo && onUndo);
-  const { right, bottom, stacked } = getToastLayout(width, fontScale, hasFab, hasUndo);
+  const { right, bottom, stacked } = getToastLayout(width, fontScale, hasFab, hasUndo, deck);
 
   return (
     <View

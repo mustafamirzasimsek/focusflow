@@ -53,6 +53,8 @@ import { triggerImpactHaptic, triggerSelectHaptic } from '@/utils/haptics';
 import { getSubtaskProgress } from '@/utils/todoHelpers';
 import { resolveTodoSwipe } from '@/utils/todoSwipe';
 
+/** Üstü çizili yazı ve onay işareti zaten "bitti" der; yazı okunur kalsın. */
+const DONE_OPACITY = 0.86;
 const SOFT_SWIPE_LIMIT = 116;
 const MAX_SWIPE_OFFSET = 164;
 const DELETE_EXIT_OFFSET = -440;
@@ -63,7 +65,8 @@ interface TodoItemCardProps {
   isFocusLinked?: boolean;
   onToggle: (id: string) => void;
   onEdit: (item: TodoItem) => void;
-  onDelete: (id: string) => void;
+  /** Kayıt başarısızsa false döner; kart yerine geri gelir. */
+  onDelete: (id: string) => Promise<boolean>;
   onFocus?: (item: TodoItem, source: FlightNode | null) => void;
   onToggleSubtask?: (todoId: string, subtaskId: string) => void;
 }
@@ -102,7 +105,7 @@ export const TodoItemCard = memo(function TodoItemCard({
   const categoryColor = palette[category.colorKey];
   const priorityColor = palette[priority.colorKey];
 
-  const contentOpacity = useSharedValue(item.completed ? 0.62 : 1);
+  const contentOpacity = useSharedValue(item.completed ? DONE_OPACITY : 1);
   const completionFrame = useSharedValue(0);
   const previousCompletion = useRef({ id: item.id, completed: item.completed });
 
@@ -121,7 +124,7 @@ export const TodoItemCard = memo(function TodoItemCard({
     cancelAnimation(contentOpacity);
     cancelAnimation(completionFrame);
     const animate = changed && motionActive && !reducedMotion;
-    const bodyTarget = item.completed ? 0.62 : 1;
+    const bodyTarget = item.completed ? DONE_OPACITY : 1;
     contentOpacity.set(animate ? withTiming(bodyTarget, { duration: MOTION_DURATIONS.fast + 20 }) : bodyTarget);
     completionFrame.set(0);
 
@@ -154,19 +157,29 @@ export const TodoItemCard = memo(function TodoItemCard({
     onToggle(item.id);
   }, [item.id, onToggle]);
 
+  // Kart kayarken satır ekrandan kalkarsa (süzgeç değişti gibi) silme yine de yapılır, bir kez.
+  const pendingDelete = useRef<(() => void) | null>(null);
   const commitSwipeDelete = useCallback(() => {
-    onDelete(item.id);
-  }, [item.id, onDelete]);
+    pendingDelete.current = null;
+    void onDelete(item.id).then((deleted) => {
+      if (deleted) return;
+      isCommittingDelete.set(0);
+      settleDirection.set(0);
+      translateX.set(reducedMotion ? 0 : withSpring(0, MOTION_SPRINGS.cardReturn));
+    });
+  }, [isCommittingDelete, item.id, onDelete, reducedMotion, settleDirection, translateX]);
+  useEffect(() => () => { pendingDelete.current?.(); }, []);
 
   // Düğmeyle silme, kaydırarak silmeyle aynı yoldan çıkar: kart sola kayar, altından "Sil" görünür.
   const handleDeletePress = useCallback(() => {
     if (isCommittingDelete.get() === 1) return;
     void triggerImpactHaptic(settings.hapticsEnabled);
+    isCommittingDelete.set(1);
     if (reducedMotion) {
-      onDelete(item.id);
+      commitSwipeDelete();
       return;
     }
-    isCommittingDelete.set(1);
+    pendingDelete.current = () => { void onDelete(item.id); };
     settleDirection.set(-1);
     translateX.set(withTiming(
       DELETE_EXIT_OFFSET,

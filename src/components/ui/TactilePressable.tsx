@@ -27,7 +27,8 @@ export function TactilePressable({
     const transform = [{ scale: reducedMotion ? 1 : 1 - sink * value }];
     return backgroundColor && pressedBackgroundColor
       ? { transform, backgroundColor: interpolateColor(value, [0, 1], [backgroundColor, pressedBackgroundColor]) }
-      : { transform };
+      // Hareket kapalıyken ve zemin rengi verilmemişken dokunuş saydamlıkla bellidir.
+      : { transform, opacity: reducedMotion ? 1 - 0.22 * value : 1 };
   }, [backgroundColor, pressedBackgroundColor, reducedMotion, sink]);
 
   return (

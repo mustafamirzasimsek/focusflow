@@ -48,6 +48,8 @@ import ProfileScreen from './profile';
 
 const TAB_ROUTES = ['/(tabs)', '/(tabs)/pomodoro', '/(tabs)/countdown', '/(tabs)/profile'] as const;
 const TAB_COUNT = TAB_ROUTES.length;
+/** Odak ekranında alta sabitlenmiş Başlat satırı; bildirimler onun üstünde belirir. */
+const FOCUS_DECK_HEIGHT = 70;
 
 function pathnameToTabIndex(pathname: string): number {
   if (pathname === '/pomodoro' || pathname.startsWith('/pomodoro')) return 1;
@@ -368,7 +370,8 @@ export default function TabsLayout() {
           <SaveToast
             toast={toast}
             onUndo={undoLastDelete}
-            hasFab={routeIndex === 0}
+            hasFab={routeIndex === 0 || routeIndex === 2}
+            deck={routeIndex === 1 ? FOCUS_DECK_HEIGHT : 0}
           />
         </View>
       </View>

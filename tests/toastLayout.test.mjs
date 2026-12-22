@@ -9,6 +9,10 @@ test('undo notice avoids the floating add button on narrow screens', () => {
   assert.deepEqual(getToastLayout(760, 1, true, true), { right: 88, bottom: 16, stacked: false });
 });
 
+test('notices sit above the pinned focus controls', () => {
+  assert.deepEqual(getToastLayout(390, 1, false, false, 70), { right: 16, bottom: 86, stacked: false });
+});
+
 test('cancelled notification pans leave the undo action available', () => {
   const source = readFileSync(new URL('../src/components/ui/SaveToast.tsx', import.meta.url), 'utf8');
   assert.match(source, /\.onEnd\(\(event, success\)[\s\S]*?if \(!success \|\| isSwipingOut\.get\(\)\) return/);

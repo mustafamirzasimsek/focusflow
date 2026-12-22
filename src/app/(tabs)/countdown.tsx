@@ -47,6 +47,7 @@ const MINUTE_MS = 60_000;
 const CLOCK_CHECK_MS = 15_000;
 /** Sağ alttaki ekleme düğmesinin son satırı örtmemesi için bırakılan boşluk. */
 const ADD_CLEARANCE = 72;
+const CONFIRM_GUARD_MS = 450;
 
 function useCountdownClock(targetMs: number, active: boolean) {
   const [snapshot, setSnapshot] = useState(() => ({
@@ -199,6 +200,7 @@ export default function CountdownScreen({
   const minuteField = useRef<React.ComponentRef<typeof TextInput>>(null);
   const dateField = useRef<DateSummaryRef>(null);
   const busy = useRef(false);
+  const askedAt = useRef(0);
   const [draft, setDraft] = useState<CountdownDraft | null>(null);
   const [is12h, setIs12h] = useState(false);
   const [draftWriteError, setDraftWriteError] = useState(false);
@@ -449,10 +451,10 @@ export default function CountdownScreen({
                 style={[styles.input, panel(p), { color: p.ink, fontFamily: FONTS.ui }]} />
               {error === 'title' && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
               <Text style={[styles.fieldLabel, { color: p.inkMuted }]}>{t('Etkinlik türü', 'Event type')}</Text>
-              <View style={styles.wrap}>
+              <View style={[styles.wrap, styles.kinds]}>
                 {COUNTDOWN_KINDS.map((kind) => {
                   const chosen = kind === draft.kind;
-                  return <SelectChip key={kind} label={t(...kindNames[kind])} selected={chosen} aria-pressed={chosen} disabled={saving}
+                  return <SelectChip key={kind} label={t(...kindNames[kind])} selected={chosen} aria-pressed={chosen} disabled={saving} style={styles.kindChip}
                     onPress={() => setDraft((old) => old && ({ ...old, kind }))} />;
                 })}
               </View>
@@ -510,7 +512,7 @@ export default function CountdownScreen({
                 ) : null}
                 <View style={styles.wrap}>
                   <Action label={t('Düzenle', 'Edit')} icon="edit" onPress={() => openEdit(active)} disabled={saving} />
-                  <Action label={t('Sil', 'Delete')} icon="delete" onPress={() => { setFeedback(null); setError(null); setDeleteId(active.id); }} disabled={saving} />
+                  <Action label={t('Sil', 'Delete')} icon="delete" onPress={() => { askedAt.current = Date.now(); setFeedback(null); setError(null); setDeleteId(active.id); }} disabled={saving} />
                 </View>
                 <Collapsible open={feedback !== null} style={styles.feedback}>
                   {shownFeedback === 'saved' && <SuccessSignal tint={p.success}>
@@ -528,7 +530,11 @@ export default function CountdownScreen({
                   <View style={styles.wrap}>
                     <Action label={t('Vazgeç', 'Cancel')} onPress={() => { setDeleteId(null); setError(null); }} disabled={saving} />
                     <Action label={saving ? t('Siliniyor…', 'Deleting…') : t('Geri sayımı sil', 'Delete countdown')} icon="delete" disabled={saving} busy={saving} pendingWidth={156}
-                      onPress={() => void persist(events.filter((it) => it.id !== deleteId), () => { setDeleteId(null); setSelectedId(null); setFeedback('deleted'); })} />
+                      onPress={() => {
+                        // Sil'e çift dokunuş onay düğmesine denk gelebilir; onay ancak okunacak kadar bekleyince geçerlidir.
+                        if (Date.now() - askedAt.current < CONFIRM_GUARD_MS) return;
+                        void persist(events.filter((it) => it.id !== deleteId), () => { setDeleteId(null); setSelectedId(null); setFeedback('deleted'); });
+                      }} />
                   </View>
                   {showError && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
                 </View>
@@ -551,10 +557,10 @@ export default function CountdownScreen({
                     <View style={[styles.rowIcon, { backgroundColor: p.bgSecondary }]}><ChronoHourglassIcon size={19} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} /></View>
                     <View style={styles.titleCopy}>
                       <Text numberOfLines={reflowTime ? undefined : 2} style={[styles.actionText, { color: p.ink }]}>{item.title}</Text>
-                      <Text style={[styles.small, { color: p.inkMuted }]}>{fmt(item.targetMs)}</Text>
-                      {reflowTime && <Text style={[styles.small, { color: p.inkMuted }]}>{item.targetMs <= sortTime ? t('Bitti', 'Ended') : t(...kindNames[item.kind])}</Text>}
+                      <Text style={[styles.small, { color: p.inkMuted }]}>
+                        {fmt(item.targetMs)} · {item.targetMs <= sortTime ? t('Bitti', 'Ended') : t(...kindNames[item.kind])}
+                      </Text>
                     </View>
-                    {!reflowTime && <Text style={[styles.small, { color: p.inkMuted }]}>{item.targetMs <= sortTime ? t('Bitti', 'Ended') : t(...kindNames[item.kind])}</Text>}
                   </TactilePressable>
                   </MotionReveal>
                 ))}
@@ -649,6 +655,9 @@ const styles = StyleSheet.create({
   timeInput: { fontSize: 22, minHeight: 48 },
   input: { minHeight: 46, borderRadius: 8, borderWidth: 1, paddingHorizontal: 9, fontSize: 16 },
   rule: { height: 1 },
+  // Beş tür telefonda tek satıra sığar.
+  kinds: { gap: 6 },
+  kindChip: { paddingHorizontal: 8 },
   heroCopy: { gap: 14 },
   feedback: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 12 },
   confirmWrap: { paddingTop: 12 },

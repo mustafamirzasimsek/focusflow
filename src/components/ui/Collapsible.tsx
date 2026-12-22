@@ -33,7 +33,7 @@ export function Collapsible({ open, children, style, animateHeight = true, appea
   if (open && !mounted) setMounted(true);
   if (!open && mounted && reducedMotion) setMounted(false);
 
-  const progress = useSharedValue(open && !appear ? 1 : 0);
+  const progress = useSharedValue(open && (!appear || reducedMotion) ? 1 : 0);
   const contentHeight = useSharedValue(0);
   const generation = useRef(0);
   const wanted = useRef(open);

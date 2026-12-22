@@ -76,6 +76,9 @@ function TaskForm({
   const stackOptions = availableTextWidth < 240;
   const titleInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const autofocusHandled = useRef(false);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Yeni satır açılırken liste uzar; alan alttaki düğmelerin arkasına kaymasın.
+  const followEnd = useRef(false);
   const detailsRef = useRef<ComponentRef<typeof View>>(null);
   const [title, setTitle] = useState(editingTodo?.title ?? '');
   const [note, setNote] = useState(editingTodo?.note ?? '');
@@ -184,6 +187,7 @@ function TaskForm({
     const trimmed = newSubtaskTitle.trim();
     if (!trimmed) return;
     void triggerSelectHaptic(settings.hapticsEnabled);
+    followEnd.current = true;
     setSubtasks((prev) => [
       ...prev,
       {
@@ -283,7 +287,9 @@ function TaskForm({
       testID="task-form-scroll"
       bounces={false}
       keyboardShouldPersistTaps="handled"
-      onTouchStart={keepCurrentFocus}
+      ref={scroller}
+      onTouchStart={() => { followEnd.current = false; keepCurrentFocus(); }}
+      onContentSizeChange={() => { if (followEnd.current) scroller.current?.scrollToEnd({ animated: false }); }}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.formBody}
     >
@@ -604,6 +610,7 @@ function TaskForm({
               placeholderTextColor={palette.inkSubtle}
               maxLength={80}
               returnKeyType="done"
+              submitBehavior="submit"
               onSubmitEditing={handleAddSubtask}
               accessibilityLabel={t('Yeni alt adım', 'New subtask')}
               style={[

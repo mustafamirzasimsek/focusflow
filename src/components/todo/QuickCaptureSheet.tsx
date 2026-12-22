@@ -2,6 +2,7 @@ import { ultraSurface } from '@/theme/ultraMaterial';
 import React, { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -94,7 +95,8 @@ function QuickCaptureForm({
     : palette.borderSubtle;
 
   return (
-    <View style={styles.body}>
+    <ScrollView bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+      style={styles.scroller} contentContainerStyle={styles.body}>
       <Text
         style={[
           styles.helper,
@@ -189,7 +191,7 @@ function QuickCaptureForm({
           </Text>
         </BevelButton>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -233,6 +235,8 @@ export function QuickCaptureSheet({
 }
 
 const styles = StyleSheet.create({
+  // Yatay ekranda klavye açıkken sayfa kısalır; düğmelere kaydırarak ulaşılır.
+  scroller: { flexGrow: 0, flexShrink: 1 },
   body: {
     padding: SPACING.lg,
     gap: SPACING.md,

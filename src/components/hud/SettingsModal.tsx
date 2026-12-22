@@ -393,7 +393,7 @@ export function SettingsModal({
                 <SettingsPixelIcon size={15} color={palette.inkMuted} />
                 <Text
                   accessibilityRole="header"
-                  style={[styles.headerTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}
+                  style={[styles.headerTitle, { color: palette.ink, fontFamily: FONTS.displayBold }]}
                 >
                   {t('Ayarlar', 'Settings')}
                 </Text>
@@ -1433,9 +1433,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.1,
+    fontSize: 17,
+    letterSpacing: 0.3,
   },
   modeTag: {
     maxWidth: '100%',

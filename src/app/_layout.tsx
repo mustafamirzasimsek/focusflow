@@ -36,6 +36,7 @@ import { OnboardingProvider, useOnboarding } from '@/context/OnboardingContext';
 import { SubscriptionProvider, useSubscription } from '@/context/SubscriptionContext';
 import type { Palette } from '@/theme/tokens';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
+import { THEME_WIPE_CSS } from '@/theme/themeWipe';
 import { isProThemeMode, type ThemeMode } from '@/types/todo';
 import { releaseSoundEffects } from '@/utils/soundEffects';
 
@@ -79,11 +80,13 @@ function useWebAccessibility(language: 'tr' | 'en', palette: Palette, liquid: bo
         outline-offset: -3px !important;
       }
       #root [data-testid="mascot-picker"]:focus-visible { outline: none !important; }
+      /* These fields sit in a frame that turns the accent colour on focus. */
+      #root [data-framed-field]:focus-visible { outline: none !important; }
       @media (forced-colors: active) {
-        #root :focus-visible { outline-color: Highlight !important; }
+        #root :focus-visible { outline: 2px solid Highlight !important; }
       }
     `;
-    style.textContent += ULTRA_LIQUID_CSS;
+    style.textContent += ULTRA_LIQUID_CSS + THEME_WIPE_CSS;
     document.head.appendChild(style);
     return () => style.remove();
   }, []);

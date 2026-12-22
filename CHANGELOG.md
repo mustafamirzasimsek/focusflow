@@ -16,8 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Alt çubuk:** Her sekmenin simgesi seçilince kendi küçük hareketini yapar.
 - **Başparmağa yakın düğmeler:** Odak kontrolleri, görev formunun ve geri sayım formunun Kaydet düğmesi hep ekranda kalır. Yeni geri sayım düğmesi, görev listesindeki gibi sağ alttadır.
 - **Daha büyük dokunma alanları:** Onay kutusu, alt adımlar, oynat, sil, süre ve faz seçimleri büyüdü; küçük yazılar okunur boya çıktı.
+- **Tema geçişi (web):** Yeni tema eski bir ekran gibi yukarıdan aşağı satır satır gelir; yazılar arada kaybolmaz.
 - **Profil:** Özet, giriş kartının üstüne taşındı. Haftalık çubuklar sırayla yükselir.
 - **Ayarlar:** Açma kapama satırları kayan bir düğmeyle gösterilir.
+- **Güvenli silme:** Geri sayımda Sil’e çift dokunmak artık onay düğmesine denk gelip silmez. Görev silme kaydedilemezse kart yerine geri gelir.
+- **Okunurluk:** Biten görevlerin yazısı daha koyu.
 
 ### English
 
@@ -29,8 +32,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Dock:** Each tab icon makes its own small move when selected.
 - **Buttons near your thumb:** Focus controls and the Save button in the task and countdown forms stay on screen. The add button for countdowns sits at the bottom right, like in the task list.
 - **Larger touch areas:** Checkbox, subtasks, play, delete, duration and phase choices are bigger, and tiny labels are now a readable size.
+- **Theme change (web):** The new theme arrives line by line from the top, like an old display; text no longer disappears in between.
 - **Profile:** The overview moved above the sign-in card. Weekly bars rise in order.
 - **Settings:** On/off rows show a sliding switch.
+- **Safer deletes:** Double-tapping Delete on a countdown no longer lands on the confirm button. If a task delete cannot be saved, the card slides back.
+- **Legibility:** Completed tasks use darker text.
 
 ## [2.0.2] - 2026-12-17
 

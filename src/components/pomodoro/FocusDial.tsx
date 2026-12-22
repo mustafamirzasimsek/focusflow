@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ps2SegmentDial } from '@/components/icons/RetroIcons';
 import { MOTION_CURVES, useMotionPreference } from '@/theme/motion';
+import { useAppTheme } from '@/theme/ThemeContext';
 import { DIAL_SEGMENTS, litSegments, nextDialStep } from '@/utils/dialSteps';
 
 const STEP_MS = 20;
@@ -54,7 +55,7 @@ function IgnitionSweep({ size, color, running }: { size: number; color: string; 
   );
 }
 
-type DialLook = Omit<React.ComponentProps<typeof Ps2SegmentDial>, 'progressRatio' | 'size'>;
+type DialLook = Omit<React.ComponentProps<typeof Ps2SegmentDial>, 'progressRatio' | 'size' | 'precisionFinish'>;
 
 /** 24 dilimli kadran: Başlat'ta bir tur ışık, sıfırlama ve süre değişiminde dilim dilim geçiş. */
 export function FocusDial({ size, progressRatio, running, ...look }: DialLook & {
@@ -63,6 +64,10 @@ export function FocusDial({ size, progressRatio, running, ...look }: DialLook & 
   running: boolean;
 }) {
   const { reducedMotion } = useMotionPreference();
+  const { palette } = useAppTheme();
+  // Kadran yalnızca dilim değişince yeniden çizilir; kronometre saniyede yirmi kez yenilenir.
+  const finish = useMemo(() => ({ rim: palette.bevelOutline, tickEdge: palette.bevelLight, dark: palette.isDark }),
+    [palette.bevelLight, palette.bevelOutline, palette.isDark]);
   const target = litSegments(progressRatio);
   const [shown, setShown] = useState(target);
   if (shown !== target && (reducedMotion || Math.abs(shown - target) === 1)) setShown(target);
@@ -75,7 +80,7 @@ export function FocusDial({ size, progressRatio, running, ...look }: DialLook & 
 
   return (
     <View style={{ width: size, height: size }}>
-      <Ps2SegmentDial {...look} size={size} progressRatio={shown / DIAL_SEGMENTS} />
+      <Ps2SegmentDial {...look} precisionFinish={finish} size={size} progressRatio={shown / DIAL_SEGMENTS} />
       <IgnitionSweep size={size} color={look.activeColor} running={running} />
     </View>
   );

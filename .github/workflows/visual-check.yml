@@ -33,6 +33,7 @@ jobs:
           grep -E '^(not ok|# (tests|pass|fail))' /tmp/tests.txt
           [ $c = 0 ] || grep -B2 -A30 '^not ok' /tmp/tests.txt | head -200
           echo "RESULT tsc=$a eslint=$b tests=$c"
+          EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 npx expo export --platform android --platform ios --output-dir /tmp/native > /tmp/n.txt 2>&1; echo "RESULT native-bundle=$?"; tail -6 /tmp/n.txt
 
   override:
     if: contains(github.event.head_commit.message, '[plist]')

@@ -44,6 +44,43 @@ export interface StopwatchPanelProps {
 const STOPWATCH_TICK_MS = 50;
 const DIAL_SWEEP_MS = 60_000;
 
+/** Süre saniyede yirmi kez yenilenir; biten turların satırları yeniden çizilmez. */
+const LapRow = React.memo(function LapRow({ id, splitMs, totalMs, divided, mark }: {
+  id: number;
+  splitMs: number;
+  totalMs: number;
+  divided: boolean;
+  mark: 'fastest' | 'slowest' | null;
+}) {
+  const { palette } = useAppTheme();
+  const { t } = useI18n();
+  const tint = mark === 'fastest' ? palette.success : mark === 'slowest' ? palette.danger : palette.ink;
+  return (
+    <Collapsible open appear>
+      <View style={[styles.lapRow, divided && { borderTopWidth: 1, borderTopColor: palette.divider }]}>
+        <View style={styles.lapColLeft}>
+          <View style={styles.lapIdWrap}>
+            <Text style={[styles.lapIndexText, NUMERIC_TEXT_STYLE, { color: palette.inkMuted, fontFamily: FONTS.numeric }]}>
+              {t(`Tur ${id}`, `Lap ${id}`)}
+            </Text>
+            {mark ? (
+              <Text style={[styles.lapExtremeTag, { color: tint, fontFamily: FONTS.monoSemiBold }]}>
+                {mark === 'fastest' ? t('EN HIZLI', 'FASTEST') : t('EN YAVAŞ', 'SLOWEST')}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        <Text style={[styles.lapSplitText, styles.lapColMid, NUMERIC_TEXT_STYLE, { color: tint, fontFamily: FONTS.numericBold }]}>
+          {formatStopwatchMs(splitMs)}
+        </Text>
+        <Text style={[styles.lapTotalText, styles.lapColRight, NUMERIC_TEXT_STYLE, { color: palette.inkMuted, fontFamily: FONTS.numeric }]}>
+          {formatStopwatchMs(totalMs)}
+        </Text>
+      </View>
+    </Collapsible>
+  );
+});
+
 /**
  * Butino Pro için Apple Watch Ultra hassasiyetinde mat kronometre ve tur kaydı enstrümanı.
  */
@@ -304,10 +341,10 @@ export function StopwatchPanel({
     : 0;
 
   const statusText = isRunning
-    ? t('ÖLÇÜLÜYOR', 'RUNNING')
+    ? t('Ölçülüyor', 'Running')
     : elapsedMs > 0
-    ? t('DURAKLATILDI', 'PAUSED')
-    : t('HAZIR', 'READY');
+    ? t('Duraklatıldı', 'Paused')
+    : t('Hazır', 'Ready');
   const statusColor = isRunning
     ? palette.brand.primary
     : elapsedMs > 0
@@ -336,7 +373,6 @@ export function StopwatchPanel({
               activeColor={isRunning ? palette.brand.primary : palette.inkMuted}
               idleColor={palette.inkSubtle}
               highlightColor={palette.surfaceElevated}
-              precisionFinish={{ rim: palette.bevelOutline, tickEdge: palette.bevelLight, dark: palette.isDark }}
             />
             <View pointerEvents="none" style={styles.dialOverlay}>
               <Text
@@ -403,10 +439,8 @@ export function StopwatchPanel({
             accessibilityRole="button"
             accessibilityLabel={isRunning ? t('Duraklat', 'Pause') : t('Başlat', 'Start')}
             onPress={handleToggleRun}
-            backgroundColor={isRunning ? palette.warning : palette.brand.primary}
-            pressedBackgroundColor={
-              isRunning ? palette.warning : palette.brand.primaryPressed
-            }
+            backgroundColor={palette.brand.primary}
+            pressedBackgroundColor={palette.brand.primaryPressed}
             style={styles.primaryControl}
             contentStyle={styles.controlContent}
           >
@@ -424,7 +458,7 @@ export function StopwatchPanel({
               {isRunning
                 ? t('Duraklat', 'Pause')
                 : elapsedMs > 0
-                ? t('Devam Et', 'Resume')
+                ? t('Devam et', 'Resume')
                 : t('Başlat', 'Start')}
             </Text>
           </BevelButton>
@@ -546,83 +580,10 @@ export function StopwatchPanel({
             </Text>
           </View>
 
-          {laps.map((lap, idx) => {
-            const isFastest = lap.id === extremeLaps.fastestId;
-            const isSlowest = lap.id === extremeLaps.slowestId;
-            const splitColor = isFastest
-              ? palette.success
-              : isSlowest
-              ? palette.danger
-              : palette.ink;
-
-            return (
-              <Collapsible key={lap.id} open appear>
-              <View
-                style={[
-                  styles.lapRow,
-                  idx > 0
-                    ? { borderTopWidth: 1, borderTopColor: palette.divider }
-                    : undefined,
-                ]}
-              >
-                <View style={styles.lapColLeft}>
-                  <View style={styles.lapIdWrap}>
-                    <Text
-                      style={[
-                        styles.lapIndexText,
-                        NUMERIC_TEXT_STYLE,
-                        { color: palette.inkMuted, fontFamily: FONTS.numeric },
-                      ]}
-                    >
-                      {t(`Tur ${lap.id}`, `Lap ${lap.id}`)}
-                    </Text>
-                    {isFastest ? (
-                      <Text
-                        style={[
-                          styles.lapExtremeTag,
-                          { color: palette.success, fontFamily: FONTS.monoSemiBold },
-                        ]}
-                      >
-                        {t('EN HIZLI', 'FASTEST')}
-                      </Text>
-                    ) : isSlowest ? (
-                      <Text
-                        style={[
-                          styles.lapExtremeTag,
-                          { color: palette.danger, fontFamily: FONTS.monoSemiBold },
-                        ]}
-                      >
-                        {t('EN YAVAŞ', 'SLOWEST')}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-
-                <Text
-                  style={[
-                    styles.lapSplitText,
-                    styles.lapColMid,
-                    NUMERIC_TEXT_STYLE,
-                    { color: splitColor, fontFamily: FONTS.numericBold },
-                  ]}
-                >
-                  {formatStopwatchMs(lap.splitMs)}
-                </Text>
-
-                <Text
-                  style={[
-                    styles.lapTotalText,
-                    styles.lapColRight,
-                    NUMERIC_TEXT_STYLE,
-                    { color: palette.inkMuted, fontFamily: FONTS.numeric },
-                  ]}
-                >
-                  {formatStopwatchMs(lap.totalMs)}
-                </Text>
-              </View>
-              </Collapsible>
-            );
-          })}
+          {laps.map((lap, idx) => (
+            <LapRow key={lap.id} id={lap.id} splitMs={lap.splitMs} totalMs={lap.totalMs} divided={idx > 0}
+              mark={lap.id === extremeLaps.fastestId ? 'fastest' : lap.id === extremeLaps.slowestId ? 'slowest' : null} />
+          ))}
         </BevelBox>
       ) : null}
     </View>

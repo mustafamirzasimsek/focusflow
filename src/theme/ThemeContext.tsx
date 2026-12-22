@@ -1,3 +1,4 @@
+import { canWipeTheme, wipeTheme } from '@/theme/themeWipe';
 import { OpticalDemoProvider } from './OpticalDemoContext';
 import { isUltraTheme } from '@/types/todo';
 import React, {
@@ -100,6 +101,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const themeProgress = useSharedValue(PALETTES[DEFAULT_SETTINGS.themeMode].isDark ? 1 : 0);
   const hasSyncedInitialThemeRef = useRef(false);
+  // Web'de tema silme geçişi sürerken doludur; yeni tema işlenince çağrılır.
+  const settleWipe = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -116,10 +119,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!settingsLoaded) return;
+    const wiping = settleWipe.current !== null;
+    settleWipe.current?.();
     const isDarkTheme = PALETTES[settings.themeMode].isDark;
     const target = isDarkTheme ? 1 : 0;
 
-    if (!hasSyncedInitialThemeRef.current || reducedMotion) {
+    if (!hasSyncedInitialThemeRef.current || reducedMotion || wiping) {
       hasSyncedInitialThemeRef.current = true;
       themeProgress.set(target);
       return;
@@ -141,20 +146,38 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  /** Ultra Liquid kendi giriş hareketini kullanır; diğer temalar web'de satır satır yenilenir. */
+  const changeTheme = useCallback((apply: () => void, ultra: boolean) => {
+    if (reducedMotion || ultra || !canWipeTheme()) {
+      apply();
+      return;
+    }
+    wipeTheme(() => new Promise<void>((resolve) => {
+      const timer = setTimeout(() => settleWipe.current?.(), 160);
+      settleWipe.current = () => {
+        clearTimeout(timer);
+        settleWipe.current = null;
+        resolve();
+      };
+      apply();
+    }));
+  }, [reducedMotion]);
+
   const setThemeMode = useCallback(
     (mode: ThemeMode, liquidGlass?: boolean) => {
       void triggerSelectHaptic(settings.hapticsEnabled);
-      updateSettings((prev) => applyThemeFinish(prev, mode, liquidGlass));
+      changeTheme(() => updateSettings((prev) => applyThemeFinish(prev, mode, liquidGlass)),
+        isUltraTheme(mode) || isUltraTheme(settings.themeMode));
     },
-    [settings.hapticsEnabled, updateSettings]
+    [changeTheme, settings.hapticsEnabled, settings.themeMode, updateSettings]
   );
 
   const toggleThemeMode = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    updateSettings((prev, modes) => applyThemeFinish(prev, isUltraTheme(prev.themeMode)
+    changeTheme(() => updateSettings((prev, modes) => applyThemeFinish(prev, isUltraTheme(prev.themeMode)
       ? (prev.themeMode === 'ultra-liquid' ? 'ultra-liquid-light' : 'ultra-liquid')
-      : PALETTES[prev.themeMode].isDark ? modes.lightMode : modes.darkMode));
-  }, [settings.hapticsEnabled, updateSettings]);
+      : PALETTES[prev.themeMode].isDark ? modes.lightMode : modes.darkMode)), isUltraTheme(settings.themeMode));
+  }, [changeTheme, settings.hapticsEnabled, settings.themeMode, updateSettings]);
 
   const toggleCrt = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);

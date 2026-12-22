@@ -8,6 +8,7 @@ import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
 import { RollingText } from '@/components/ui/RollingText';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SelectChip } from '@/components/ui/SelectChip';
+import { FRAMED_FIELD } from '@/components/ui/framedField';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { getCategoryLabel } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
@@ -104,7 +105,7 @@ export function SlotFilterBar({
               size={15}
               color={searchFocused ? palette.brand.primary : palette.inkMuted}
             />
-            <TextInput
+            <TextInput {...FRAMED_FIELD}
               value={query}
               onChangeText={onChangeQuery}
               onFocus={() => setSearchFocused(true)}
@@ -160,7 +161,7 @@ export function SlotFilterBar({
               ? t(`${label}, ${count} görev`, `${label}, ${count} ${count === 1 ? 'task' : 'tasks'}`)
               : label,
             trailing: count > 0 ? (
-              <RollingText value={String(count)} height={16}
+              <RollingText silent value={String(count)} height={16}
                 textStyle={[styles.tabCount, NUMERIC_TEXT_STYLE, {
                   color: selectedStatus === tab.id ? palette.brand.primary : palette.inkMuted, fontFamily: FONTS.numeric,
                 }]} />

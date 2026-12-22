@@ -510,7 +510,7 @@ export function Ps2CycleTowers({
 /**
  * 24 segmentli mimari mat donanım kadranı (neon parıltısız, kardinal işaretli hassas saat halkası).
  */
-export function Ps2SegmentDial({
+export const Ps2SegmentDial = React.memo(function Ps2SegmentDial({
   size = 224,
   progressRatio,
   activeColor,
@@ -617,4 +617,4 @@ export function Ps2SegmentDial({
       })}
     </Svg>
   );
-}
+});

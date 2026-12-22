@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { rollDirection, toRollingSlots } from '@/utils/rollingText';
@@ -34,7 +34,7 @@ function Glyph({ char, direction, lineHeight, height, style, still }: {
   }, [height, sign, still, turn]);
 
   return (
-    <View style={[styles.window, { height }]}>
+    <View aria-hidden style={[styles.window, { height }]}>
       <Animated.View style={incoming}>
         <Text style={[style, { lineHeight }]}>{char}</Text>
       </Animated.View>
@@ -51,13 +51,15 @@ function Glyph({ char, direction, lineHeight, height, style, still }: {
  * Mekanik sayaç: yalnızca değişen basamak döner. Eş genişlikli rakam yazı tipiyle kullanılır.
  * Ekran okuyucu tek bir metin duyar.
  */
-export function RollingText({ value, height, textStyle, style, still = false, testID }: {
+export function RollingText({ value, height, textStyle, style, still = false, silent = false, testID }: {
   value: string;
   height: number;
   textStyle?: StyleProp<TextStyle>;
   style?: StyleProp<ViewStyle>;
   /** Sürekli akan sayaçta dönüşü kapatır; rakam anında değişir. */
   still?: boolean;
+  /** Etiketi olan bir düğmenin veya sayacın içindeyse ekran okuyucuda ayrı durak olmaz. */
+  silent?: boolean;
   testID?: string;
 }) {
   const { reducedMotion } = useMotionPreference();
@@ -66,7 +68,8 @@ export function RollingText({ value, height, textStyle, style, still = false, te
   const [track, setTrack] = useState<{ value: string; direction: 1 | -1 }>({ value, direction: 1 });
   if (track.value !== value) setTrack({ value, direction: rollDirection(track.value, value) });
   return (
-    <View accessible accessibilityLabel={value} testID={testID} style={[styles.row, style]}>
+    <View {...(silent ? { importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true } : { accessible: true, accessibilityLabel: value, ...(Platform.OS === 'web' ? { role: 'img' as const } : {}) })}
+      testID={testID} style={[styles.row, style]}>
       {toRollingSlots(value).map((slot) => (
         <Glyph key={slot.key} char={slot.char} direction={track.direction}
           lineHeight={height} height={height * fontScale} style={textStyle}

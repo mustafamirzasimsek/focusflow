@@ -263,7 +263,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         id: 'today',
         label: t('Bugün Odak', 'Focus Today'),
         numberText: String(dailyStats.completedSessions),
-        unitText: '×',
+        unitText: t('tur', 'done'),
         dotColor: palette.warning,
         accessibilityLabel: t(
           `Bugün tamamlanan odak oturumu: ${dailyStats.completedSessions}`,
@@ -527,7 +527,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
               <View style={styles.mastheadTitleRow}>
                 <Text
                   accessibilityRole="header"
-                  style={[styles.mastheadTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}
+                  style={[styles.mastheadTitle, { color: palette.ink, fontFamily: FONTS.displayBold }]}
                 >
                   {t('Profil', 'Profile')}
                 </Text>
@@ -1183,10 +1183,8 @@ const styles = StyleSheet.create({
     letterSpacing: 1.3,
   },
   mastheadTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    lineHeight: 30,
-    letterSpacing: -0.2,
+    fontSize: 27,
+    lineHeight: 32,
   },
   mastheadTitleRow: {
     flexDirection: 'row',
