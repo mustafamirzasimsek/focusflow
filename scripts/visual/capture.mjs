@@ -63,6 +63,10 @@ const events = [
   { id: 'c3', title: 'Doğum günü', kind: 'special_day', targetMs: now + 41 * DAY },
 ];
 const log = [0, 1, 2].map((i) => ({ id: 'l' + i, mode: i === 1 ? 'stopwatch' : 'pomodoro', minutes: [25, 40, 25][i], todoTitle: ['Matematik finaline çalış', null, 'Topluluk sunumunu bitir'][i], completedAt: now - i * 5400000 - 600000 }));
+// Slow clock for smooth video: the page lives at k speed, frames are played back at 1/k.
+const slowClock = (k) => `;(()=>{const k=${k},pn=performance.now.bind(performance),p0=pn(),RD=Date,d0=RD.now(),now=()=>d0+(RD.now()-d0)*k;performance.now=()=>p0+(pn()-p0)*k;
+  window.Date=class extends RD{constructor(...a){a.length?super(...a):super(now())}static now(){return now()}};const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=(f)=>raf(()=>f(performance.now()));
+  const st=setTimeout.bind(window),si=setInterval.bind(window);window.setTimeout=(f,d=0,...a)=>st(f,d/k,...a);window.setInterval=(f,d=0,...a)=>si(f,d/k,...a)})();`;
 export const seed = ({ theme = 'klasik', glass = false, empty = false, timer = null, reduced = false, probe = false, hour = null } = {}) => {
   const p = '@ps1_gorev_karti/';
   const local = {
@@ -110,37 +114,40 @@ async function scene(name, options, run) {
   await cdp('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Istanbul' });
   if (options.throttle) await cdp('Emulation.setCPUThrottlingRate', { rate: options.throttle });
   if (options.reduced) await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: seed(options) });
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: (options.slow ? slowClock(options.slow) : '') + seed(options) });
   await cdp('Page.navigate', { url: HOST + (options.frame ? '/__frame' : options.path ?? '/') });
   const js = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, ...(options.frame && inner ? { contextId: inner } : {}) }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'eval'); return r.result.value; };
   const find = (label, nth = 0) => js(`(()=>{const L=${JSON.stringify(label)};const ok=e=>{if(e.closest('[inert],[aria-hidden=true]'))return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left<${W}&&r.right>0};
     const q=[...document.querySelectorAll('[aria-label]')].filter(e=>e.getAttribute('aria-label').startsWith(L)&&ok(e));
     const t=q.length?q:[...document.querySelectorAll('[role=button],[role=tab],[role=radio],button,a')].filter(e=>e.textContent.trim().startsWith(L)&&ok(e));
     const e=t[${nth}];if(!e)return null;let r=e.getBoundingClientRect();if(r.top<0||r.bottom>${H}-70){e.scrollIntoView({block:'center'});r=e.getBoundingClientRect()}return{x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height,l:r.left,t:r.top}})()`);
-  const touch = (type, x, y) => cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const pace = options.slow ?? 1; const nap = (ms) => sleep(ms / pace); let touches = [];
+  const touch = (type, x, y) => { touches.push([Date.now() / 1000, type, x, y]); return cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); };
   const api = {
-    js, cdp, find, sleep,
-    async tapAt(x, y, hold = 60) { await touch('touchStart', x, y); await sleep(hold); await touch('touchEnd'); },
+    js, cdp, find, sleep: nap, touch,
+    async tapAt(x, y, hold = 60) { await touch('touchStart', x, y); await nap(hold); await touch('touchEnd'); },
     async tap(label, { nth = 0, wait = 350, hold } = {}) {
       let b = null; for (let i = 0; i < 12 && !b; i++) { b = await find(label, nth); if (!b) await sleep(150); }
       if (!b) throw new Error('not found: ' + label);
-      await api.tapAt(b.x, b.y, hold); await sleep(wait);
+      await api.tapAt(b.x, b.y, hold); await nap(wait);
     },
     async drag(x1, y1, x2, y2, { ms = 260, holdEnd = 0 } = {}) {
       await touch('touchStart', x1, y1); const n = Math.max(6, Math.round(ms / 16));
-      for (let i = 1; i <= n; i++) { await touch('touchMove', x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n); await sleep(12); }
-      await sleep(holdEnd); await touch('touchEnd');
+      for (let i = 1; i <= n; i++) { await touch('touchMove', x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n); await nap(12); }
+      await nap(holdEnd); await touch('touchEnd');
     },
     type: (text) => cdp('Input.insertText', { text }),
     async still(label) { const { data } = await cdp('Page.captureScreenshot', { format: 'png' }); await writeFile(join(out, `${label ?? name}.png`), Buffer.from(data, 'base64')); },
     async record(label, fn) {
-      frames = []; await cdp('Page.startScreencast', { format: 'jpeg', quality: options.audit ? 94 : 82, maxWidth: Math.round(W * (options.audit ? 1 : 1.25)), maxHeight: Math.round(H * (options.audit ? 1 : 1.25)), everyNthFrame: 1 });
+      const zoom = options.slow ? 2 : options.audit ? 1 : 1.25; touches = [];
+      frames = []; await cdp('Page.startScreencast', { format: 'jpeg', quality: options.audit || options.slow ? 94 : 82, maxWidth: Math.round(W * zoom), maxHeight: Math.round(H * zoom), everyNthFrame: 1 });
       await sleep(250);
       let extra; try { extra = await fn(); } finally {
         await cdp('Page.stopScreencast'); const got = frames; frames = null;
         const dir = join(out, 'clip-' + label); await mkdir(dir, { recursive: true });
         await Promise.all(got.map((f, i) => writeFile(join(dir, String(i).padStart(4, '0') + '.jpg'), Buffer.from(f.data, 'base64'))));
         await writeFile(join(dir, 'times.json'), JSON.stringify(got.map((f) => f.t)));
+        await writeFile(join(dir, 'touches.json'), JSON.stringify({ pace, touches }));
         if (extra) await writeFile(join(dir, 'extra.json'), JSON.stringify(extra));
         report.fps[label] = got.length;
       }
@@ -155,7 +162,8 @@ async function scene(name, options, run) {
   };
   try {
     for (let i = 0; i < 60; i++) { await sleep(250); if (await find('Liste sekmesi').catch(() => null)) break; }
-    await sleep(1300);
+    if (options.slow) { await cdp('Animation.enable'); await cdp('Animation.setPlaybackRate', { playbackRate: options.slow }); }
+    await nap(1300);
     await run(api);
   } catch (error) { report.failures.push([name, String(error.message ?? error)]); await api.still('FAIL-' + name).catch(() => {}); }
   listeners.delete(listen);

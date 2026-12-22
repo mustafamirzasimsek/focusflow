@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: visual-${{ github.ref }}
+  group: visual-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -87,6 +87,33 @@ jobs:
           mkdir -p /tmp/tools && (cd /tmp/tools && npm init -y > /dev/null && npm i --no-audit --no-fund playwright > /tmp/pw.txt 2>&1 && npx playwright install --with-deps webkit >> /tmp/pw.txt 2>&1) || tail -20 /tmp/pw.txt
           node scripts/visual/theme-webkit.mjs dist /tmp/webkit /tmp/tools /tmp/seeds.json || echo "RESULT webkit failed"
           python3 scripts/visual/theme_video.py /tmp/webkit /tmp/pack || echo "RESULT webkit-frames failed"
+      - name: Pictures as text
+        run: |
+          echo "===PACK-BEGIN==="
+          tar cf - -C /tmp/pack . | base64 -w 6000
+          echo "===PACK-END==="
+  video:
+    if: contains(github.event.head_commit.message, '[video]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export web build
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+        run: npx expo export --platform web
+      - run: (sudo apt-get install -y -q ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)) > /tmp/apt.txt 2>&1
+      - run: SCENES=./video.mjs node scripts/visual/capture.mjs dist /tmp/video || echo "RESULT video failed"
+        timeout-minutes: 14
+      - run: node scripts/visual/pack-video.mjs /tmp/video /tmp/pack
       - name: Pictures as text
         run: |
           echo "===PACK-BEGIN==="
