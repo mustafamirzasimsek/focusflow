@@ -30,3 +30,15 @@ export async function triggerImpactHaptic(enabled: boolean): Promise<void> {
     // Haptik desteklemeyen cihazlarda sessizce devam et
   }
 }
+
+/** Ultra'nın kendi başlangıcı: yumuşak bir dokunuş, hemen ardından ince bir tık. Cam bardağa değmek gibi. */
+export async function triggerGlassHaptic(enabled: boolean): Promise<void> {
+  if (!enabled || Platform.OS === 'web') return;
+  try {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+    await new Promise((resolve) => setTimeout(resolve, 85));
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+  } catch {
+    // Haptik desteklemeyen cihazlarda sessizce devam et
+  }
+}

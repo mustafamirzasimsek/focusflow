@@ -1,7 +1,7 @@
 import { fillPrismTexture, PRISM_SCALE } from './prismField';
 
 const SVG = 'http://www.w3.org/2000/svg';
-export const LENS_TARGETS = '[data-testid="crystal-dock"], [data-testid="crystal-settings"], [data-testid="crystal-sheet"], [data-testid="crystal-search"]';
+export const LENS_TARGETS = '[data-testid="crystal-dock"], [data-testid="crystal-settings"], [data-testid="crystal-sheet"]';
 let lensSerial = 0;
 
 function define<T extends keyof SVGElementTagNameMap>(name: T, attrs: Record<string, string>) {
@@ -11,7 +11,7 @@ function define<T extends keyof SVGElementTagNameMap>(name: T, attrs: Record<str
 }
 
 /** One fixed texture per shape, generated at a bounded resolution and never per pointer frame. */
-function makeBevelTexture(width: number, height: number, radius: number, strong: boolean) {
+function makeBevelTexture(width: number, height: number, radius: number) {
   const canvas = document.createElement('canvas');
   const downsample = Math.min(1, 300 / Math.max(width, height));
   canvas.width = Math.max(1, Math.round(width * downsample));
@@ -20,8 +20,8 @@ function makeBevelTexture(width: number, height: number, radius: number, strong:
   if (!ctx) return;
   const img = ctx.createImageData(canvas.width, canvas.height);
   const s = {
-    width, height, radius, strength: strong ? 13.5 : 9,
-    bevel: Math.min(strong ? 20 : 13, Math.max(7, Math.min(width, height) * .17)),
+    width, height, radius, strength: 13.5,
+    bevel: Math.min(20, Math.max(7, Math.min(width, height) * .17)),
   };
   fillPrismTexture(img.data, canvas.width, canvas.height, s);
   ctx.putImageData(img, 0, 0);
@@ -63,10 +63,9 @@ export function bindPrismLenses() {
       const height = node.offsetHeight;
       if (width < 24 || height < 18) continue;
       const name = node.dataset.testid;
-      const compact = name === 'crystal-dock' || name === 'crystal-search';
-      const strong = name !== 'crystal-search';
-      const radius = compact ? height * .5 : 30;
-      const key = `${width}x${height}:${strong ? 1 : 0}:${Math.round(radius)}`;
+      const compact = name === 'crystal-dock';
+      const radius = compact ? height * .5 : 22;
+      const key = `${width}x${height}:${Math.round(radius)}`;
       if (entry.size === key) continue;
       let texture = cache.get(key);
       if (texture) {
@@ -74,7 +73,7 @@ export function bindPrismLenses() {
         cache.delete(key);
         cache.set(key, texture);
       } else {
-        try { texture = makeBevelTexture(width, height, radius, strong); } catch { /* no canvas: use plain backdrop */ }
+        try { texture = makeBevelTexture(width, height, radius); } catch { /* no canvas: use plain backdrop */ }
         if (!texture) continue;
         if (cache.size >= 10) cache.delete(cache.keys().next().value!);
         cache.set(key, texture);

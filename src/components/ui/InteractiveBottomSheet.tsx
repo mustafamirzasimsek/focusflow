@@ -22,7 +22,9 @@ import Animated, {
   Extrapolation,
   cancelAnimation,
   interpolate,
+  useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withSpring,
   withTiming,
@@ -38,8 +40,9 @@ import {
   MOTION_SPRINGS,
   useMotionPreference,
 } from '@/theme/motion';
+import { sceneDepth } from '@/theme/sceneDepth';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, MIN_TOUCH_TARGET, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { FONTS, MIN_TOUCH_TARGET, RADIUS, SHEET_RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
 const UPWARD_RUBBER_BAND = 0.25;
@@ -365,18 +368,16 @@ export function InteractiveBottomSheet({
 
   const backdropMaxOpacity = palette.isDark ? 0.74 : 0.42;
 
-  const backdropAnimatedStyle = useAnimatedStyle(() => {
-    const referenceHeight = Math.max(sheetHeight.get(), 280);
-    const dragFade = interpolate(
-      translateY.get(),
-      [0, referenceHeight],
-      [1, 0],
-      Extrapolation.CLAMP
-    );
-    return {
-      opacity: backdropProgress.get() * dragFade * backdropMaxOpacity,
-    };
-  }, [backdropMaxOpacity, backdropProgress, sheetHeight, translateY]);
+  // Karartma ve arkadaki ekranın geri çekilmesi aynı değerden gelir: sayfa ne kadar açıksa o kadar.
+  const openness = useDerivedValue(() => backdropProgress.get() * interpolate(
+    translateY.get(), [0, Math.max(sheetHeight.get(), 280)], [1, 0], Extrapolation.CLAMP
+  ), [backdropProgress, sheetHeight, translateY]);
+  useAnimatedReaction(() => openness.get(), (value, before) => {
+    if (before !== null && value !== before) sceneDepth.set(value);
+  });
+  const backdropAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: openness.get() * backdropMaxOpacity,
+  }), [backdropMaxOpacity, openness]);
 
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.get() }],
@@ -441,7 +442,6 @@ export function InteractiveBottomSheet({
                 styles.sheetSurface,
                 {
                   backgroundColor: crystal && glass ? LIQUID_GLASS_FILL : glassTint(palette.surfaceElevated, palette.isDark, glass),
-                  ...(crystal && { borderTopLeftRadius: 30, borderTopRightRadius: 30 }),
                   borderColor: palette.borderSubtle,
                   paddingBottom: bottomPadding,
                 },
@@ -541,15 +541,15 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     alignSelf: 'center',
     marginBottom: -BOTTOM_SKIRT_HEIGHT,
-    borderTopLeftRadius: RADIUS.lg + 4,
-    borderTopRightRadius: RADIUS.lg + 4,
+    borderTopLeftRadius: SHEET_RADIUS,
+    borderTopRightRadius: SHEET_RADIUS,
   },
   sheetSurface: {
     flexShrink: 1,
     borderWidth: 1,
     borderBottomWidth: 0,
-    borderTopLeftRadius: RADIUS.lg + 4,
-    borderTopRightRadius: RADIUS.lg + 4,
+    borderTopLeftRadius: SHEET_RADIUS,
+    borderTopRightRadius: SHEET_RADIUS,
     overflow: 'hidden',
   },
   dragZone: {

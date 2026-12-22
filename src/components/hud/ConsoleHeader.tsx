@@ -1,3 +1,4 @@
+import { useMaterial } from '@/theme/material';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import React, { useEffect, useRef } from 'react';
@@ -5,7 +6,6 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import Animated, {
   Extrapolation,
   interpolate,
-  interpolateColor,
   ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
@@ -90,7 +90,8 @@ export function ConsoleHeader({
   scrollY,
   isActive = true,
 }: ConsoleHeaderProps) {
-  const { palette, lightPalette, darkPalette, themeProgress, settings, toggleThemeMode } = useAppTheme();
+  const { palette, settings, toggleThemeMode } = useAppTheme();
+  const material = useMaterial();
   const mascotAnchor = useTourAnchor('mascot');
   const headerAnchor = useTourAnchor('list-header');
   const { lang, t } = useI18n();
@@ -106,13 +107,6 @@ export function ConsoleHeader({
   const fallbackScrollY = useSharedValue(0);
   const activeScrollY = scrollY ?? fallbackScrollY;
   const isDark = palette.isDark;
-  const lightSurface = lightPalette.surface;
-  const lightBorder = lightPalette.borderSubtle;
-  const lightRim = lightPalette.bevelLight;
-  const darkSurface = darkPalette.surface;
-  const darkBorder = darkPalette.borderSubtle;
-  const darkRim = darkPalette.bevelLight;
-
   const outerAnimStyle = useAnimatedStyle(() => {
     const y = activeScrollY.value;
     const shadowOpacity = interpolate(
@@ -157,15 +151,6 @@ export function ConsoleHeader({
       ],
     };
   });
-
-  const panelThemeStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    return {
-      backgroundColor: interpolateColor(t, [0, 1], [lightSurface, darkSurface]),
-      borderColor: interpolateColor(t, [0, 1], [lightBorder, darkBorder]),
-      borderTopColor: interpolateColor(t, [0, 1], [lightRim, darkRim]),
-    };
-  }, [darkBorder, darkRim, darkSurface, lightBorder, lightRim, lightSurface, themeProgress]);
 
   const innerAnimStyle = useAnimatedStyle(() => {
     if (reducedMotion) {
@@ -243,7 +228,7 @@ export function ConsoleHeader({
         outerAnimStyle,
       ]}
     >
-      <Animated.View ref={headerAnchor} collapsable={false} {...ultraSurface(palette.mode, 'card')} testID={settings.liquidGlass ? 'crystal-task-header' : undefined} style={[styles.panel, panelThemeStyle]}>
+      <Animated.View ref={headerAnchor} collapsable={false} {...ultraSurface(palette.mode, 'card')} testID={settings.liquidGlass ? 'crystal-task-header' : undefined} style={[styles.panel, material.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
         <Animated.View style={[styles.inner, innerAnimStyle]}>
           <View style={[styles.topRow, stackedHeader && styles.topRowStacked]}>
             <Animated.View style={[styles.brandRow, stackedHeader && styles.brandRowStacked, brandAnimStyle]}>

@@ -119,7 +119,9 @@ jobs:
           EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
         run: npx expo export --platform web
       - run: node scripts/visual/capture.mjs dist /tmp/shots
-        timeout-minutes: 8
+        env:
+          SCENES: ${{ contains(github.event.head_commit.message, '[looks]') && './looks.mjs' || './scenes.mjs' }}
+        timeout-minutes: 14
       - name: Encode clips
         run: |
           sudo apt-get install -y -q ffmpeg webp > /tmp/apt.txt 2>&1 || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg webp) > /tmp/apt.txt 2>&1

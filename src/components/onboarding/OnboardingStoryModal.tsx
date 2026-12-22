@@ -17,7 +17,6 @@ import Animated, {
   Easing,
   Extrapolation,
   interpolate,
-  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -94,7 +93,7 @@ function LaunchFinale({ scene, compact, finishing }: { scene: OnboardingScene; c
 }
 
 function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentProps) {
-  const { palette, lightPalette, darkPalette, settings, themeProgress, toggleThemeMode } = useAppTheme();
+  const { palette, settings, toggleThemeMode } = useAppTheme();
   const { lang, t } = useI18n();
   const mascotName = useMascotName();
   const { reducedMotion } = useMotionPreference();
@@ -377,16 +376,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
     [canGoNext, canGoPrev, dragX, reducedMotion, stepScene]
   );
 
-  const lightBg = lightPalette.bg;
-  const darkBg = darkPalette.bg;
-
-  const rootAnimatedStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    return {
-      opacity: overlayOpacity.get(),
-      backgroundColor: interpolateColor(t, [0, 1], [lightBg, darkBg]),
-    };
-  }, [darkBg, lightBg, overlayOpacity, themeProgress]);
+  const rootAnimatedStyle = useAnimatedStyle(() => ({ opacity: overlayOpacity.get() }));
 
   const stageAnimatedStyle = useAnimatedStyle(() => {
     if (reducedMotion) return { opacity: 1, transform: [{ translateX: 0 }, { scale: 1 }] };

@@ -78,15 +78,10 @@ function FocusCompleteContent({
             <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(230, height * 0.87) }}
               contentContainerStyle={styles.inner}>
               <View style={styles.header}>
-                <CompletionDial size={64} />
-                <View style={styles.headerCopy}>
-                  <Text style={[styles.eyebrow, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
-                    POMODORO
-                  </Text>
-                  <Text accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
-                    {t('Odak turu tamamlandı', 'Focus session complete')}
-                  </Text>
-                </View>
+                <CompletionDial size={Math.min(148, Math.max(104, Math.round(height * 0.18)))} />
+                <Text accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
+                  {t('Odak turu tamamlandı', 'Focus session complete')}
+                </Text>
               </View>
 
               <MotionReveal delay={55} duration={185} travel={7} style={[styles.summary, { backgroundColor: p.bgSecondary, borderColor: p.borderSubtle }]}>
@@ -165,10 +160,8 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.lg },
   dialogWrap: { width: '100%', maxWidth: 430 },
   inner: { padding: SPACING.xl, gap: SPACING.lg },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  headerCopy: { flex: 1, minWidth: 0, gap: 4 },
-  eyebrow: { fontSize: 11, letterSpacing: 1.1 },
-  title: { fontSize: 21, lineHeight: 27 },
+  header: { alignItems: 'center', gap: 14, paddingTop: 14 },
+  title: { fontSize: 21, lineHeight: 27, textAlign: 'center' },
   summary: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.md, gap: SPACING.md },
   metrics: { gap: 3 },
   caption: { fontSize: 12, lineHeight: 17 },

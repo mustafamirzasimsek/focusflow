@@ -14,7 +14,6 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmailWebCard } from '@/components/auth/EmailWebCard';
 import { emailWebAccounts, emailWebRedirect, isSupabaseConfigured } from '@/lib/supabase';
@@ -91,9 +90,10 @@ function renderAvatarIcon(
 }
 
 export default function ProfileScreen({ isActive = true }: { isActive?: boolean } = {}) {
-  const { palette, lightPalette, darkPalette, settings, themeProgress, toggleThemeMode } = useAppTheme();
+  const { palette, settings, toggleThemeMode } = useAppTheme();
   const ultra = isUltraTheme(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
+  const seeThrough = settings.liquidGlass || ultra;
   const profileHeaderAnchor = useTourAnchor('profile-header');
   const accountAnchor = useTourAnchor('account');
   const { lang, t } = useI18n();
@@ -124,19 +124,6 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
   }, [authLoading, hasCallbackCode, hasCallbackError, router, showToast, t, user]);
 
   const shadows = THEME_SHADOWS[palette.mode];
-
-  const lightBg = lightPalette.bg;
-  const darkBg = darkPalette.bg;
-  const screenBgStyle = useAnimatedStyle(
-    () => ({
-      backgroundColor: interpolateColor(
-        themeProgress.value,
-        [0, 1],
-        [lightBg, darkBg]
-      ),
-    }),
-    [darkBg, lightBg, themeProgress]
-  );
 
   const [draftDisplayName, setDraftDisplayName] = useState<string | null>(null);
   const [draftUsername, setDraftUsername] = useState<string | null>(null);
@@ -504,7 +491,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
   );
 
   return (
-    <Animated.View style={[styles.safeArea, !liquidWeb && !ultra && screenBgStyle]}>
+    <View style={[styles.safeArea, !seeThrough && { backgroundColor: palette.bg }]}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -1148,7 +1135,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         )}
       </ScrollView>
     </SafeAreaView>
-    </Animated.View>
+    </View>
   );
 }
 

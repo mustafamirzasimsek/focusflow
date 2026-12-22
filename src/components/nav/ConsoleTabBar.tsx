@@ -1,5 +1,6 @@
 import { OpticalTrial } from '@/theme/OpticalTrial';
 import { isUltraTheme } from '@/types/todo';
+import { useMaterial } from '@/theme/material';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
 import { playNativeUiTap } from '@/utils/soundEffects';
@@ -17,7 +18,6 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   interpolate,
-  interpolateColor,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -43,6 +43,7 @@ import {
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
+  PALETTES,
   FONTS,
   NUMERIC_TEXT_STYLE,
   type Palette,
@@ -358,12 +359,14 @@ export function ConsoleTabBar({
   pagerProgress,
   insets,
 }: ConsoleTabBarProps) {
-  const { palette, lightPalette, darkPalette, settings, themeProgress } = useAppTheme();
+  const { palette, settings } = useAppTheme();
+  const material = useMaterial();
   const supportsGlass = useGlassSurface();
   const ultra = isUltraTheme(palette.mode);
   const crystal = settings.liquidGlass;
   const floating = crystal || ultra;
   const glass = crystal && supportsGlass;
+  const solid = PALETTES[palette.mode];
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { user } = useAuth();
@@ -398,80 +401,32 @@ export function ConsoleTabBar({
     tabWidthSV.set(singleTabWidth);
   };
 
-  const lightBgSecondary = glassTint(lightPalette.bgSecondary, false, glass);
-  const lightSurfaceSecondary = lightPalette.surfaceSecondary;
-  const lightBorderSubtle = lightPalette.borderSubtle;
-  const lightBrandPrimary = lightPalette.brand.primary;
-  const darkBgSecondary = glassTint(darkPalette.bgSecondary, true, glass);
-  const darkSurfaceSecondary = darkPalette.surfaceSecondary;
-  const darkBorderSubtle = darkPalette.borderSubtle;
-  const darkBrandPrimary = darkPalette.brand.primary;
-
-  const dockAnimatedStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    return {
-      backgroundColor: interpolateColor(
-        t,
-        [0, 1],
-        [lightBgSecondary, darkBgSecondary]
-      ),
-      borderTopColor: interpolateColor(
-        t,
-        [0, 1],
-        [lightBorderSubtle, darkBorderSubtle]
-      ),
-    };
-  }, [lightBgSecondary, lightBorderSubtle, darkBgSecondary, darkBorderSubtle, themeProgress]);
-
   const slidingPillStyle = useAnimatedStyle(() => {
     const width = tabWidthSV.get();
-    const t = themeProgress.get();
-
-    const backgroundColor = interpolateColor(
-      t,
-      [0, 1],
-      [lightSurfaceSecondary, darkSurfaceSecondary]
-    );
-    const borderColor = interpolateColor(
-      t,
-      [0, 1],
-      [lightBorderSubtle, darkBorderSubtle]
-    );
-
     if (width <= 0) {
       return {
         opacity: 0,
         width: 0,
         height: 0,
-        backgroundColor,
-        borderColor,
         transform: [{ translateX: 0 }],
       };
     }
 
     const progress = pagerProgress.get();
+    const place = Math.max(0, Math.min(tabCount - 1, progress));
+    // Yoldayken uzar, yerine otururken toplanır: iki sekmenin arasında en geniştir.
+    const between = reducedMotion ? 0 : Math.abs(place - Math.round(place)) * 2;
+    const stretch = width * 0.2 * between;
 
     return {
       opacity: 1,
-      width,
+      width: width + stretch,
       height: height.get(),
-      backgroundColor,
-      borderColor,
-      transform: [{ translateX: Math.max(0, Math.min(tabCount - 1, progress)) * (width + TAB_GAP) }],
+      transform: [{ translateX: place * (width + TAB_GAP) - stretch / 2 }],
     };
-  });
+  }, [reducedMotion]);
 
-  const indicatorBarStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    return {
-      opacity: scrubbing.get() ? 0 : 1,
-      backgroundColor: interpolateColor(
-        t,
-        [0, 1],
-        [lightBrandPrimary, darkBrandPrimary]
-      ),
-    };
-  }, [lightBrandPrimary, darkBrandPrimary, scrubbing, themeProgress]);
+  const indicatorBarStyle = useAnimatedStyle(() => ({ opacity: scrubbing.get() ? 0 : 1 }), [scrubbing]);
 
   const dockTrack = (
     <View
@@ -483,10 +438,11 @@ export function ConsoleTabBar({
       <Animated.View
         pointerEvents="none"
         testID="dock-selection-pill" {...ultraSurface(palette.mode, 'indicator')}
-        style={[styles.slidingPill, crystal && styles.crystalPill, slidingPillStyle]}
+        style={[styles.slidingPill, material.thumb, crystal && styles.crystalPill,
+          { backgroundColor: palette.surfaceElevated, borderColor: palette.borderSubtle }, slidingPillStyle]}
       >
         <OpticalTrial kind="dock" tint={palette.isDark ? palette.surfaceElevated : '#fff5df'} dark={palette.isDark} />
-        {!crystal && <Animated.View style={[styles.activeBar, indicatorBarStyle]} />}
+        {!crystal && <Animated.View style={[styles.activeBar, { backgroundColor: palette.brand.primary }, indicatorBarStyle]} />}
       </Animated.View>
       {TAB_ITEMS.map((item, index) => (
         <ConsoleTabItem
@@ -514,7 +470,7 @@ export function ConsoleTabBar({
     <Animated.View {...ultraSurface(palette.mode, 'dock')} testID={ultra ? 'ultra-dock' : crystal ? (glass ? 'crystal-dock' : 'crystal-dock-solid') : (glass ? 'glass-dock' : 'opaque-dock')}
       style={[
         styles.outerBar,
-        dockAnimatedStyle,
+        { backgroundColor: glassTint(solid.bgSecondary, palette.isDark, glass), borderTopColor: palette.borderSubtle },
         { paddingBottom: Math.max(insets.bottom, 8) },
         floating && (Platform.OS === 'web' ? { paddingBottom: 6, width: '100%' } : [
           styles.crystalNativeDock, { borderColor: palette.bevelLight, marginBottom: Math.max(insets.bottom, 8), paddingBottom: 6 },

@@ -21,7 +21,6 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { MascotPicker } from '@/components/onboarding/MascotPicker';
@@ -34,16 +33,19 @@ import { AppDataProvider } from '@/context/AppDataContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { OnboardingProvider, useOnboarding } from '@/context/OnboardingContext';
 import { SubscriptionProvider, useSubscription } from '@/context/SubscriptionContext';
-import type { Palette } from '@/theme/tokens';
+import { PALETTES } from '@/theme/tokens';
+import { SURFACE_CSS } from '@/theme/surfaceRecipes';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
 import { THEME_STAGE_CSS } from '@/theme/themeStage';
 import { ThemeCurtain } from '@/components/ui/ThemeCurtain';
 import { isProThemeMode, type ThemeMode } from '@/types/todo';
-import { releaseSoundEffects } from '@/utils/soundEffects';
+import { releaseSoundEffects, setSoundSet } from '@/utils/soundEffects';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-function useWebAccessibility(language: 'tr' | 'en', palette: Palette, liquid: boolean) {
+function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boolean) {
+  // Tarayıcı değişkenleri düz renk ister; cam görünümün saydam paleti burada kullanılmaz.
+  const palette = PALETTES[mode];
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const root = document.documentElement;
@@ -87,7 +89,7 @@ function useWebAccessibility(language: 'tr' | 'en', palette: Palette, liquid: bo
         #root :focus-visible { outline: 2px solid Highlight !important; }
       }
     `;
-    style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS;
+    style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS + SURFACE_CSS;
     document.head.appendChild(style);
     return () => style.remove();
   }, []);
@@ -98,10 +100,12 @@ function useWebAccessibility(language: 'tr' | 'en', palette: Palette, liquid: bo
     const root = document.documentElement;
     const values = {
       '--butino-keyboard-focus': palette.ink,
+      '--butino-shade': palette.shade.replace(/,/g, ''),
       '--stage-line': palette.isDark ? palette.brand.primaryMuted : palette.brand.primary,
       '--stage-glow': `${palette.brand.primary}${palette.isDark ? '66' : '3d'}`,
     };
     Object.entries(values).forEach(([key, value]) => root.style.setProperty(key, value));
+    root.dataset.butinoFinish = isUltraTheme(palette.mode) ? 'ultra' : liquid ? 'glass' : 'matte';
     root.style.backgroundColor = palette.bg;
     root.style.colorScheme = palette.isDark ? 'dark' : 'light';
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -112,7 +116,7 @@ function useWebAccessibility(language: 'tr' | 'en', palette: Palette, liquid: bo
     }
     meta.content = palette.bg;
     return () => { Object.keys(values).forEach((key) => root.style.removeProperty(key)); };
-  }, [palette]);
+  }, [liquid, palette]);
 
   useLayoutEffect(() => {
     if (Platform.OS !== 'web' || !liquid) return;
@@ -167,6 +171,9 @@ function useWebAccessibility(language: 'tr' | 'en', palette: Palette, liquid: bo
 function useUltraTheme(mode: ThemeMode, loaded: boolean) {
   const active = isUltraTheme(mode);
   const variant = mode === 'ultra-liquid-light' ? 'light' : 'dark';
+  useEffect(() => {
+    setSoundSet(active && loaded ? 'crystal' : 'console');
+  }, [active, loaded]);
   // html-local scope purposefully encloses React Native Web modal portals as well.
   useLayoutEffect(() => {
     if (Platform.OS !== 'web' || !loaded || !active) return;
@@ -187,9 +194,9 @@ function useUltraTheme(mode: ThemeMode, loaded: boolean) {
 }
 
 function RootShell() {
-  const { palette, lightPalette, darkPalette, settings, settingsLoaded, setThemeMode, themeProgress } = useAppTheme();
+  const { palette, settings, settingsLoaded, setThemeMode } = useAppTheme();
   useUltraTheme(settings.themeMode, settingsLoaded);
-  useWebAccessibility(settings.language, palette, settings.liquidGlass);
+  useWebAccessibility(settings.language, palette.mode, settings.liquidGlass);
   const { isHydrated: subscriptionHydrated, isPro } = useSubscription();
 
   const { isVisible: guideOpen, isHydrated: onboardingHydrated, completed } = useOnboarding();
@@ -218,19 +225,8 @@ function RootShell() {
     }
   }, [settingsLoaded, subscriptionHydrated, isPro, settings.themeMode, setThemeMode]);
 
-  const lightBg = lightPalette.bg;
-  const darkBg = darkPalette.bg;
-
-  const animatedShellStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(
-      themeProgress.get(),
-      [0, 1],
-      [lightBg, darkBg]
-    ),
-  }), [darkBg, lightBg, themeProgress]);
-
   return (
-    <Animated.View style={[styles.root, animatedShellStyle]}>
+    <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />
       <View
         ref={mainLayer}
@@ -265,7 +261,7 @@ function RootShell() {
       <PaywallModal />
       <CrtOverlay />
       <ThemeCurtain />
-    </Animated.View>
+    </View>
   );
 }
 

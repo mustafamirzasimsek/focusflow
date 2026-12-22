@@ -38,8 +38,11 @@ export const THEME_STAGE_CSS = `
   html[data-theme-stage="run"]::view-transition-new(${BEAM}) { animation-play-state: running !important; }
   html[data-theme-look="scan"]::view-transition-new(${BEAM}) { animation: butino-beam-scan ${LAPSE.scan}ms steps(40, end) both; }
   html[data-theme-look="bloom"]::view-transition-new(${BEAM}) { animation: butino-beam-bloom ${LAPSE.bloom}ms cubic-bezier(.32,.04,.18,1) both; }
-  @keyframes butino-beam-scan { from { opacity: 1; translate: 0 -30px; } 88% { opacity: 1; } to { opacity: 0; translate: 0 calc(100vh - 30px); } }
-  @keyframes butino-beam-bloom { from { opacity: .95; scale: 0; } 62% { opacity: .8; } to { opacity: 0; scale: var(--stage-scale); } }
+  /* clip-path ışığı kenarla aynı iş parçacığında tutar; yoksa ışık kenarın önünden gider. */
+  @keyframes butino-beam-scan { from { opacity: 1; translate: 0 -29px; clip-path: inset(0 0 0 0); } 88% { opacity: 1; }
+    to { opacity: 0; translate: 0 calc(100vh - 29px); clip-path: inset(0 0 0 1px); } }
+  @keyframes butino-beam-bloom { from { opacity: .95; scale: 0; clip-path: inset(0 0 0 0); } 62% { opacity: .8; }
+    to { opacity: 0; scale: var(--stage-scale); clip-path: inset(0 0 0 1px); } }
 `;
 
 let pointer: { x: number; y: number; at: number } | null = null;

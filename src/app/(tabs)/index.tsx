@@ -4,9 +4,7 @@ import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, {
-  interpolateColor,
   useAnimatedScrollHandler,
-  useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -23,8 +21,9 @@ import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
 import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
 import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
 import type { CategoryId, SortOrder, StatusFilter, TodoItem } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { filterTodos, sortTodos } from '@/utils/todoHelpers';
@@ -35,10 +34,11 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
   onFocusHandoff?: (item: TodoItem, source: FlightNode | null, navigate: () => void) => void;
 } = {}) {
   const router = useRouter();
-  const { palette, lightPalette, darkPalette, settings, themeProgress } = useAppTheme();
+  const { palette, settings } = useAppTheme();
   const isWeb = Platform.OS === 'web';
   const ultra = isUltraTheme(settings.themeMode);
   const liquidWeb = isWeb && (settings.liquidGlass || ultra);
+  const seeThrough = settings.liquidGlass || ultra;
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const {
@@ -69,14 +69,8 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<TodoItem | null>(null);
 
+  const material = useMaterial();
   const scrollY = useSharedValue(0);
-
-  const lightBg = lightPalette.bg;
-  const darkBg = darkPalette.bg;
-
-  const screenBgStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(themeProgress.value, [0, 1], [lightBg, darkBg]),
-  }), [darkBg, lightBg, themeProgress]);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
@@ -164,10 +158,9 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
     }
   }, [settings.hapticsEnabled, showToast, t]);
 
-  const shadows = THEME_SHADOWS[palette.mode];
 
   return (
-    <Animated.View style={[styles.safeArea, !liquidWeb && !ultra && screenBgStyle]}>
+    <View style={[styles.safeArea, !seeThrough && { backgroundColor: palette.bg }]}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <View style={styles.container}>
           <ConsoleHeader
@@ -303,7 +296,7 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
               }}
               backgroundColor={palette.brand.primary}
               pressedBackgroundColor={palette.brand.primaryPressed}
-              style={[shadows.elevated, { borderColor: palette.brand.primaryBorder }]}
+              style={material.float}
               contentStyle={styles.fabContent}
             >
               <PlusPixelIcon size={22} color={palette.brand.onPrimary} />
@@ -321,7 +314,7 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
           />
         </View>
       </SafeAreaView>
-    </Animated.View>
+    </View>
   );
 }
 

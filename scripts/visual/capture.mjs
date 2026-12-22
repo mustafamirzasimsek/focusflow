@@ -59,7 +59,7 @@ const events = [
   { id: 'c3', title: 'Doğum günü', kind: 'special_day', targetMs: now + 41 * DAY },
 ];
 const log = [0, 1, 2].map((i) => ({ id: 'l' + i, mode: i === 1 ? 'stopwatch' : 'pomodoro', minutes: [25, 40, 25][i], todoTitle: ['Matematik finaline çalış', null, 'Topluluk sunumunu bitir'][i], completedAt: now - i * 5400000 - 600000 }));
-export const seed = ({ theme = 'klasik', glass = false, empty = false, timer = null, reduced = false, probe = false } = {}) => {
+export const seed = ({ theme = 'klasik', glass = false, empty = false, timer = null, reduced = false, probe = false, hour = null } = {}) => {
   const p = '@ps1_gorev_karti/';
   const local = {
     [p + 'todos_v1']: empty ? [] : todos, [p + 'seeded_v1']: 1, [p + 'onboarding_v1']: { completed: true, devForceShow: false },
@@ -69,7 +69,7 @@ export const seed = ({ theme = 'klasik', glass = false, empty = false, timer = n
     '@butino/countdowns_v1': empty ? [] : events,
   };
   const entries = Object.entries(local).map(([k, v]) => [k, JSON.stringify(v)]).concat([['@butino/mascot_v1', 'buti']]);
-  return `if(!sessionStorage.__s){sessionStorage.__s=1;for(const [k,v] of ${JSON.stringify(entries)})localStorage.setItem(k,v);${timer ? `sessionStorage.setItem('@butino/pomodoro_timer_v1',${timer});` : ''}}${probe ? PROBE : ''}`;
+  return `if(!sessionStorage.__s){sessionStorage.__s=1;for(const [k,v] of ${JSON.stringify(entries)})localStorage.setItem(k,v);${timer ? `sessionStorage.setItem('@butino/pomodoro_timer_v1',${timer});` : ''}}${probe ? PROBE : ''}${hour === null ? '' : `;Date.prototype.getHours=()=>${Math.floor(hour)};Date.prototype.getMinutes=()=>${Math.round((hour % 1) * 60)}`}`;
 };
 
 // Logs when a theme change starts, commits and becomes visible, and samples a few colours on every frame.

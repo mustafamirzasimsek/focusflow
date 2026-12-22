@@ -375,7 +375,6 @@ export function SettingsModal({
               {
                 maxHeight: dialogMaxHeight,
                 backgroundColor: crystal && glass ? LIQUID_GLASS_FILL : glassTint(palette.surfaceElevated, palette.isDark, glass),
-                ...(crystal && { borderRadius: 30 }),
                 borderColor: palette.borderSubtle,
               },
             ]}

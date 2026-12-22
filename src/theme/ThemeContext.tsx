@@ -25,6 +25,7 @@ import {
 import { scheduleOnRN } from 'react-native-worklets';
 import type { AppLanguage } from '@/i18n/core';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/todoStorage';
+import { glassPalette } from '@/theme/surfaceRecipes';
 import { PALETTES, type Palette } from '@/theme/tokens';
 import { applyThemeFinish, shouldReduceMotion, type MotionMode, type SystemSettings, type ThemeMode } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
@@ -35,14 +36,10 @@ const CURTAIN_MS = { cover: 150, lift: 250 } as const;
 
 interface ThemeContextValue {
   palette: Palette;
-  lightPalette: Palette;
-  darkPalette: Palette;
   settings: SystemSettings;
   settingsLoaded: boolean;
   reducedMotion: boolean;
   setMotionMode: (mode: MotionMode) => void;
-  /** 0 = Fildişi Açık (klasik), 1 = Koyu temalar (bios / amber / sage) */
-  themeProgress: SharedValue<number>;
   /** 0 yok, 1 ekran örtülü, 2 kalktı. Yalnızca telefonda çalışır. */
   curtain: SharedValue<number>;
   curtainTone: SharedValue<string>;
@@ -69,6 +66,17 @@ function rememberPalette(settings: SystemSettings, previous?: ThemeState): Theme
   return PALETTES[themeMode].isDark
     ? { settings, lightMode: previous?.lightMode ?? 'klasik', darkMode: themeMode }
     : { settings, lightMode: themeMode, darkMode: previous?.darkMode ?? 'bios' };
+}
+
+const GLASS_PALETTES = new Map<ThemeMode, Palette>();
+/** Cam ve Ultra görünümde yüzeyler arkadaki ışığı geçirir; palet bir kez hesaplanır. */
+function finishedPalette(mode: ThemeMode, glass: boolean): Palette {
+  if (!glass) return PALETTES[mode];
+  const known = GLASS_PALETTES.get(mode);
+  if (known) return known;
+  const made = glassPalette(PALETTES[mode]);
+  GLASS_PALETTES.set(mode, made);
+  return made;
 }
 
 const lookKey = (settings: SystemSettings) => `${settings.themeMode}:${settings.liquidGlass}`;
@@ -108,7 +116,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }).catch(() => {});
     return () => { active = false; subscription.remove(); };
   }, []);
-  const themeProgress = useSharedValue(PALETTES[DEFAULT_SETTINGS.themeMode].isDark ? 1 : 0);
   const curtain = useSharedValue(0);
   const curtainTone = useSharedValue<string>(PALETTES[DEFAULT_SETTINGS.themeMode].bg);
   const waitingChange = useRef<(() => void) | null>(null);
@@ -129,12 +136,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Zeminler yazılarla aynı karede değişir. Arada bir geçiş olsaydı koyu yazı koyu zeminde kalırdı.
   useLayoutEffect(() => {
-    if (!settingsLoaded) return;
     requestedLook.current = `${settings.themeMode}:${settings.liquidGlass}`;
-    themeProgress.set(PALETTES[settings.themeMode].isDark ? 1 : 0);
-  }, [settings.liquidGlass, settings.themeMode, settingsLoaded, themeProgress]);
+  }, [settings.liquidGlass, settings.themeMode]);
 
   const updateSettings = useCallback((updater: (prev: SystemSettings, themes: ThemeState) => SystemSettings) => {
     setThemeState((prev) => {
@@ -244,16 +248,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [settings.hapticsEnabled, updateSettings]);
 
   const activeSettings = useMemo(() => isUltraTheme(settings.themeMode) ? { ...settings, liquidGlass: false } : settings, [settings]);
+  const glass = isUltraTheme(settings.themeMode) || settings.liquidGlass;
   const value = useMemo<ThemeContextValue>(
     () => ({
-      palette: PALETTES[settings.themeMode],
-      lightPalette: PALETTES[isUltraTheme(settings.themeMode) ? 'ultra-liquid-light' : lightMode],
-      darkPalette: PALETTES[isUltraTheme(settings.themeMode) ? 'ultra-liquid' : darkMode],
+      palette: finishedPalette(settings.themeMode, glass),
       settings: activeSettings,
       settingsLoaded,
       reducedMotion,
       setMotionMode,
-      themeProgress,
       curtain,
       curtainTone,
       setThemeMode,
@@ -266,13 +268,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       activeSettings,
-      darkMode,
-      lightMode,
-      settings,
+      glass,
+      settings.themeMode,
       settingsLoaded,
       reducedMotion,
       setMotionMode,
-      themeProgress,
       curtain,
       curtainTone,
       setThemeMode,

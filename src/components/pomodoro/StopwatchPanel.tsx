@@ -371,8 +371,6 @@ export function StopwatchPanel({
               progressRatio={dialProgress}
               running={isRunning}
               activeColor={isRunning ? palette.brand.primary : palette.inkMuted}
-              idleColor={palette.inkSubtle}
-              highlightColor={palette.surfaceElevated}
             />
             <View pointerEvents="none" style={styles.dialOverlay}>
               <Text

@@ -5,6 +5,7 @@ import Animated, {
   ReduceMotion,
   cancelAnimation,
   interpolate,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -12,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { UltraRole } from '@/theme/ultraMaterial';
+import { sceneDepth } from '@/theme/sceneDepth';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 
@@ -44,6 +46,10 @@ export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings
       if (finished && !open) scheduleOnRN(finishExit, generation);
     }));
   }, [finishExit, open, progress, reducedMotion, settingsTreatment]);
+
+  useAnimatedReaction(() => progress.get(), (value, before) => {
+    if (before !== null && value !== before) sceneDepth.set(value);
+  });
 
   const scrim = useAnimatedStyle(() => ({ opacity: reducedMotion ? 1 : progress.get() }));
   const panel = useAnimatedStyle(() => {

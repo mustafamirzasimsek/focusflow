@@ -1,7 +1,7 @@
 import { isUltraTheme } from '@/types/todo';
 import React, { useId } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Stop, Rect, Path, LinearGradient } from 'react-native-svg';
+import { Platform, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import type { ThemeMode } from '@/types/todo';
 
 export type UltraRole = 'dock' | 'hero' | 'card' | 'pill' | 'hero-pill' | 'recessed' | 'modal' | 'row' | 'indicator';
@@ -9,25 +9,6 @@ export type UltraRole = 'dock' | 'hero' | 'card' | 'pill' | 'hero-pill' | 'reces
 export function ultraSurface(mode: ThemeMode, role: UltraRole, accent = false) {
   if (Platform.OS !== 'web' || !isUltraTheme(mode)) return {};
   return { dataSet: { ultraSurface: role, ...(accent ? { ultraAccent: 'yes' } : {}) } };
-}
-
-export function UltraBackdrop({ light = false }: { light?: boolean }) {
-  return <View pointerEvents="none" aria-hidden accessibilityElementsHidden
-    importantForAccessibility="no-hide-descendants" testID="ulg-canvas" style={[StyleSheet.absoluteFill, { overflow: 'hidden', backgroundColor: light ? '#EDF4FC' : '#05060A' }]}>
-    {Platform.OS === 'web' ? <>
-      <View testID="ulg-ribbon-indigo" /><View testID="ulg-ribbon-ice" />
-      <View testID="ulg-ribbon-orchid" /><View testID="ulg-ribbon-silver" />
-    </> : <Svg width="100%" height="100%" viewBox="0 0 390 780" preserveAspectRatio="xMidYMid slice">
-      <Defs>
-        <RadialGradient id="ultraIndigo"><Stop stopColor={light ? '#B1B8EF' : '#31347B'} stopOpacity=".8" /><Stop offset="1" stopColor={light ? '#B1B8EF' : '#31347B'} stopOpacity="0" /></RadialGradient>
-        <RadialGradient id="ultraIce"><Stop stopColor={light ? '#9ED7EE' : '#3B86A2'} stopOpacity=".56" /><Stop offset="1" stopColor={light ? '#9ED7EE' : '#3B86A2'} stopOpacity="0" /></RadialGradient>
-        <RadialGradient id="ultraOrchid"><Stop stopColor={light ? '#D6BDEC' : '#684A8B'} stopOpacity=".55" /><Stop offset="1" stopColor={light ? '#D6BDEC' : '#684A8B'} stopOpacity="0" /></RadialGradient>
-      </Defs>
-      <Rect x="-118" y="-161" width="547" height="664" fill="url(#ultraIndigo)" />
-      <Rect x="42" y="40" width="460" height="555" fill="url(#ultraIce)" />
-      <Rect x="-140" y="405" width="646" height="499" fill="url(#ultraOrchid)" />
-    </Svg>}
-  </View>;
 }
 
 export function UltraJewel({ size = 34, light = false }: { size?: number; light?: boolean }) {

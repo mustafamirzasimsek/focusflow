@@ -2,6 +2,7 @@ import React, { useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
 
@@ -33,6 +34,7 @@ export function SelectChip({
   style, textStyle, disabled, onPressIn, onPressOut, ref, ...rest
 }: SelectChipProps) {
   const { palette } = useAppTheme();
+  const material = useMaterial();
   const { reducedMotion } = useMotionPreference();
   const on = useSharedValue(selected ? 1 : 0);
   const press = useSharedValue(0);
@@ -84,7 +86,7 @@ export function SelectChip({
         press.set(withTiming(0, { duration: MOTION_DURATIONS.pressOut, easing: MOTION_CURVES.enter }));
         onPressOut?.(event);
       }}
-      style={[styles.chip, style, surface]}
+      style={[styles.chip, material.key, style, surface]}
     >
       {leading}
       {dotColor ? <Animated.View style={[styles.dot, { backgroundColor: dotColor }, dot]} /> : null}
@@ -106,7 +108,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
   },
   dot: { width: 6, height: 6, borderRadius: 1.5 },
   label: { flexShrink: 1, fontSize: 13, letterSpacing: 0.1, fontWeight: '600' },

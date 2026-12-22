@@ -12,6 +12,7 @@ import { FRAMED_FIELD } from '@/components/ui/framedField';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { getCategoryLabel } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { CATEGORY_LIST, type CategoryId, type SortOrder, type StatusFilter } from '@/types/todo';
@@ -84,6 +85,7 @@ export function SlotFilterBar({
     onToggleSortOrder();
   };
 
+  const material = useMaterial();
   const showSearchRow = searchOpen || query.length > 0;
 
   const filtersAnchor = useTourAnchor('filters');
@@ -92,9 +94,10 @@ export function SlotFilterBar({
       {/* İhtiyaç halinde açılan arama ve sıralama satırı */}
       <Collapsible open={showSearchRow} style={styles.topSearchRow}>
           <View
-            {...ultraSurface(palette.mode, 'recessed')} testID={settings.liquidGlass ? 'crystal-search' : undefined}
+            {...ultraSurface(palette.mode, 'recessed')}
             style={[
               styles.searchRow,
+              material.well,
               {
                 backgroundColor: palette.bgSecondary,
                 borderColor: searchFocused ? palette.brand.primary : palette.borderSubtle,
@@ -138,7 +141,7 @@ export function SlotFilterBar({
             onPress={handleSortPress}
             backgroundColor={palette.surface}
             pressedBackgroundColor={palette.surfaceInteractive}
-            style={[styles.sortBtn, { borderColor: palette.borderSubtle }]}
+            style={[styles.sortBtn, material.key, { borderColor: palette.borderSubtle }]}
           >
             <Text style={[styles.sortText, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
               {sortOrder === 'oncelik' ? t('Öncelik', 'Priority') : t('Yeni', 'Newest')}
@@ -148,7 +151,6 @@ export function SlotFilterBar({
 
       {/* Durum sekmeleri (mat zemin + yükseltilmiş aktif kapsül + tabular sayılar) */}
       <SegmentedControl
-        testID={settings.liquidGlass ? 'crystal-task-filters' : undefined}
         value={selectedStatus}
         onChange={handleStatusPress}
         items={STATUS_TABS.map((tab) => {

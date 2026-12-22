@@ -40,13 +40,13 @@ import {
   MOTION_SPRINGS,
   useMotionPreference,
 } from '@/theme/motion';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
   MIN_TOUCH_TARGET,
   NUMERIC_TEXT_STYLE,
   RADIUS,
-  THEME_SHADOWS,
 } from '@/theme/tokens';
 import { CATEGORY_MAP, PRIORITY_MAP, type TodoItem } from '@/types/todo';
 import { triggerImpactHaptic, triggerSelectHaptic } from '@/utils/haptics';
@@ -413,8 +413,8 @@ export const TodoItemCard = memo(function TodoItemCard({
         : distance < -8 && settled <= 0 ? palette.danger : restingPriorityColor,
     };
   }, [palette.danger, palette.success, restingPriorityColor, settleDirection, translateX]);
+  const material = useMaterial();
   const raisedLinked = !settings.liquidGlass && isFocusLinked && !item.completed;
-  const cardShadow = !item.completed && settings.liquidGlass ? THEME_SHADOWS[palette.mode].card : undefined;
   // A virtualized web row is remounted by scrolling. Do not treat that as a new task.
   // Keep swipe and completion motion; those are driven by the user, not virtualization.
   const animateCellLifecycle = Platform.OS !== 'web' && !reducedMotion;
@@ -493,13 +493,14 @@ export const TodoItemCard = memo(function TodoItemCard({
 
         {/* 1:1 parmak takipli rafine editöryal kart yüzeyi */}
         <GestureDetector gesture={panGesture} touchAction="pan-y">
-          <Animated.View style={[styles.cardShadowWrap, cardShadow, cardSwipeStyle]}>
+          <Animated.View style={[styles.cardShadowWrap, cardSwipeStyle]}>
             <View
               ref={flightSource}
               {...ultraSurface(palette.mode, 'row')} testID={raisedLinked ? 'task-linked-material' : 'task-normal-material'}
               collapsable={false}
               style={[
                 styles.cardSurface,
+                item.completed ? null : material.row,
                 {
                   backgroundColor: item.completed ? palette.bgSecondary : raisedLinked ? palette.surfaceElevated : palette.surface,
                   borderColor: item.completed ? palette.divider : raisedLinked ? palette.brand.primaryBorder : palette.borderSubtle,
@@ -794,9 +795,13 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     overflow: 'hidden',
   },
+  // Kartın kenarını boyamak yerine içeride duran ince bir ışık.
   priorityEdge: {
     width: 3,
     flexShrink: 0,
+    marginLeft: 5,
+    marginVertical: 11,
+    borderRadius: 2,
   },
   cardMainColumn: {
     flex: 1,
@@ -812,7 +817,7 @@ const styles = StyleSheet.create({
   checkboxHit: {
     alignSelf: 'stretch',
     minHeight: MIN_TOUCH_TARGET,
-    paddingLeft: 13,
+    paddingLeft: 10,
     paddingRight: 12,
     justifyContent: 'center',
     flexShrink: 0,

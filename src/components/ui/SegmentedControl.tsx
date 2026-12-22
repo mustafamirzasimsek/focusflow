@@ -1,5 +1,5 @@
 import React, { useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   interpolate,
   interpolateColor,
@@ -11,8 +11,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, MIN_TOUCH_TARGET, RADIUS, THEME_SHADOWS } from '@/theme/tokens';
+import { FONTS, insetRadius, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
 
 export interface Segment<Id extends string> {
   id: Id;
@@ -47,6 +48,7 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
   accessibilityLabel?: string;
 }) {
   const { palette } = useAppTheme();
+  const material = useMaterial();
   const { reducedMotion } = useMotionPreference();
   const count = items.length;
   const selectedIndex = Math.max(0, items.findIndex((item) => item.id === value));
@@ -80,7 +82,7 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
       testID={testID}
       accessibilityRole={role === 'tab' ? 'tablist' : undefined}
       accessibilityLabel={accessibilityLabel}
-      style={[styles.outer, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]}
+      style={[styles.outer, material.well, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]}
     >
       <View
         ref={trackRef}
@@ -90,8 +92,7 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
       >
         <Animated.View
           pointerEvents="none"
-          style={[styles.thumb, THEME_SHADOWS[palette.mode].card as ViewStyle,
-            { backgroundColor: palette.surfaceElevated, borderColor: palette.borderSubtle }, thumb]}
+          style={[styles.thumb, material.thumb, { backgroundColor: palette.surfaceElevated }, thumb]}
         />
         {items.map((item, index) => {
           const selected = index === selectedIndex;
@@ -122,7 +123,7 @@ const styles = StyleSheet.create({
   // Dikey boşluk düğmelerin içindedir: kapsül küçük görünür, dokunma alanı bütün yüksekliktir.
   outer: { borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: 3 },
   track: { flexDirection: 'row', position: 'relative', minHeight: MIN_TOUCH_TARGET, overflow: 'hidden' },
-  thumb: { position: 'absolute', top: 3, bottom: 3, left: 0, borderWidth: 1, borderRadius: RADIUS.sm },
+  thumb: { position: 'absolute', top: 3, bottom: 3, left: 0, borderRadius: insetRadius('md', 4) },
   item: {
     flex: 1,
     minWidth: 0,

@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
-  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -26,13 +25,7 @@ function StoryProgressSegment({
   isCurrent,
   reducedMotion,
 }: StoryProgressSegmentProps) {
-  const { lightPalette, darkPalette, themeProgress } = useAppTheme();
-  const lightTrack = lightPalette.bgSecondary;
-  const darkTrack = darkPalette.bgSecondary;
-  const lightBorder = lightPalette.borderSubtle;
-  const darkBorder = darkPalette.borderSubtle;
-  const lightFill = lightPalette.brand.primary;
-  const darkFill = darkPalette.brand.primary;
+  const { palette } = useAppTheme();
   const fillProgress = useSharedValue(isFilled ? 1 : 0);
   const segmentWidthSV = useSharedValue(0);
 
@@ -58,55 +51,31 @@ function StoryProgressSegment({
     }
   };
 
-  const trackStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    return {
-      backgroundColor: interpolateColor(
-        t,
-        [0, 1],
-        [lightTrack, darkTrack]
-      ),
-      borderColor: interpolateColor(
-        t,
-        [0, 1],
-        [lightBorder, darkBorder]
-      ),
-    };
-  }, [darkBorder, darkTrack, lightBorder, lightTrack, themeProgress]);
-
   const fillStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
     const width = segmentWidthSV.get();
     const progress = fillProgress.get();
-    const backgroundColor = interpolateColor(
-      t,
-      [0, 1],
-      [lightFill, darkFill]
-    );
     const activeOpacity = isCurrent ? 1 : 0.78;
 
     if (width <= 0) {
       return {
-        backgroundColor,
         opacity: progress > 0.01 ? activeOpacity : 0,
         transform: [{ translateX: 0 }],
       };
     }
 
     return {
-      backgroundColor,
       opacity: progress > 0.01 ? activeOpacity : 0,
       transform: [{ translateX: (progress - 1) * width }],
     };
-  }, [darkFill, fillProgress, isCurrent, lightFill, segmentWidthSV, themeProgress]);
+  }, [fillProgress, isCurrent, segmentWidthSV]);
 
   return (
-    <Animated.View
+    <View
       onLayout={handleLayout}
-      style={[styles.segmentTrack, trackStyle]}
+      style={[styles.segmentTrack, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, styles.segmentFill, fillStyle]} />
-    </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.segmentFill, { backgroundColor: palette.brand.primary }, fillStyle]} />
+    </View>
   );
 }
 

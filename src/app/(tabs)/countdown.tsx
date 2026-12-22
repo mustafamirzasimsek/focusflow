@@ -21,8 +21,9 @@ import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, THEME_SHADOWS, type Palette } from '@/theme/tokens';
+import { FONTS, insetRadius, NUMERIC_TEXT_STYLE, RADIUS, type Palette } from '@/theme/tokens';
 import {
   clockFieldsFor, countdownMinuteParts, COUNTDOWN_KINDS, dateShortcut, readCountdowns, sortCountdowns, to24Hour, validateCountdownSchedule,
   type CountdownEvent, type CountdownKind,
@@ -117,6 +118,7 @@ function TimerFace({ targetMs, compact, stacked, active }: {
 }) {
   const values = useCountdownClock(targetMs, active);
   const { palette: p } = useAppTheme();
+  const material = useMaterial();
   const { t } = useI18n();
   const units = [
     ['days', t('Gün', 'Days'), t('gün', 'day')],
@@ -135,12 +137,12 @@ function TimerFace({ targetMs, compact, stacked, active }: {
           return (
             <View key={unit} role="group" accessible={Platform.OS !== 'web'}
               accessibilityLabel={`${value} ${value === 1 ? singular : label.toLowerCase()}`}
-              style={[styles.digitPad, stacked && styles.digitPadStacked, { backgroundColor: p.bgSecondary, borderColor: p.borderSubtle }]}>
+              style={[styles.digitPad, stacked && styles.digitPadStacked, material.well, { backgroundColor: p.display.face }]}>
               <View testID={`countdown-${unit}`} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <RollingText value={number} height={Math.round(size * 1.18)}
-                  textStyle={[NUMERIC_TEXT_STYLE, { color: unit === 'days' ? p.brand.primary : p.ink, fontSize: size, fontFamily: FONTS.numericBold }]} />
+                  textStyle={[NUMERIC_TEXT_STYLE, material.digits, { color: p.display.ink, fontSize: size, fontFamily: FONTS.numericBold }]} />
               </View>
-              <Text aria-hidden importantForAccessibility="no" style={[styles.unit, stacked && styles.unitStacked, { color: p.inkMuted }]}>{label}</Text>
+              <Text aria-hidden importantForAccessibility="no" style={[styles.unit, stacked && styles.unitStacked, { color: p.display.ink }]}>{label}</Text>
             </View>
           );
         })}
@@ -176,6 +178,7 @@ export default function CountdownScreen({
   onFocusFromCountdown,
 }: { isActive?: boolean; onFocusFromCountdown?: () => void }) {
   const { palette: p, settings, settingsLoaded } = useAppTheme();
+  const material = useMaterial();
   const ultra = isUltraTheme(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
   const { isRunning, hasActiveTimerProgress, showPassiveToast } = useAppData();
@@ -402,7 +405,7 @@ export default function CountdownScreen({
   const countdownHeaderAnchor = useTourAnchor('countdown-header');
   const countdownRemainingAnchor = useTourAnchor('countdown-remaining');
   return (
-    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: liquidWeb || ultra ? 'transparent' : p.bg }]}>
+    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: settings.liquidGlass || ultra ? 'transparent' : p.bg }]}>
       <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll,
         { paddingBottom: (showAdd ? 28 + ADD_CLEARANCE : 28) + (liquidWeb && !draft ? LIQUID_DOCK_CLEARANCE : 0) }]}>
         <View ref={countdownHeaderAnchor} collapsable={false} style={[styles.top, reflowHeader && styles.topStacked, { borderBottomColor: p.borderSubtle }]}>
@@ -418,7 +421,7 @@ export default function CountdownScreen({
           {draft && <View style={[styles.headerAction, reflowHeader && styles.headerActionStacked]}>
             <TactilePressable accessibilityRole="button" accessibilityLabel={t('Düzenleyiciyi kapat', 'Close editor')}
               onPress={cancel} disabled={saving} sink={0.08} backgroundColor={p.surface} pressedBackgroundColor={p.surfaceInteractive}
-              style={[styles.close, { borderColor: p.borderSubtle }]}>
+              style={[styles.close, material.key, { borderColor: p.borderSubtle }]}>
               <ClosePixelIcon size={17} color={p.ink} />
             </TactilePressable>
           </View>}
@@ -429,7 +432,7 @@ export default function CountdownScreen({
             <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{t('Kayıtlar açılamadı. Var olan verilerine dokunulmadı.', 'Could not open countdowns. Your existing data was not changed.')}</Text>
             <Action label={t('Tekrar dene', 'Try again')} onPress={() => setReload((n) => n + 1)} />
           </View> : draft ? (
-            <MotionReveal key={draft.id ?? 'new'} duration={180} travel={5} ultraRole="card" style={[styles.form, panel(p)]}>
+            <MotionReveal key={draft.id ?? 'new'} duration={180} travel={5} ultraRole="card" style={[styles.form, panel(p), material.card]}>
               <Text accessibilityRole="header" style={[styles.formTitle, { color: p.ink }]}>
                 {draft.id ? t('Geri sayımı düzenle', 'Edit countdown') : t('Yeni geri sayım', 'New countdown')}
               </Text>
@@ -448,7 +451,7 @@ export default function CountdownScreen({
                 value={draft.title} maxLength={64} editable={!saving}
                 placeholder={t('Örn. Matematik finali', 'E.g. Maths final')} placeholderTextColor={p.inkMuted}
                 onChangeText={(title) => { setError(null); setDraft((old) => old && ({ ...old, title })); }}
-                style={[styles.input, panel(p), { color: p.ink, fontFamily: FONTS.ui }]} />
+                style={[styles.input, panel(p), material.well, { backgroundColor: p.bgSecondary, color: p.ink, fontFamily: FONTS.ui }]} />
               {error === 'title' && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
               <Text style={[styles.fieldLabel, { color: p.inkMuted }]}>{t('Etkinlik türü', 'Event type')}</Text>
               <View style={[styles.wrap, styles.kinds]}>
@@ -478,8 +481,7 @@ export default function CountdownScreen({
             </MotionReveal>
           ) : active ? (
             <>
-              <MotionReveal duration={180} travel={5} ultraRole="hero" style={[styles.hero, panel(p), THEME_SHADOWS[p.mode].card]}>
-                <View style={[styles.heroRail, { backgroundColor: p.brand.primary }]} />
+              <MotionReveal duration={180} travel={5} ultraRole="hero" style={[styles.hero, panel(p), material.card]}>
                 <MotionReveal key={active.id} duration={200} travel={6} style={styles.heroCopy}>
                 <View style={styles.wrap}>
                   <View style={[styles.kindBadge, { backgroundColor: p.brand.primarySoft }]}>
@@ -553,7 +555,7 @@ export default function CountdownScreen({
                       scroller.current?.scrollTo({ y: 0, animated: !reducedMotion });
                     }}
                     sink={0.015} backgroundColor={p.surface} pressedBackgroundColor={p.surfaceInteractive}
-                    style={[styles.row, { borderColor: p.borderSubtle }]}>
+                    style={[styles.row, material.row, { borderColor: p.borderSubtle }]}>
                     <View style={[styles.rowIcon, { backgroundColor: p.bgSecondary }]}><ChronoHourglassIcon size={19} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} /></View>
                     <View style={styles.titleCopy}>
                       <Text numberOfLines={reflowTime ? undefined : 2} style={[styles.actionText, { color: p.ink }]}>{item.title}</Text>
@@ -567,7 +569,7 @@ export default function CountdownScreen({
               </View>}
             </>
           ) : (
-            <MotionReveal duration={180} travel={5} ultraRole="hero" style={[styles.empty, panel(p)]}>
+            <MotionReveal duration={180} travel={5} ultraRole="hero" style={[styles.empty, panel(p), material.card]}>
               <View style={[styles.emptyIcon, { backgroundColor: p.brand.primarySoft, borderColor: p.brand.primaryBorder }]}>
                 <ChronoHourglassIcon size={33} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
               </View>
@@ -582,7 +584,7 @@ export default function CountdownScreen({
         <Text style={[styles.footer, { color: p.inkMuted }]}>{t('Cihaz saatiyle çalışır · Yalnızca bu cihazda saklanır', 'Uses your device clock · Saved only on this device')}</Text>
       </ScrollView>
       {draft && loaded && !loadError ? (
-        <View style={[styles.deck, { borderTopColor: p.borderSubtle, backgroundColor: liquidWeb ? 'transparent' : p.bg },
+        <View style={[styles.deck, { borderTopColor: p.borderSubtle, backgroundColor: settings.liquidGlass || ultra ? 'transparent' : p.bg },
           liquidWeb && { paddingBottom: 10 + LIQUID_DOCK_CLEARANCE }]}>
           {error === 'storage' && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
           <View style={styles.deckRow}>
@@ -596,7 +598,7 @@ export default function CountdownScreen({
           <BevelButton tourAnchor="countdown-add" accessibilityRole="button" accessibilityLabel={t('Yeni geri sayım ekle', 'Add a new countdown')}
             testID={ultra ? 'ultra-add-task' : settings.liquidGlass ? 'crystal-fab' : undefined} disabled={saving} onPress={openNew}
             backgroundColor={p.brand.primary} pressedBackgroundColor={p.brand.primaryPressed}
-            style={[THEME_SHADOWS[p.mode].elevated, { borderColor: p.brand.primaryBorder }]} contentStyle={styles.addContent}>
+            style={material.float} contentStyle={styles.addContent}>
             <PlusPixelIcon size={22} color={p.brand.onPrimary} />
           </BevelButton>
         </View>
@@ -618,7 +620,7 @@ const styles = StyleSheet.create({
   focusLinkLabel: { fontSize: 13.5, lineHeight: 18 },
   headerAction: { maxWidth: '45%', alignItems: 'flex-end' },
   headerActionStacked: { alignItems: 'flex-start', maxWidth: '100%' },
-  close: { width: 44, height: 44, borderWidth: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 44, height: 44, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
   titleCopy: { flex: 1, minWidth: 0, gap: 3 },
   title: { fontFamily: FONTS.displayBold, fontSize: 27, lineHeight: 32 },
   titleCompact: { fontSize: 23, lineHeight: 28 },
@@ -627,24 +629,23 @@ const styles = StyleSheet.create({
   small: { fontFamily: FONTS.ui, fontSize: 13, lineHeight: 18 },
   note: { fontFamily: FONTS.ui, fontSize: 14, lineHeight: 20 },
   eventTitle: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 26, lineHeight: 31 },
-  hero: { borderWidth: 1, borderRadius: 15, overflow: 'hidden', padding: 12, paddingTop: 17, gap: 14 },
-  heroRail: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
-  kindBadge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  hero: { borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden', padding: 12, paddingTop: 14, gap: 14 },
+  kindBadge: { borderRadius: RADIUS.sm, paddingHorizontal: 8, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 5 },
   digits: { flexDirection: 'row', gap: 5 },
   digitsStacked: { flexDirection: 'column' },
-  digitPad: { flex: 1, minWidth: 0, paddingVertical: 12, paddingHorizontal: 2, minHeight: 76, borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  digitPad: { flex: 1, minWidth: 0, paddingVertical: 12, paddingHorizontal: 2, minHeight: 76, borderRadius: insetRadius('lg', 5), alignItems: 'center', justifyContent: 'center', gap: 5 },
   digitPadStacked: { flex: 0, paddingHorizontal: 8, minHeight: 64 },
-  unit: { fontFamily: FONTS.ui, fontSize: 12, textAlign: 'center' },
+  unit: { fontFamily: FONTS.ui, fontSize: 12, textAlign: 'center', opacity: 0.78 },
   unitStacked: { fontSize: 13 },
   state: { gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  actionFrame: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, minWidth: 44, borderRadius: 8 },
+  actionFrame: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, minWidth: 44 },
   actionCenter: { alignSelf: 'center' },
   actionFill: { flex: 1, alignSelf: 'stretch' },
   actionDisabled: { opacity: 0.58 },
   action: { minHeight: 44, paddingHorizontal: 11, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   actionText: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 14, flexShrink: 1 },
-  form: { borderWidth: 1, borderRadius: 15, padding: 13, gap: 11 },
+  form: { borderWidth: 1, borderRadius: RADIUS.lg, padding: 13, gap: 11 },
   fieldLabel: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 14 },
   field: { flex: 1, minWidth: 0, gap: 5 },
   fields: { flexDirection: 'row', gap: 7 },
@@ -653,7 +654,7 @@ const styles = StyleSheet.create({
   timeHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' },
   timeHeaderStacked: { alignItems: 'flex-start', flexDirection: 'column' },
   timeInput: { fontSize: 22, minHeight: 48 },
-  input: { minHeight: 46, borderRadius: 8, borderWidth: 1, paddingHorizontal: 9, fontSize: 16 },
+  input: { minHeight: 46, borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: 9, fontSize: 16 },
   rule: { height: 1 },
   // Beş tür telefonda tek satıra sığar.
   kinds: { gap: 6 },
@@ -666,9 +667,9 @@ const styles = StyleSheet.create({
   deckRow: { flexDirection: 'row', gap: 10 },
   addWrap: { position: 'absolute', right: 16, bottom: 16, zIndex: 50 },
   addContent: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
-  row: { minHeight: 58, padding: 8, gap: 9, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center' },
-  rowIcon: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  empty: { minHeight: 255, borderWidth: 1, borderRadius: 15, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  emptyIcon: { width: 63, height: 63, alignItems: 'center', justifyContent: 'center', borderRadius: 13, borderWidth: 1 },
+  row: { minHeight: 58, padding: 8, gap: 9, borderWidth: 1, borderRadius: RADIUS.md, flexDirection: 'row', alignItems: 'center' },
+  rowIcon: { width: 36, height: 36, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
+  empty: { minHeight: 255, borderWidth: 1, borderRadius: RADIUS.lg, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  emptyIcon: { width: 63, height: 63, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.lg, borderWidth: 1 },
   footer: { fontSize: 12, lineHeight: 18, fontFamily: FONTS.ui, textAlign: 'center' },
 });

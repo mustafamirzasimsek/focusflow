@@ -1,5 +1,8 @@
 import { isUltraTheme } from '@/types/todo';
-import { UltraBackdrop } from '@/theme/ultraMaterial';
+import { Ambience } from '@/theme/Ambience';
+import { sceneDepth } from '@/theme/sceneDepth';
+import { darken } from '@/theme/surfaceRecipes';
+import { PALETTES } from '@/theme/tokens';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { usePathname, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -331,9 +334,17 @@ export default function TabsLayout() {
     transform: [{ translateX: -pagerProgress.get() * pageWidthSV.get() }],
   }));
 
+  // Bir pencere açılınca ekran geriye çekilir ve köşeleri yuvarlanır; pencere kapanırken yerine döner.
+  const sceneStyle = useAnimatedStyle(() => {
+    const depth = reducedMotion ? 0 : sceneDepth.get();
+    return { borderRadius: 24 * depth, transform: [{ scale: 1 - 0.052 * depth }] };
+  }, [reducedMotion]);
+  const { bg } = PALETTES[palette.mode];
+
   return (
-    <View testID="butino-canvas" style={[styles.container, { backgroundColor: palette.bg }]}>
-      {isUltraTheme(palette.mode) && <UltraBackdrop light={!palette.isDark} />}
+    <View style={[styles.container, { backgroundColor: darken(bg, palette.isDark ? 0.55 : 0.2) }]}>
+    <Animated.View testID="butino-canvas" style={[styles.container, styles.scene, { backgroundColor: bg }, sceneStyle]}>
+      <Ambience />
       <View ref={handoffHost} collapsable={false} style={styles.tabsHost} onLayout={handleHostLayout}>
         <GestureDetector gesture={panGesture}>
           <Animated.View
@@ -391,6 +402,7 @@ export default function TabsLayout() {
         onClose={closeSettings}
         onClearCompleted={clearCompleted}
       />
+    </Animated.View>
     </View>
   );
 }
@@ -399,6 +411,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  // Web'de kırpma kaydırma alanı oluşturmaz.
+  scene: { overflow: (Platform.OS === 'web' ? 'clip' : 'hidden') as 'hidden' },
   tabsHost: {
     flex: 1,
     position: 'relative',
