@@ -8,7 +8,7 @@ const looks = [
   ['amber', false], ['sage', false], ['lilac', false], ['peach', false], ['rose', false], ['amber', true], ['sage', true], ['lilac', true], ['peach', true], ['rose', true],
 ];
 const turn = async (p, from, to, ms = 900) => {
-  const c = await p.js(`(()=>{const e=document.querySelector('[data-testid=dial-crown]').getBoundingClientRect(),d=document.querySelector('[data-testid=precision-focus-dial]').getBoundingClientRect();return{x:e.x+e.width/2,y:e.y+e.height/2,cx:d.x+d.width/2,cy:d.y+d.height/2}})()`);
+  const c = await p.js(`(()=>{const e=document.querySelector('[data-testid=dial-crown]').getBoundingClientRect(),d=[...document.querySelectorAll('[data-testid=precision-focus-dial]')].map(e=>e.getBoundingClientRect()).find(r=>r.width>0&&r.left>=0&&r.right<=innerWidth);return{x:e.x+e.width/2,y:e.y+e.height/2,cx:d.x+d.width/2,cy:d.y+d.height/2}})()`);
   const r = Math.hypot(c.x - c.cx, c.y - c.cy);
   const at = (m) => { const a = m / 60 * 2 * Math.PI; return { x: c.cx + Math.sin(a) * r, y: c.cy - Math.cos(a) * r }; };
   const touch = (type, q) => p.cdp('Input.dispatchTouchEvent', { type, touchPoints: q ? [q] : [] });
@@ -27,7 +27,7 @@ export default async (sceneAll) => {
       if (!deep) return;
       await p.tap(tabs.count, { wait: 700 }); await p.still(`${id}-3count`);
       await p.tap(tabs.me, { wait: 900 }); await p.still(`${id}-4me`);
-      await p.js(`(()=>{const live=[...document.querySelectorAll('[data-testid^=tab-pane-]')].find(e=>e.getAttribute('aria-hidden')!=='true');const s=[...live.querySelectorAll('*')].find(e=>e.scrollHeight>e.clientHeight+80&&/auto|scroll/.test(getComputedStyle(e).overflowY));s.scrollTop=560})()`);
+      await p.js(`(()=>{const live=[...document.querySelectorAll('[data-testid^=tab-pane-]')].find(e=>e.getAttribute('aria-hidden')!=='true');const s=[...live.querySelectorAll('*')].find(e=>e.scrollHeight>e.clientHeight+80&&/auto|scroll/.test(getComputedStyle(e).overflowY));if(s)s.scrollTop=560;return !!s})()`);
       await p.sleep(500); await p.still(`${id}-5me2`);
       await p.tap(tabs.list, { wait: 700 }); await p.tap('Görevi düzenle: Matematik', { wait: 900 }); await p.still(`${id}-6sheet`);
       await p.tap('Kapat', { wait: 600 }); await p.tap('Sistem ayarları', { wait: 900 }); await p.still(`${id}-7settings`);
@@ -55,7 +55,7 @@ export default async (sceneAll) => {
     });
     await scene(`sheet-${id}`, { theme, glass }, (p) => p.record(`sheet-${id}`, async () => {
       await p.tap('Görevi düzenle: Matematik', { wait: 900 });
-      await p.drag(195, 130, 195, 330, { ms: 420, holdEnd: 200 }); await p.sleep(500); await p.tap('Kapat', { wait: 600 });
+      await p.drag(195, 130, 195, 205, { ms: 420, holdEnd: 200 }); await p.sleep(500); await p.tap('Kapat', { wait: 600 });
       await p.tap(tabs.count, { wait: 700 }); await p.tap(tabs.list, { wait: 700 });
     }));
   }

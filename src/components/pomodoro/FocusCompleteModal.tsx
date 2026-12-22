@@ -133,7 +133,7 @@ function FocusCompleteContent({
                   onPress={() => { if (!starting.current) { starting.current = true; onStartBreak(); } }}
                   backgroundColor={p.brand.primary} pressedBackgroundColor={p.brand.primaryPressed}
                   contentStyle={styles.breakButton}>
-                  <Text style={{ color: p.brand.onPrimary, fontFamily: FONTS.uiBold, fontSize: 15 }}>{breakLabel}</Text>
+                  <Text style={{ color: p.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 15 }}>{breakLabel}</Text>
                 </BevelButton>
                 <Pressable accessibilityRole="button" onPress={onDismiss} style={({ pressed }) => [styles.dismiss, { opacity: pressed ? 0.7 : 1 }]}>
                   <Text style={{ color: p.inkMuted, fontFamily: FONTS.uiSemiBold }}>{t('Şimdilik kapat', 'Dismiss for now')}</Text>
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   dialogWrap: { width: '100%', maxWidth: 430 },
   inner: { padding: SPACING.xl, gap: SPACING.lg },
   header: { alignItems: 'center', gap: 14, paddingTop: 14 },
-  title: { fontSize: 21, lineHeight: 27, textAlign: 'center' },
+  title: { fontSize: 21, lineHeight: 27, fontWeight: '700', textAlign: 'center' },
   summary: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.md, gap: SPACING.md },
   metrics: { gap: 3 },
   caption: { fontSize: 12, lineHeight: 17 },

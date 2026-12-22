@@ -41,8 +41,7 @@ import { ModuleBadge } from '@/components/icons/ModuleBadge';
 import { FocusCompleteModal } from '@/components/pomodoro/FocusCompleteModal';
 import { DialCrown } from '@/components/pomodoro/DialCrown';
 import { FocusDial } from '@/components/pomodoro/FocusDial';
-import { fitDial } from '@/utils/dialSteps';
-import { windedSegments } from '@/utils/dialTurn';
+import { fitDial, windedSegments } from '@/utils/dialSteps';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
 import type { FlightNode } from '@/components/nav/FocusTaskFlight';
 import { TaskPickerModal } from '@/components/pomodoro/TaskPickerModal';
@@ -706,12 +705,12 @@ export default function PomodoroScreen({
                     silent
                     value={formattedTime}
                     still={isRunning || turningMinutes !== null || !isFocusTabActive}
-                    height={Math.round((isLongDuration ? 42 : 54) * digitScale)}
+                    height={Math.round((isLongDuration ? 40 : 52) * digitScale)}
                     textStyle={[
                       styles.clockDigits,
                       NUMERIC_TEXT_STYLE,
                       isLongDuration ? styles.clockDigitsCompact : null,
-                      { fontSize: Math.round((isLongDuration ? 36 : 48) * digitScale) },
+                      { fontSize: Math.round((isLongDuration ? 34 : 45) * digitScale) },
                       material.digits,
                       { color: display.ink, fontFamily: FONTS.numericBold },
                     ]}

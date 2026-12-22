@@ -1,5 +1,3 @@
-import { DIAL_SEGMENTS } from './dialSteps';
-
 /** Bir tur 60 dakikadır; daha uzun süreler ikinci ve üçüncü turda kurulur. */
 export const DEGREES_PER_MINUTE = 6;
 const DETENT = 5;
@@ -27,11 +25,4 @@ export function minuteAt(turned: number, min: number, max: number): number {
   const detent = Math.round(minutes / DETENT) * DETENT;
   const value = Math.abs(minutes - detent) < DETENT_PULL ? detent : Math.round(minutes);
   return Math.max(min, Math.min(max, value));
-}
-
-/** Kurulan süre kadranda kaç dilim tutar. Tam saatlerde kadran doludur. */
-export function windedSegments(minutes: number): number {
-  if (minutes <= 0) return 0;
-  const inTurn = minutes % 60 || 60;
-  return Math.max(1, Math.round((inTurn / 60) * DIAL_SEGMENTS));
 }

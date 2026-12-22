@@ -15,6 +15,13 @@ export function nextDialStep(shown: number, target: number): number {
   return shown + Math.sign(gap) * Math.max(1, Math.ceil(Math.abs(gap) / 14));
 }
 
+/** Kurulan süre kadranda kaç dilim tutar. Tam saatlerde kadran doludur. */
+export function windedSegments(minutes: number): number {
+  if (minutes <= 0) return 0;
+  const inTurn = minutes % 60 || 60;
+  return Math.max(1, Math.round((inTurn / 60) * DIAL_SEGMENTS));
+}
+
 const DIAL_MAX = 224;
 const DIAL_MIN = 156;
 

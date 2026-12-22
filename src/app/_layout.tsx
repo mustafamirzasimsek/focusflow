@@ -82,6 +82,8 @@ function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boo
         outline: 2px solid var(--butino-keyboard-focus, Highlight) !important;
         outline-offset: -3px !important;
       }
+      /* Koddan odaklanan, klavyeyle gezilmeyen katmanlar bütün ekranı çerçevelemez. */
+      [tabindex="-1"]:focus-visible { outline: none !important; }
       #root [data-testid="mascot-picker"]:focus-visible { outline: none !important; }
       /* These fields sit in a frame that turns the accent colour on focus. */
       #root input[data-framed-field]:focus-visible { outline: none !important; }

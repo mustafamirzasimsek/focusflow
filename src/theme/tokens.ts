@@ -525,136 +525,18 @@ export const SHADOWS: ShadowPresets = {
   ),
 };
 
-const HARDWARE_SHADOWS = {
-  klasik: {
-    card: createShadow(
-      {
-        shadowColor: '#1A1D21',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.06,
-        shadowRadius: 3,
-      },
-      1,
-      '0px 1px 3px rgba(26, 29, 33, 0.06), 0px 1px 1px rgba(26, 29, 33, 0.03)'
-    ),
-    elevated: createShadow(
-      {
-        shadowColor: '#1A1D21',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-      },
-      3,
-      '0px 4px 12px rgba(26, 29, 33, 0.09)'
-    ),
-    floating: createShadow(
-      {
-        shadowColor: '#14171A',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.16,
-        shadowRadius: 24,
-      },
-      6,
-      '0px 12px 28px rgba(20, 23, 26, 0.16)'
-    ),
-  },
-  bios: {
-    card: createShadow(
-      {
-        shadowColor: '#050607',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.34,
-        shadowRadius: 4,
-      },
-      2,
-      '0px 2px 6px rgba(5, 6, 7, 0.36)'
-    ),
-    elevated: createShadow(
-      {
-        shadowColor: '#030405',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.44,
-        shadowRadius: 14,
-      },
-      5,
-      '0px 6px 16px rgba(3, 4, 5, 0.46)'
-    ),
-    floating: createShadow(
-      {
-        shadowColor: '#020203',
-        shadowOffset: { width: 0, height: 14 },
-        shadowOpacity: 0.56,
-        shadowRadius: 28,
-      },
-      10,
-      '0px 14px 32px rgba(2, 2, 3, 0.60)'
-    ),
-  },
-  amber: {
-    card: createShadow(
-      {
-        shadowColor: '#060504',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.36,
-        shadowRadius: 4,
-      },
-      2,
-      '0px 2px 6px rgba(6, 5, 4, 0.38)'
-    ),
-    elevated: createShadow(
-      {
-        shadowColor: '#040302',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.46,
-        shadowRadius: 14,
-      },
-      5,
-      '0px 6px 16px rgba(4, 3, 2, 0.48)'
-    ),
-    floating: createShadow(
-      {
-        shadowColor: '#030201',
-        shadowOffset: { width: 0, height: 14 },
-        shadowOpacity: 0.58,
-        shadowRadius: 28,
-      },
-      10,
-      '0px 14px 32px rgba(3, 2, 1, 0.62)'
-    ),
-  },
-  sage: {
-    card: createShadow(
-      {
-        shadowColor: '#040605',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.36,
-        shadowRadius: 4,
-      },
-      2,
-      '0px 2px 6px rgba(4, 6, 5, 0.38)'
-    ),
-    elevated: createShadow(
-      {
-        shadowColor: '#030504',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.46,
-        shadowRadius: 14,
-      },
-      5,
-      '0px 6px 16px rgba(3, 5, 4, 0.48)'
-    ),
-    floating: createShadow(
-      {
-        shadowColor: '#020403',
-        shadowOffset: { width: 0, height: 14 },
-        shadowOpacity: 0.58,
-        shadowRadius: 28,
-      },
-      10,
-      '0px 14px 32px rgba(2, 4, 3, 0.62)'
-    ),
-  },
-};
-export const THEME_SHADOWS: Record<ThemeMode, ShadowPresets> = {
-  ...HARDWARE_SHADOWS, lilac: HARDWARE_SHADOWS.klasik, peach: HARDWARE_SHADOWS.klasik, rose: HARDWARE_SHADOWS.klasik, liquid: HARDWARE_SHADOWS.klasik, 'ultra-liquid': HARDWARE_SHADOWS.bios, 'ultra-liquid-light': HARDWARE_SHADOWS.klasik,
-};
+/** Gölge siyah değildir; her tema kendi zemininin koyusuyla gölgelenir. */
+function themeShadows({ shade, isDark }: Palette): ShadowPresets {
+  const cast = (y: number, blur: number, spread: number, alpha: number, elevation: number) => createShadow({
+    shadowColor: `rgb(${shade})`, shadowOffset: { width: 0, height: y }, shadowOpacity: alpha, shadowRadius: blur / 2,
+  }, elevation, `0px ${y}px ${blur}px ${spread}px rgba(${shade}, ${alpha})`);
+  return isDark ? {
+    card: cast(2, 6, 0, 0.38, 2), elevated: cast(6, 16, -2, 0.5, 5), floating: cast(26, 50, -18, 0.9, 10),
+  } : {
+    card: cast(1, 3, 0, 0.09, 1), elevated: cast(5, 14, -4, 0.2, 3), floating: cast(26, 50, -20, 0.46, 6),
+  };
+}
+
+export const THEME_SHADOWS = Object.fromEntries(
+  Object.values(PALETTES).map((palette) => [palette.mode, themeShadows(palette)])
+) as Record<ThemeMode, ShadowPresets>;

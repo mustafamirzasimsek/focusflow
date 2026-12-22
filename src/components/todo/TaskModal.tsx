@@ -25,6 +25,7 @@ import { TactilePressable } from '@/components/ui/TactilePressable';
 import { getCategoryLabel, getPriorityLabel, getScheduleLabel } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import {
@@ -69,6 +70,7 @@ function TaskForm({
   onSave: (payload: TaskPayload) => Promise<boolean>;
 }) {
   const { palette, settings } = useAppTheme();
+  const material = useMaterial();
   const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { width, fontScale } = useWindowDimensions();
@@ -300,6 +302,7 @@ function TaskForm({
         <View
           style={[
             styles.inputShell,
+            material.well,
             {
               backgroundColor: palette.bgSecondary,
               borderColor: titleBorderColor,
@@ -341,6 +344,7 @@ function TaskForm({
       <View
         style={[
           styles.inputShell,
+          material.well,
           {
             backgroundColor: palette.bgSecondary,
             borderColor: noteBorderColor,
@@ -523,6 +527,7 @@ function TaskForm({
           <View
             style={[
               styles.subtaskListBox,
+              material.well,
               {
                 backgroundColor: palette.bgSecondary,
                 borderColor: palette.borderSubtle,
@@ -592,6 +597,7 @@ function TaskForm({
             style={[
               styles.inputShell,
               styles.subtaskInputShell,
+              material.well,
               {
                 backgroundColor: palette.bgSecondary,
                 borderColor: subtaskBorderColor,

@@ -16,12 +16,12 @@ import { TactilePressable } from '@/components/ui/TactilePressable';
 import { playSoundEffect } from '@/utils/soundEffects';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
   NUMERIC_TEXT_STYLE,
   RADIUS,
-  THEME_SHADOWS,
 } from '@/theme/tokens';
 import {
   triggerImpactHaptic,
@@ -91,6 +91,7 @@ export function StopwatchPanel({
   onSaveFocusMinutes,
 }: StopwatchPanelProps) {
   const { palette, settings } = useAppTheme();
+  const material = useMaterial();
   const { t } = useI18n();
   const { isPro, openPaywall } = useSubscription();
 
@@ -236,7 +237,6 @@ export function StopwatchPanel({
         <BevelBox
           variant="raised"
           backgroundColor={palette.surface}
-          style={THEME_SHADOWS[palette.mode].card}
           innerStyle={styles.lockedHousing}
         >
           <View style={styles.lockedHeader}>
@@ -349,7 +349,7 @@ export function StopwatchPanel({
     ? palette.brand.primary
     : elapsedMs > 0
     ? palette.warning
-    : palette.inkSubtle;
+    : palette.display.ink;
 
   return (
     <View style={styles.root}>
@@ -357,12 +357,11 @@ export function StopwatchPanel({
       <BevelBox
         variant="raised"
         backgroundColor={palette.surface}
-        style={THEME_SHADOWS[palette.mode].card}
         innerStyle={styles.instrumentInner}
       >
         <BevelBox
           variant="inset"
-          backgroundColor={palette.bgSecondary}
+          backgroundColor={palette.display.face}
           innerStyle={styles.dialWell}
         >
           <View style={styles.dialContainer}>
@@ -370,7 +369,7 @@ export function StopwatchPanel({
               size={216}
               progressRatio={dialProgress}
               running={isRunning}
-              activeColor={isRunning ? palette.brand.primary : palette.inkMuted}
+              activeColor={palette.brand.primary}
             />
             <View pointerEvents="none" style={styles.dialOverlay}>
               <Text
@@ -379,8 +378,9 @@ export function StopwatchPanel({
                   styles.clockText,
                   isLongFormat && styles.clockTextLong,
                   NUMERIC_TEXT_STYLE,
+                  material.digits,
                   {
-                    color: isRunning ? palette.brand.primary : palette.ink,
+                    color: palette.display.ink,
                     fontFamily: FONTS.numericBold,
                   },
                 ]}

@@ -25,8 +25,9 @@ import {
   type FocusSessionLogEntry,
 } from '@/storage/sessionLogStorage';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { lightLayer, useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 
@@ -37,6 +38,9 @@ interface FocusInsightsCardProps {
   onOpenFocus?: () => void;
   isActive?: boolean;
 }
+
+/** Çubukların da ışığı yukarıdan gelir. */
+const BAR_LIGHT = lightLayer('linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 60%)');
 
 function RhythmBar({ height, order, color, visible, reducedMotion }: {
   height: number;
@@ -64,7 +68,7 @@ function RhythmBar({ height, order, color, visible, reducedMotion }: {
   return (
     <Animated.View
       testID="weekly-rhythm-bar"
-      style={[styles.barFill, { backgroundColor: color, height: Math.max(1, height) }, growthStyle]}
+      style={[styles.barFill, BAR_LIGHT, { backgroundColor: color, height: Math.max(1, height) }, growthStyle]}
     />
   );
 }
@@ -77,11 +81,11 @@ export function FocusInsightsCard({
   isActive = true,
 }: FocusInsightsCardProps) {
   const { palette, settings } = useAppTheme();
+  const material = useMaterial();
   const weeklyAnchor = useTourAnchor('weekly');
   const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { isPro, openPaywall } = useSubscription();
-  const shadows = THEME_SHADOWS[palette.mode];
 
   const [showSessions, setShowSessions] = useState(false);
 
@@ -123,10 +127,11 @@ export function FocusInsightsCard({
   };
 
   return (
-    <View style={shadows.card}>
+    <View>
       <View {...ultraSurface(palette.mode, 'hero')}
         style={[
           styles.card,
+          material.card,
           {
             backgroundColor: palette.surface,
             borderColor: palette.borderSubtle,
@@ -196,6 +201,7 @@ export function FocusInsightsCard({
                 <View ref={weeklyAnchor} collapsable={false} testID="weekly-focus-chart"
                   style={[
                     styles.chartWell,
+                    material.well,
                     {
                       backgroundColor: palette.bgSecondary,
                       borderColor: palette.borderSubtle,

@@ -5,11 +5,13 @@ export default async (scene) => {
   const cases = [
     ['klasik', false, 1], ['klasik', false, 6], ['klasik', true, 1], ['klasik', true, 6], ['liquid', true, 1], ['liquid', true, 6],
     ['amber', false, 4], ['lilac', true, 4], ['ultra-liquid-light', false, 1], ['ultra-liquid-light', false, 6],
+    // The way the private test page shows it: inside a sandboxed frame on a white page.
+    ['klasik', false, 4, true], ['ultra-liquid-light', false, 4, true], ['liquid', true, 4, true],
   ];
-  for (const [theme, glass, throttle] of cases) for (const tab of throttle === 6 && theme !== 'klasik' ? ['focus'] : ['focus', 'me']) {
-    const id = `${tab}-${theme}${glass ? '-glass' : ''}-x${throttle}`;
+  for (const [theme, glass, throttle, frame = false] of cases) for (const tab of frame || (throttle === 6 && theme !== 'klasik') ? ['focus'] : ['focus', 'me']) {
+    const id = `${tab}-${theme}${glass ? '-glass' : ''}-x${throttle}${frame ? '-frame' : ''}`;
     if (!only.test(id)) continue;
-    await scene(id, { theme, glass, throttle, audit: true, probe: true }, async (p) => {
+    await scene(id, { theme, glass, throttle, frame, audit: true, probe: true }, async (p) => {
       const wait = 1300 + throttle * 250;
       await p.tap(tabs[tab], { wait });
       for (const way of ['go', 'back']) {
@@ -18,7 +20,7 @@ export default async (scene) => {
         await p.record(name, async () => { await p.js('window.__tl.length=0'); await p.tap('Temayı değiştir', { wait }); return p.js('window.__tl'); });
         await p.still(`B-${name}`);
       }
-      if (tab === 'focus') {
+      if (tab === 'focus' && !frame) {
         await p.still(`A-${id}-fast`);
         await p.record(`${id}-fast`, async () => { await p.js('window.__tl.length=0'); await p.tap('Temayı değiştir', { wait: 110 }); await p.tap('Temayı değiştir', { wait: 110 }); await p.tap('Temayı değiştir', { wait }); return p.js('window.__tl'); });
         await p.still(`B-${id}-fast`);

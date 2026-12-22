@@ -1,5 +1,5 @@
 import React from 'react';
-import Svg, { Circle, G, Path } from 'react-native-svg';
+import Svg, { G, Path } from 'react-native-svg';
 import { DIAL_SEGMENTS } from '@/utils/dialSteps';
 
 const STEP = 360 / DIAL_SEGMENTS;
@@ -42,7 +42,6 @@ export const SegmentDial = React.memo(function SegmentDial({ size, lit, wound, c
   const { idle, light, dark } = colors;
   return (
     <Svg width={size} height={size} viewBox="0 0 200 200" testID="precision-focus-dial">
-      <Circle cx={CENTER} cy={CENTER} r={70.5} fill="none" stroke={idle} strokeWidth={0.7} opacity={dark ? 0.3 : 0.26} />
       {[0, 90, 180, 270].map((turn) => (
         <Path key={turn} d={`M${CENTER} 1.6V5.4`} stroke={idle} strokeWidth={1.7} strokeLinecap="round"
           opacity={dark ? 0.7 : 0.55} transform={`rotate(${turn}, ${CENTER}, ${CENTER})`} />

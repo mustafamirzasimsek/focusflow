@@ -13,6 +13,10 @@ await mkdir(out, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.svg': 'image/svg+xml' };
 createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, HOST).pathname));
+  if (path === '/__frame') {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#fff}iframe{display:block;border:0;width:100vw;height:100vh}</style><iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals" src="/"></iframe>');
+  }
   for (const file of [join(dist, path), join(dist, 'index.html')]) {
     try {
       const body = await readFile(file);
@@ -89,9 +93,10 @@ async function scene(name, options, run) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId, width: W, height: H });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const cdp = (method, params) => send(method, params, sessionId);
-  let frames = null;
+  let frames = null, inner;
   const listen = (m) => {
     if (m.sessionId !== sessionId) return;
+    if (options.frame && m.method === 'Runtime.executionContextCreated' && m.params.context.auxData?.isDefault && m.params.context.auxData.frameId !== targetId) inner = m.params.context.id;
     if (m.method === 'Page.screencastFrame') {
       if (frames) frames.push({ t: m.params.metadata.timestamp, data: m.params.data });
       void cdp('Page.screencastFrameAck', { sessionId: m.params.sessionId }).catch(() => {});
@@ -106,8 +111,8 @@ async function scene(name, options, run) {
   if (options.throttle) await cdp('Emulation.setCPUThrottlingRate', { rate: options.throttle });
   if (options.reduced) await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: seed(options) });
-  await cdp('Page.navigate', { url: HOST + (options.path ?? '/') });
-  const js = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'eval'); return r.result.value; };
+  await cdp('Page.navigate', { url: HOST + (options.frame ? '/__frame' : options.path ?? '/') });
+  const js = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, ...(options.frame && inner ? { contextId: inner } : {}) }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'eval'); return r.result.value; };
   const find = (label, nth = 0) => js(`(()=>{const L=${JSON.stringify(label)};const ok=e=>{if(e.closest('[inert],[aria-hidden=true]'))return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left<${W}&&r.right>0};
     const q=[...document.querySelectorAll('[aria-label]')].filter(e=>e.getAttribute('aria-label').startsWith(L)&&ok(e));
     const t=q.length?q:[...document.querySelectorAll('[role=button],[role=tab],[role=radio],button,a')].filter(e=>e.textContent.trim().startsWith(L)&&ok(e));

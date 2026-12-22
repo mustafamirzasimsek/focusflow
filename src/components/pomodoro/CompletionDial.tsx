@@ -72,9 +72,9 @@ export function CompletionDial({ size }: { size: number }) {
       </Animated.View>
       <SegmentDial size={size} lit={lit} wound={0} cut={prism} colors={colors} />
       <View style={styles.center}>
-        <Animated.View style={[{ width: core, height: core, borderRadius: core / 2, backgroundColor: palette.successSoft }, styles.core, face]} />
+        <Animated.View style={[{ width: core, height: core, borderRadius: core / 2, backgroundColor: prism ? (palette.isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.7)') : palette.successSoft }, styles.core, face]} />
         <Animated.View style={[styles.mark, mark]}>
-          <CheckPixelIcon size={Math.round(size * 0.3)} color={palette.success} />
+          <CheckPixelIcon size={Math.round(size * 0.3)} color={prism ? palette.ink : palette.success} />
         </Animated.View>
       </View>
     </View>

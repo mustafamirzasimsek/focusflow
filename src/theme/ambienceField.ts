@@ -1,6 +1,9 @@
-import { withAlpha } from './surfaceRecipes';
-
 export type AmbientColors = readonly [string, string, string];
+
+const tint = (hex: string, alpha: number) => {
+  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
 
 /** Zemindeki renklerin en yoğun olduğu yer. Yazı doğrudan zemine yazılabildiği için sınırlıdır. */
 export const AMBIENCE_ALPHA = {
@@ -14,7 +17,7 @@ export const AMBIENCE_ALPHA = {
  */
 export function ambienceLayers(colors: AmbientColors, dark: boolean, alpha: number, sun = 50): string {
   const spot = (shape: string, color: string, strength: number, reach: number) =>
-    `radial-gradient(ellipse ${shape}, ${withAlpha(color, Math.round(alpha * strength * 1000) / 1000)} 0%, ${withAlpha(color, 0)} ${reach}%)`;
+    `radial-gradient(ellipse ${shape}, ${tint(color, Math.round(alpha * strength * 1000) / 1000)} 0%, ${tint(color, 0)} ${reach}%)`;
   const lamp = dark ? 0.09 : 0.86;
   return [
     `radial-gradient(ellipse 118% 40% at ${Math.round(sun)}% -8%, rgba(255, 255, 255, ${lamp}) 0%, rgba(255, 255, 255, 0) 72%)`,

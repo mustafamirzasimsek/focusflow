@@ -39,6 +39,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { getPlanLabel } from '@/storage/subscriptionStorage';
 import { SHOW_SUBSCRIPTIONS } from '@/types/subscription';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
@@ -91,6 +92,7 @@ function renderAvatarIcon(
 
 export default function ProfileScreen({ isActive = true }: { isActive?: boolean } = {}) {
   const { palette, settings, toggleThemeMode } = useAppTheme();
+  const material = useMaterial();
   const ultra = isUltraTheme(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
   const seeThrough = settings.liquidGlass || ultra;
@@ -441,8 +443,9 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                 accessibilityLabel={stat.accessibilityLabel}
                 style={[
                   styles.statTile,
+                  material.row,
                   {
-                    backgroundColor: palette.surfaceSecondary,
+                    backgroundColor: palette.surface,
                     borderColor: palette.borderSubtle,
                   },
                 ]}
@@ -531,7 +534,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
               sink={0.08}
               backgroundColor={palette.surface}
               pressedBackgroundColor={palette.surfaceInteractive}
-              style={[styles.utilityBtn, { borderColor: palette.borderSubtle }]}
+              style={[styles.utilityBtn, material.key, { borderColor: palette.borderSubtle }]}
             >
               <ThemeConsoleIcon size={17} color={palette.ink} />
             </TactilePressable>
@@ -543,7 +546,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
               sink={0.08}
               backgroundColor={palette.surface}
               pressedBackgroundColor={palette.surfaceInteractive}
-              style={[styles.utilityBtn, { borderColor: palette.borderSubtle }]}
+              style={[styles.utilityBtn, material.key, { borderColor: palette.borderSubtle }]}
             >
               <SettingsPixelIcon size={17} color={palette.ink} />
             </TactilePressable>
@@ -555,12 +558,12 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         {!authLoading && recoveringPassword ? <EmailWebCard recovery /> : null}
         {!authLoading && !recoveringPassword && !user && !emailWebAccounts && Platform.OS === 'web' &&
           process.env.EXPO_PUBLIC_BUTINO_PRIVATE_PREVIEW === 'true' ? (
-          <View ref={accountAnchor} collapsable={false} style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+          <View ref={accountAnchor} collapsable={false} style={[styles.storageNote, material.row, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
             <View aria-hidden style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
               <ShieldPixelIcon size={17} color={palette.brand.primary} />
             </View>
             <View style={styles.storageCopy}>
-              <Text accessibilityRole="header" style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontSize: 14 }}>
+              <Text accessibilityRole="header" style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 14 }}>
                 {t('E-posta hesabı', 'Email account')}
               </Text>
               <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
@@ -599,13 +602,13 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         ) : recoveringPassword ? null : !user ? (
           <View style={styles.signedOutStack}>
             {renderTonalMetrics()}
-        <View style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+        <View style={[styles.storageNote, material.row, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
           <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
             <ShieldPixelIcon size={17} color={palette.brand.primary} />
           </View>
           <View style={styles.storageCopy}>
-            <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontSize: 14 }}>
+            <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 14 }}>
               {t('Bu cihazda saklanıyor', 'Stored on this device')}
             </Text>
             <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
@@ -626,13 +629,13 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
           <View style={styles.dashboard}>
             {/* Tonal 2x2 İstatistik Karoları */}
             {renderTonalMetrics()}
-        <View style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+        <View style={[styles.storageNote, material.row, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
           <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
             <ShieldPixelIcon size={17} color={palette.brand.primary} />
           </View>
           <View style={styles.storageCopy}>
-            <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontSize: 14 }}>
+            <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 14 }}>
               {t('Bu cihazda saklanıyor', 'Stored on this device')}
             </Text>
             <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
@@ -646,10 +649,11 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         </View>
             {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
             {/* Asimetrik Kimlik & Tercih Kartı */}
-            <View style={shadows.card}>
+            <View>
               <View
                 style={[
                   styles.identityCard,
+                  material.card,
                   {
                     backgroundColor: palette.surface,
                     borderColor: palette.borderSubtle,
@@ -797,6 +801,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                     <View
                       style={[
                         styles.inputFrame,
+                        material.well,
                         {
                           backgroundColor: palette.bgSecondary,
                           borderColor:
@@ -841,6 +846,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                     <View
                       style={[
                         styles.inputFrame,
+                        material.well,
                         {
                           backgroundColor: palette.bgSecondary,
                           borderColor:
@@ -1028,6 +1034,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                     }}
                     style={[
                       styles.goalTrack,
+                      material.well,
                       {
                         backgroundColor: palette.bgSecondary,
                         borderColor: palette.borderSubtle,
@@ -1108,7 +1115,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
 
             {/* Hesap Eylemleri */}
             <View style={styles.footerActions}>
-              <View style={[styles.flexBtn, shadows.card]}>
+              <View style={styles.flexBtn}>
                 <BevelButton
                   accessibilityRole="button"
                   accessibilityLabel={t('Hesaptan çıkış yap', 'Sign out')}

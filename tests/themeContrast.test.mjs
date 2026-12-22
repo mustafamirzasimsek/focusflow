@@ -113,3 +113,51 @@ test('Ultra Day and Night are distinct; Day remains readable on the dimmest glas
   assert.ok(ratio(day.primaryText,'#456398')>=4.5);
   assert.ok(ratio(day.primary,day.primarySoft)>=4.5);
 });
+
+const rgb = (hex) => hex.slice(1).match(/../g).map((part) => parseInt(part, 16));
+const toHex = (parts) => '#' + parts.map((part) => Math.round(part).toString(16).padStart(2, '0')).join('');
+const over = (top, alpha, under) => toHex(rgb(top).map((part, i) => part * alpha + rgb(under)[i] * (1 - alpha)));
+
+test('klasik and bios keep the same reading contrast as the coloured themes', () => {
+  for (const m of ['klasik', 'bios']) for (const surface of ['bg', 'surface', 'surfaceSecondary', 'bgSecondary']) for (const ink of ['ink', 'inkMuted']) {
+    assert.ok(ratio(PALETTES[m][ink], PALETTES[m][surface]) >= 4.5, `${m}: ${ink} on ${surface}: ${ratio(PALETTES[m][ink], PALETTES[m][surface])}`);
+  }
+});
+
+test('the timer reads clearly on every display face; dial marks stay visible', () => {
+  for (const m of THEME_MODES) {
+    const { display, bg, brand } = PALETTES[m];
+    const face = display.face.startsWith('#') ? display.face
+      : (() => { const [r, g, b, a] = display.face.match(/[\d.]+/g).map(Number); return over(toHex([r, g, b]), a, bg); })();
+    assert.ok(ratio(display.ink, face) >= 7, `${m} digits: ${ratio(display.ink, face)}`);
+    assert.ok(ratio(display.idle, face) >= 3, `${m} dial marks: ${ratio(display.idle, face)}`);
+    assert.ok(ratio(brand.primary, face) >= 3, `${m} lit segment: ${ratio(brand.primary, face)}`);
+  }
+});
+
+test('text stays readable on glass over the strongest room colour, at every hour in Ultra', async () => {
+  const { AMBIENCE_ALPHA, ultraSky } = await import('../src/theme/ambienceField.ts');
+  const { GLASS_BODY } = await import('../src/theme/surfaceRecipes.ts');
+  for (const m of THEME_MODES) {
+    const p = PALETTES[m], tone = p.isDark ? 'dark' : 'light', ultra = m.startsWith('ultra');
+    const rooms = ultra ? Array.from({ length: 48 }, (_, half) => ultraSky(half / 2, p.isDark)) : [p.ambient];
+    for (const colors of rooms) for (const color of colors) {
+      const room = over(color, AMBIENCE_ALPHA[ultra ? 'ultra' : 'glass'][tone], p.bg);
+      for (const ink of ['ink', 'inkMuted']) {
+        assert.ok(ratio(p[ink], room) >= 4.5, `${m}: ${ink} straight on the room ${color}: ${ratio(p[ink], room)}`);
+        assert.ok(ratio(p[ink], over(p.surface, GLASS_BODY[tone].surface, room)) >= 4.5, `${m}: ${ink} on glass over ${color}`);
+      }
+    }
+  }
+});
+
+test('the Ultra sky moves without jumps and repeats every day', async () => {
+  const { sunPosition, ultraSky } = await import('../src/theme/ambienceField.ts');
+  assert.deepEqual(ultraSky(0, true), ultraSky(24, true));
+  assert.deepEqual(ultraSky(Number.NaN, false), ultraSky(12, false));
+  for (const dark of [true, false]) for (let minute = 0; minute < 1440; minute += 5) {
+    const a = ultraSky(minute / 60, dark), b = ultraSky((minute + 5) / 60, dark);
+    a.forEach((color, i) => rgb(color).forEach((part, j) => assert.ok(Math.abs(part - rgb(b[i])[j]) <= 6, `${minute}`)));
+  }
+  assert.ok(sunPosition(7) < sunPosition(12) && sunPosition(12) < sunPosition(18));
+});

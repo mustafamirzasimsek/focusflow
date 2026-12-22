@@ -442,7 +442,7 @@ export function ConsoleTabBar({
           { backgroundColor: palette.surfaceElevated, borderColor: palette.borderSubtle }, slidingPillStyle]}
       >
         <OpticalTrial kind="dock" tint={palette.isDark ? palette.surfaceElevated : '#fff5df'} dark={palette.isDark} />
-        {!crystal && <Animated.View style={[styles.activeBar, { backgroundColor: palette.brand.primary }, indicatorBarStyle]} />}
+        {!floating && <Animated.View style={[styles.activeBar, { backgroundColor: palette.brand.primary }, indicatorBarStyle]} />}
       </Animated.View>
       {TAB_ITEMS.map((item, index) => (
         <ConsoleTabItem

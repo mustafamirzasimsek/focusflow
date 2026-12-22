@@ -6,8 +6,9 @@ import type { OnboardingSceneId } from '@/components/onboarding/onboardingData';
 import { BevelButton } from '@/components/ui/BevelBox';
 import type { AppLanguage } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
 
 export type EmptyStateVariant = 'all_done' | 'empty' | 'search_empty';
 
@@ -86,19 +87,20 @@ const VARIANT_CONTENT: Record<
  */
 export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCardProps) {
   const { palette } = useAppTheme();
+  const material = useMaterial();
   const { lang } = useI18n();
   const mascotName = useMascotName();
-  const shadows = THEME_SHADOWS[palette.mode];
   const content = VARIANT_CONTENT[lang][variant];
   const isPrimaryCta = variant === 'empty';
 
   return (
-    <View style={shadows.card}>
+    <View>
       <View
         accessible
         accessibilityLabel={`${content.title} ${content.description}`}
         style={[
           styles.card,
+          material.card,
           {
             backgroundColor: palette.surface,
             borderColor: palette.borderSubtle,
@@ -110,6 +112,7 @@ export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCar
           accessibilityLabel={withMascotName(content.mascotLabel, mascotName)}
           style={[
             styles.mascotWell,
+            material.well,
             {
               backgroundColor: palette.bgSecondary,
               borderColor: palette.borderSubtle,

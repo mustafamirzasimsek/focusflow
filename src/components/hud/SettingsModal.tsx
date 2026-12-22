@@ -2,7 +2,9 @@ import { ThemeCurtain } from '@/components/ui/ThemeCurtain';
 import { useOpticalDemo } from '@/theme/OpticalDemoContext';
 import { isUltraTheme } from '@/types/todo';
 import Constants from 'expo-constants';
-import { UltraJewel, ultraSurface } from '@/theme/ultraMaterial';
+import { ThemeSwatch } from '@/components/hud/ThemeSwatch';
+import { useMaterial } from '@/theme/material';
+import { ultraSurface } from '@/theme/ultraMaterial';
 import { useMascot, useMascotName, withMascotName } from '@/context/MascotContext';
 import { LIQUID_GLASS_FILL } from '@/theme/glassTokens';
 import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
@@ -173,6 +175,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const { palette, settings, settingsLoaded, setThemeMode, toggleCrt, toggleHaptics, toggleSound, setMotionMode } = useAppTheme();
   const { lang, setLanguage, t } = useI18n();
+  const material = useMaterial();
   const supportsGlass = useGlassSurface();
   const { available: demoAvailable, enabled: demoEnabled, setEnabled: setDemoEnabled } = useOpticalDemo();
   const crystal = settings.liquidGlass;
@@ -401,7 +404,7 @@ export function SettingsModal({
                   style={[
                     styles.modeTag,
                     {
-                      backgroundColor: palette.bgSecondary,
+                      backgroundColor: palette.surface,
                       borderColor: palette.borderSubtle,
                     },
                   ]}
@@ -498,7 +501,7 @@ export function SettingsModal({
                           <View
                             key={opt.mode}
                             testID={`theme-card-${opt.mode}`}
-                            style={[styles.themeCard, {
+                            style={[styles.themeCard, material.row, {
                               backgroundColor: selected ? palette.brand.primarySoft : palette.surfaceSecondary,
                               borderColor: selected ? palette.brand.primary : palette.borderSubtle,
                             }]}
@@ -516,50 +519,18 @@ export function SettingsModal({
                               onPress={() => { if (!selected) handleSelectTheme(opt.mode, opt.isProTheme); }}
                               style={({ pressed }) => [styles.themeCardChoice, pressed && { backgroundColor: palette.surfaceInteractive }]}
                             >
-                              <View style={styles.themeCardTop}>
-                                <View
-                                  aria-hidden
-                                  testID={selected && crystal && opt.mode === 'liquid' ? 'crystal-swatch' : undefined}
-                                  style={[
-                                    styles.swatchCanvas,
-                                    {
-                                      backgroundColor: opt.preview.bg,
-                                      borderColor: opt.preview.borderSubtle,
-                                    },
-                                  ]}
-                                >
-                                  {isUltraTheme(opt.mode) ? <UltraJewel light={!opt.preview.isDark} /> : <View
-                                    style={[
-                                      styles.swatchCard,
-                                      {
-                                        backgroundColor: opt.preview.surface,
-                                        borderColor: opt.preview.borderSubtle,
-                                      },
-                                    ]}
-                                  >
-                                    <View style={styles.swatchLines}>
-                                      <View style={[styles.swatchLine, { backgroundColor: opt.preview.inkMuted }]} />
-                                      <View style={[styles.swatchLine, styles.swatchShortLine, { backgroundColor: opt.preview.inkSubtle }]} />
-                                    </View>
-                                    <View style={[styles.swatchAccent, { backgroundColor: opt.preview.brand.primary }]} />
-                                  </View>}
-                                </View>
-
+                              <View>
+                                <ThemeSwatch mode={opt.mode} finish={isUltraTheme(opt.mode) ? 'ultra'
+                                  : (selected ? settings.liquidGlass : settings.themeFinishHistory?.[opt.mode] ?? opt.mode === 'liquid') ? 'glass' : 'matte'} />
                                 {selected ? (
                                   <View aria-hidden pointerEvents="none" style={styles.themeMascotPreview}>
-                                    <MascotAvatar id={mascot ?? 'buti'} size={47} still />
+                                    <MascotAvatar id={mascot ?? 'buti'} size={44} still />
                                   </View>
                                 ) : null}
-                                {SHOW_SUBSCRIPTIONS && opt.isProTheme ? <ProBadge active={!locked} size="xs" /> : (
-                                  <View aria-hidden style={[styles.radioDotOuter, {
-                                    borderColor: selected ? palette.brand.primary : palette.inkMuted,
-                                  }]}>
-                                    {selected ? <View style={[styles.radioDotInner, { backgroundColor: palette.brand.primary }]} /> : null}
-                                  </View>
-                                )}
                               </View>
 
-                              <View aria-hidden style={styles.themeCardLabels}>
+                              <View aria-hidden style={styles.themeCardTop}>
+                              <View style={styles.themeCardLabels}>
                                 <Text
                                   style={[
                                     styles.themeBtnText,
@@ -580,6 +551,14 @@ export function SettingsModal({
                                 >
                                   {locked ? `${opt.subtitle} · ${t('Kilitli', 'Locked')}` : opt.subtitle}
                                 </Text>
+                              </View>
+                                {SHOW_SUBSCRIPTIONS && opt.isProTheme ? <ProBadge active={!locked} size="xs" /> : (
+                                  <View style={[styles.radioDotOuter, {
+                                    borderColor: selected ? palette.brand.primary : palette.inkMuted,
+                                  }]}>
+                                    {selected ? <View style={[styles.radioDotInner, { backgroundColor: palette.brand.primary }]} /> : null}
+                                  </View>
+                                )}
                               </View>
                             </Pressable>
 
@@ -635,8 +614,9 @@ export function SettingsModal({
                 <View
                   style={[
                     styles.togglesContainer,
+                    material.row,
                     {
-                      backgroundColor: palette.bgSecondary,
+                      backgroundColor: palette.surface,
                       borderColor: palette.borderSubtle,
                     },
                   ]}
@@ -710,8 +690,9 @@ export function SettingsModal({
                 <View
                   style={[
                     styles.togglesContainer,
+                    material.row,
                     {
-                      backgroundColor: palette.bgSecondary,
+                      backgroundColor: palette.surface,
                       borderColor: palette.borderSubtle,
                     },
                   ]}
@@ -796,8 +777,9 @@ export function SettingsModal({
                 <View
                   style={[
                     styles.togglesContainer,
+                    material.row,
                     {
-                      backgroundColor: palette.bgSecondary,
+                      backgroundColor: palette.surface,
                       borderColor: palette.borderSubtle,
                     },
                   ]}
@@ -1492,10 +1474,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
     borderWidth: 1,
     borderRadius: RADIUS.md,
-    padding: 12,
-    gap: 10,
+    padding: 8,
+    gap: 9,
   },
-  themeFinishRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  themeFinishRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   themeFinishWide: { maxWidth: 224 },
   themeFinishButton: {
     flexGrow: 1, flexBasis: MIN_TOUCH_TARGET, minWidth: MIN_TOUCH_TARGET, minHeight: MIN_TOUCH_TARGET,
@@ -1503,35 +1485,14 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderRadius: RADIUS.sm,
   },
   themeFinishLabel: { fontSize: 12, lineHeight: 16, textAlign: 'center' },
-  themeMascotPreview: { position: 'absolute', right: 25, top: -5 },
+  themeMascotPreview: { position: 'absolute', right: 6, bottom: -4 },
   themeCardTop: {
-    minHeight: 44,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: 6,
   },
-  swatchCanvas: {
-    width: 52,
-    height: 31,
-    borderWidth: 1,
-    borderRadius: RADIUS.sm,
-    padding: 3,
-    justifyContent: 'center',
-  },
-  swatchCard: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-  },
-  swatchLines: { gap: 3 },
-  swatchLine: { width: 12, height: 2, borderRadius: 1, opacity: 0.68 },
-  swatchShortLine: { width: 7 },
-  swatchAccent: { width: 8, height: 8, borderRadius: 2 },
-  themeCardChoice: { minHeight: 44, borderRadius: 8, gap: 8 },
+  themeCardChoice: { minHeight: 44, borderRadius: RADIUS.sm, gap: 9 },
   radioDotOuter: {
     width: 16,
     height: 16,
@@ -1548,6 +1509,8 @@ const styles = StyleSheet.create({
   demoAppearanceCard: { borderWidth: 1, borderRadius: RADIUS.md, padding: 12, gap: 6, marginBottom: 8 },
   demoAppearanceToggle: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: RADIUS.sm, minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
   themeCardLabels: {
+    flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   themeBtnText: {

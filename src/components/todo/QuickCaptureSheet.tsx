@@ -13,6 +13,7 @@ import { BevelButton } from '@/components/ui/BevelBox';
 import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
@@ -29,6 +30,7 @@ function QuickCaptureForm({
   onCapture,
 }: QuickCaptureSheetProps) {
   const { palette, settings } = useAppTheme();
+  const material = useMaterial();
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -112,6 +114,7 @@ function QuickCaptureForm({
       <View
         style={[
           styles.inputShell,
+          material.well,
           {
             backgroundColor: palette.bgSecondary,
             borderColor,

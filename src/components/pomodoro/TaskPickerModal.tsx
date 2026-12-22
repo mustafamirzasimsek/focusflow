@@ -9,6 +9,7 @@ import { TactilePressable } from '@/components/ui/TactilePressable';
 import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
 import { getCategoryLabel } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
@@ -30,6 +31,7 @@ export function TaskPickerModal({
   onClose,
 }: TaskPickerModalProps) {
   const { palette, settings } = useAppTheme();
+  const material = useMaterial();
   const { lang, t } = useI18n();
   const activeTodos = todos.filter((item) => !item.completed);
 
@@ -82,9 +84,9 @@ export function TaskPickerModal({
                   onClose();
                 }}
                 sink={0.015}
-                backgroundColor={isSelected ? palette.brand.primarySoft : palette.bgSecondary}
+                backgroundColor={isSelected ? palette.brand.primarySoft : palette.surface}
                 pressedBackgroundColor={palette.surfaceInteractive}
-                style={[styles.itemRow, {
+                style={[styles.itemRow, material.row, {
                   borderColor: isSelected ? palette.brand.primary : palette.borderSubtle,
                   borderWidth: isSelected ? 1.5 : 1,
                 }]}
