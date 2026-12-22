@@ -93,3 +93,10 @@ jobs:
           echo "===PACK-BEGIN==="
           tar cf - -C /tmp/pack . | base64 -w 6000
           echo "===PACK-END==="
+      - name: Web build as text
+        if: matrix.ref == '' && contains(github.event.head_commit.message, '[build]')
+        run: |
+          du -sh dist
+          echo "===BUILD-BEGIN==="
+          tar czf - -C dist . | base64 -w 6000
+          echo "===BUILD-END==="

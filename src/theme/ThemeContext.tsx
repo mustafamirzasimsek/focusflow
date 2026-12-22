@@ -153,12 +153,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     wipeTheme(() => new Promise<void>((resolve) => {
-      const timer = setTimeout(() => settleWipe.current?.(), 160);
-      settleWipe.current = () => {
+      settleWipe.current?.();
+      // Yalnızca kaplama değişirse tema etkisi çalışmaz; ekran bu süreden fazla beklemez.
+      const timer = setTimeout(() => settle(), 160);
+      const settle = () => {
         clearTimeout(timer);
-        settleWipe.current = null;
+        if (settleWipe.current === settle) settleWipe.current = null;
         resolve();
       };
+      settleWipe.current = settle;
       apply();
     }));
   }, [reducedMotion]);
