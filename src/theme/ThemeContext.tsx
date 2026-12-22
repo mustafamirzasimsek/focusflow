@@ -1,4 +1,4 @@
-import { canWipeTheme, wipeTheme } from '@/theme/themeWipe';
+import { stageTheme, trackStageOrigin, type StageLook } from '@/theme/themeStage';
 import { OpticalDemoProvider } from './OpticalDemoContext';
 import { isUltraTheme } from '@/types/todo';
 import React, {
@@ -6,12 +6,14 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import {
+  cancelAnimation,
   Easing,
   ReduceMotion,
   ReducedMotionConfig,
@@ -20,6 +22,7 @@ import {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import type { AppLanguage } from '@/i18n/core';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/todoStorage';
 import { PALETTES, type Palette } from '@/theme/tokens';
@@ -27,7 +30,8 @@ import { applyThemeFinish, shouldReduceMotion, type MotionMode, type SystemSetti
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { listenForWebAudioGesture, setSoundPlaybackEnabled } from '@/utils/soundEffects';
 
-const THEME_TRANSITION_DURATION_MS = 220;
+/** Telefonda perdenin ekranı örtme ve açma süresi. */
+const CURTAIN_MS = { cover: 150, lift: 250 } as const;
 
 interface ThemeContextValue {
   palette: Palette;
@@ -39,6 +43,9 @@ interface ThemeContextValue {
   setMotionMode: (mode: MotionMode) => void;
   /** 0 = Fildişi Açık (klasik), 1 = Koyu temalar (bios / amber / sage) */
   themeProgress: SharedValue<number>;
+  /** 0 yok, 1 ekran örtülü, 2 kalktı. Yalnızca telefonda çalışır. */
+  curtain: SharedValue<number>;
+  curtainTone: SharedValue<string>;
   setThemeMode: (mode: ThemeMode, liquidGlass?: boolean) => void;
   toggleThemeMode: () => void;
   toggleCrt: () => void;
@@ -63,6 +70,8 @@ function rememberPalette(settings: SystemSettings, previous?: ThemeState): Theme
     ? { settings, lightMode: previous?.lightMode ?? 'klasik', darkMode: themeMode }
     : { settings, lightMode: themeMode, darkMode: previous?.darkMode ?? 'bios' };
 }
+
+const lookKey = (settings: SystemSettings) => `${settings.themeMode}:${settings.liquidGlass}`;
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [themeState, setThemeState] = useState(() => rememberPalette(DEFAULT_SETTINGS));
@@ -100,9 +109,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return () => { active = false; subscription.remove(); };
   }, []);
   const themeProgress = useSharedValue(PALETTES[DEFAULT_SETTINGS.themeMode].isDark ? 1 : 0);
-  const hasSyncedInitialThemeRef = useRef(false);
-  // Web'de tema silme geçişi sürerken doludur; yeni tema işlenince çağrılır.
-  const settleWipe = useRef<(() => void) | null>(null);
+  const curtain = useSharedValue(0);
+  const curtainTone = useSharedValue<string>(PALETTES[DEFAULT_SETTINGS.themeMode].bg);
+  const waitingChange = useRef<(() => void) | null>(null);
+  /** İstenen son görünüm; aynı seçime ikinci dokunuş geçiş başlatmaz. */
+  const requestedLook = useRef('');
+  useEffect(() => trackStageOrigin(), []);
 
   useEffect(() => {
     let active = true;
@@ -117,26 +129,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  useEffect(() => {
+  // Zeminler yazılarla aynı karede değişir. Arada bir geçiş olsaydı koyu yazı koyu zeminde kalırdı.
+  useLayoutEffect(() => {
     if (!settingsLoaded) return;
-    const wiping = settleWipe.current !== null;
-    settleWipe.current?.();
-    const isDarkTheme = PALETTES[settings.themeMode].isDark;
-    const target = isDarkTheme ? 1 : 0;
-
-    if (!hasSyncedInitialThemeRef.current || reducedMotion || wiping) {
-      hasSyncedInitialThemeRef.current = true;
-      themeProgress.set(target);
-      return;
-    }
-
-    themeProgress.set(
-      withTiming(target, {
-        duration: THEME_TRANSITION_DURATION_MS,
-        easing: Easing.out(Easing.cubic),
-      })
-    );
-  }, [reducedMotion, settings.themeMode, settingsLoaded, themeProgress]);
+    requestedLook.current = `${settings.themeMode}:${settings.liquidGlass}`;
+    themeProgress.set(PALETTES[settings.themeMode].isDark ? 1 : 0);
+  }, [settings.liquidGlass, settings.themeMode, settingsLoaded, themeProgress]);
 
   const updateSettings = useCallback((updater: (prev: SystemSettings, themes: ThemeState) => SystemSettings) => {
     setThemeState((prev) => {
@@ -146,41 +144,61 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  /** Ultra Liquid kendi giriş hareketini kullanır; diğer temalar web'de satır satır yenilenir. */
-  const changeTheme = useCallback((apply: () => void, ultra: boolean) => {
-    if (reducedMotion || ultra || !canWipeTheme()) {
+  const liftCurtain = useCallback(() => {
+    waitingChange.current?.();
+    waitingChange.current = null;
+    // Yeni renkler iki kare içinde boyanır; perde ancak ondan sonra kalkar.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (waitingChange.current) return;
+      curtain.set(withTiming(2, { duration: CURTAIN_MS.lift, easing: Easing.bezier(0.3, 0.1, 0.2, 1), reduceMotion: ReduceMotion.Never }));
+    }));
+  }, [curtain]);
+
+  const changeTheme = useCallback((next: SystemSettings, apply: () => void) => {
+    requestedLook.current = lookKey(next);
+    const glass = isUltraTheme(next.themeMode) || next.liquidGlass;
+    const look: StageLook = glass ? 'bloom' : 'scan';
+    if (Platform.OS === 'web') {
+      stageTheme(apply, look, reducedMotion);
+      return;
+    }
+    waitingChange.current?.();
+    waitingChange.current = null;
+    cancelAnimation(curtain);
+    if (reducedMotion) {
+      curtain.set(0);
       apply();
       return;
     }
-    wipeTheme(() => new Promise<void>((resolve) => {
-      settleWipe.current?.();
-      // Yalnızca kaplama değişirse tema etkisi çalışmaz; ekran bu süreden fazla beklemez.
-      const timer = setTimeout(() => settle(), 160);
-      const settle = () => {
-        clearTimeout(timer);
-        if (settleWipe.current === settle) settleWipe.current = null;
-        resolve();
-      };
-      settleWipe.current = settle;
-      apply();
+    waitingChange.current = apply;
+    curtainTone.set(PALETTES[next.themeMode].bg);
+    curtain.set(0);
+    curtain.set(withTiming(1, {
+      duration: CURTAIN_MS.cover, easing: Easing.bezier(0.3, 0.1, 0.2, 1), reduceMotion: ReduceMotion.Never,
+    }, (finished) => {
+      'worklet';
+      if (finished) scheduleOnRN(liftCurtain);
     }));
-  }, [reducedMotion]);
+  }, [curtain, curtainTone, liftCurtain, reducedMotion]);
 
   const setThemeMode = useCallback(
     (mode: ThemeMode, liquidGlass?: boolean) => {
+      const next = applyThemeFinish(settings, mode, liquidGlass);
+      if (requestedLook.current === lookKey(next)) return;
       void triggerSelectHaptic(settings.hapticsEnabled);
-      changeTheme(() => updateSettings((prev) => applyThemeFinish(prev, mode, liquidGlass)),
-        isUltraTheme(mode) || isUltraTheme(settings.themeMode));
+      changeTheme(next, () => updateSettings((prev) => applyThemeFinish(prev, mode, liquidGlass)));
     },
-    [changeTheme, settings.hapticsEnabled, settings.themeMode, updateSettings]
+    [changeTheme, settings, updateSettings]
   );
 
   const toggleThemeMode = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    changeTheme(() => updateSettings((prev, modes) => applyThemeFinish(prev, isUltraTheme(prev.themeMode)
-      ? (prev.themeMode === 'ultra-liquid' ? 'ultra-liquid-light' : 'ultra-liquid')
-      : PALETTES[prev.themeMode].isDark ? modes.lightMode : modes.darkMode)), isUltraTheme(settings.themeMode));
-  }, [changeTheme, settings.hapticsEnabled, settings.themeMode, updateSettings]);
+    const opposite = (state: SystemSettings, light: ThemeMode, dark: ThemeMode) => applyThemeFinish(state, isUltraTheme(state.themeMode)
+      ? (state.themeMode === 'ultra-liquid' ? 'ultra-liquid-light' : 'ultra-liquid')
+      : PALETTES[state.themeMode].isDark ? light : dark);
+    changeTheme(opposite(settings, lightMode, darkMode),
+      () => updateSettings((prev, modes) => opposite(prev, modes.lightMode, modes.darkMode)));
+  }, [changeTheme, darkMode, lightMode, settings, updateSettings]);
 
   const toggleCrt = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
@@ -236,6 +254,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       reducedMotion,
       setMotionMode,
       themeProgress,
+      curtain,
+      curtainTone,
       setThemeMode,
       toggleThemeMode,
       toggleCrt,
@@ -253,6 +273,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       reducedMotion,
       setMotionMode,
       themeProgress,
+      curtain,
+      curtainTone,
       setThemeMode,
       toggleThemeMode,
       toggleCrt,

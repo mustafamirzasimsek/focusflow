@@ -21,10 +21,10 @@ for (const [name, script] of Object.entries(seeds)) try {
   await page.locator('[aria-label^="Odak sekmesi"]').first().tap(); await page.waitForTimeout(1500);
   console.log('vt', await page.evaluate(() => typeof document.startViewTransition));
   const button = page.locator('[data-testid^="tab-pane-"]:not([aria-hidden="true"]) [aria-label^="Temay"]').first();
-  for (const way of ['go', 'back']) {
+  for (const way of ['warm', 'warm2', 'go', 'back', 'fast']) {
     await page.screenshot({ path: join(out, `A-${name}-${way}.png`) });
     await page.evaluate(() => { window.__tl.length = 0; }); await page.waitForTimeout(700);
-    await button.tap(); await page.waitForTimeout(1800);
+    await button.tap(); if (way === 'fast') { await page.waitForTimeout(90); await button.tap(); await page.waitForTimeout(90); await button.tap(); } await page.waitForTimeout(2200);
     console.log(name, way, JSON.stringify(await page.evaluate(() => window.__tl)).slice(0, 2400));
     await page.screenshot({ path: join(out, `B-${name}-${way}.png`) });
   }

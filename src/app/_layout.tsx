@@ -21,7 +21,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { cancelAnimation, Easing, interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { MascotPicker } from '@/components/onboarding/MascotPicker';
@@ -36,7 +36,8 @@ import { OnboardingProvider, useOnboarding } from '@/context/OnboardingContext';
 import { SubscriptionProvider, useSubscription } from '@/context/SubscriptionContext';
 import type { Palette } from '@/theme/tokens';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
-import { THEME_WIPE_CSS } from '@/theme/themeWipe';
+import { THEME_STAGE_CSS } from '@/theme/themeStage';
+import { ThemeCurtain } from '@/components/ui/ThemeCurtain';
 import { isProThemeMode, type ThemeMode } from '@/types/todo';
 import { releaseSoundEffects } from '@/utils/soundEffects';
 
@@ -86,19 +87,34 @@ function useWebAccessibility(language: 'tr' | 'en', palette: Palette, liquid: bo
         #root :focus-visible { outline: 2px solid Highlight !important; }
       }
     `;
-    style.textContent += ULTRA_LIQUID_CSS + THEME_WIPE_CSS;
+    style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS;
     document.head.appendChild(style);
     return () => style.remove();
   }, []);
 
-  useEffect(() => {
+  // Sayfanın kendi zemini de temadadır: tarayıcı çubukları ve kenar boşlukları beyaz kalmaz.
+  useLayoutEffect(() => {
     if (Platform.OS !== 'web') return;
     const root = document.documentElement;
-    root.style.setProperty('--butino-keyboard-focus', palette.ink);
-    return () => { root.style.removeProperty('--butino-keyboard-focus'); };
-  }, [palette.ink]);
+    const values = {
+      '--butino-keyboard-focus': palette.ink,
+      '--stage-line': palette.isDark ? palette.brand.primaryMuted : palette.brand.primary,
+      '--stage-glow': `${palette.brand.primary}${palette.isDark ? '66' : '3d'}`,
+    };
+    Object.entries(values).forEach(([key, value]) => root.style.setProperty(key, value));
+    root.style.backgroundColor = palette.bg;
+    root.style.colorScheme = palette.isDark ? 'dark' : 'light';
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.append(meta);
+    }
+    meta.content = palette.bg;
+    return () => { Object.keys(values).forEach((key) => root.style.removeProperty(key)); };
+  }, [palette]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (Platform.OS !== 'web' || !liquid) return;
     const root = document.documentElement;
     const rgb = (hex: string) => hex.slice(1).match(/../g)?.map((part) => parseInt(part, 16)).join(' ') ?? '255 255 255';
@@ -123,7 +139,7 @@ function useWebAccessibility(language: 'tr' | 'en', palette: Palette, liquid: bo
     };
   }, [liquid, palette]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (Platform.OS !== 'web' || !liquid) return;
     const root = document.documentElement;
     root.dataset.butinoMaterial = 'liquid';
@@ -148,9 +164,7 @@ function useWebAccessibility(language: 'tr' | 'en', palette: Palette, liquid: bo
 }
 
 
-function useUltraTheme(mode: ThemeMode, loaded: boolean, reducedMotion: boolean) {
-  const previous = useRef<ThemeMode | null>(null);
-  const nativeProgress = useSharedValue(1);
+function useUltraTheme(mode: ThemeMode, loaded: boolean) {
   const active = isUltraTheme(mode);
   const variant = mode === 'ultra-liquid-light' ? 'light' : 'dark';
   // html-local scope purposefully encloses React Native Web modal portals as well.
@@ -170,33 +184,11 @@ function useUltraTheme(mode: ThemeMode, loaded: boolean, reducedMotion: boolean)
     root.dataset.ulgVariant = variant;
     return () => { delete root.dataset.ulgVariant; };
   }, [active, loaded, variant]);
-  useLayoutEffect(() => {
-    if (!loaded) return;
-    const from=previous.current;
-    previous.current=mode;
-    if (!from || from===mode || (!isUltraTheme(from) && !active)) return;
-    if (reducedMotion) { cancelAnimation(nativeProgress); nativeProgress.set(1); return; }
-    if (Platform.OS==='web') {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const canvas=document.querySelector<HTMLElement>('[data-testid="butino-canvas"]');
-      const animation=canvas?.animate?.(
-        [{opacity:.90,transform:'scale(.993)'},{opacity:1,transform:'scale(1)'}],
-        {duration:350,easing:'cubic-bezier(.22,1,.36,1)'}
-      );
-      return () => animation?.cancel();
-    }
-    nativeProgress.set(.94);
-    nativeProgress.set(withTiming(1,{duration:350,easing:Easing.bezier(.22,1,.36,1),reduceMotion:ReduceMotion.Never}));
-    return () => { cancelAnimation(nativeProgress); nativeProgress.set(1); };
-  },[active,loaded,mode,nativeProgress,reducedMotion]);
-  return useAnimatedStyle(() => Platform.OS === 'web' ? {} : ({
-    opacity:nativeProgress.get(),transform:[{scale:.993+.007*(nativeProgress.get()-.94)/.06}],
-  }));
 }
 
 function RootShell() {
-  const { palette, lightPalette, darkPalette, settings, settingsLoaded, setThemeMode, themeProgress, reducedMotion } = useAppTheme();
-  const ultraMotion = useUltraTheme(settings.themeMode, settingsLoaded, reducedMotion);
+  const { palette, lightPalette, darkPalette, settings, settingsLoaded, setThemeMode, themeProgress } = useAppTheme();
+  useUltraTheme(settings.themeMode, settingsLoaded);
   useWebAccessibility(settings.language, palette, settings.liquidGlass);
   const { isHydrated: subscriptionHydrated, isPro } = useSubscription();
 
@@ -238,7 +230,7 @@ function RootShell() {
   }), [darkBg, lightBg, themeProgress]);
 
   return (
-    <Animated.View style={[styles.root, animatedShellStyle, ultraMotion]}>
+    <Animated.View style={[styles.root, animatedShellStyle]}>
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />
       <View
         ref={mainLayer}
@@ -272,6 +264,7 @@ function RootShell() {
       ) : null}
       <PaywallModal />
       <CrtOverlay />
+      <ThemeCurtain />
     </Animated.View>
   );
 }

@@ -1,3 +1,4 @@
+import { ThemeCurtain } from '@/components/ui/ThemeCurtain';
 import { useOpticalDemo } from '@/theme/OpticalDemoContext';
 import { isUltraTheme } from '@/types/todo';
 import Constants from 'expo-constants';
@@ -1373,6 +1374,7 @@ export function SettingsModal({
             </ScrollView>
           </View>
         </Animated.View>
+        <ThemeCurtain />
       </View>
     </Modal>
   );
