@@ -1489,7 +1489,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 6,
   },
-  themeCardChoice: { minHeight: 44, borderRadius: RADIUS.sm, gap: 9 },
+  themeCardChoice: { flexGrow: 1, minHeight: 44, borderRadius: RADIUS.sm, gap: 9 },
   radioDotOuter: {
     width: 16,
     height: 16,

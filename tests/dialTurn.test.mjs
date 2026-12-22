@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { windedSegments } from '../src/utils/dialSteps.ts';
-import { DEGREES_PER_MINUTE, dialAngle, minuteAt, turnBetween } from '../src/utils/dialTurn.ts';
+import { DEGREES_PER_MINUTE, dialAngle, minuteAt, turnBetween, windUpEase, windUpTime } from '../src/utils/dialTurn.ts';
 
 test('angles start at twelve o’clock and run clockwise', () => {
   assert.equal(dialAngle(0, -10), 0);
@@ -46,4 +46,16 @@ test('the dial shows the set time as segments; whole hours fill it', () => {
   assert.equal(windedSegments(90), 12);
   assert.equal(windedSegments(1), 1);
   assert.equal(windedSegments(0), 0);
+});
+
+test('segments light at the moment the winding knob passes them', () => {
+  assert.equal(windUpEase(0), 0);
+  assert.equal(windUpEase(1), 1);
+  let last = -1;
+  for (let step = 0; step <= 24; step += 1) {
+    const time = windUpTime(step / 24);
+    assert.ok(Math.abs(windUpEase(time) - step / 24) < 1e-9, `${step}`);
+    assert.ok(time > last);
+    last = time;
+  }
 });

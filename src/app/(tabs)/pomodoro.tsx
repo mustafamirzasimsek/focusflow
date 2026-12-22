@@ -42,6 +42,7 @@ import { FocusCompleteModal } from '@/components/pomodoro/FocusCompleteModal';
 import { DialCrown } from '@/components/pomodoro/DialCrown';
 import { FocusDial } from '@/components/pomodoro/FocusDial';
 import { fitDial, windedSegments } from '@/utils/dialSteps';
+import { WIND_UP_MS } from '@/utils/dialTurn';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
 import type { FlightNode } from '@/components/nav/FocusTaskFlight';
@@ -129,7 +130,6 @@ const PHASE_TABS: {
 type FocusInstrumentMode = 'pomodoro' | 'stopwatch';
 
 /** Kadran, uygulama her açıldığında bir kez kendini kurar. Sekmeler arasında gezinmek yeniden başlatmaz. */
-const WIND_UP_MS = 560;
 let woundUp = false;
 
 function getPresetMinutesForPhase(preset: PomodoroPreset, phase: PomodoroPhase): number {
@@ -721,7 +721,7 @@ export default function PomodoroScreen({
                     progressRatio={dialProgress}
                     running={isRunning}
                     wound={windable && !parked ? windedSegments(turningMinutes ?? setMinutes) : 0}
-                    stepMs={arriving ? Math.round(WIND_UP_MS / windedSegments(setMinutes)) : undefined}
+                    windingUp={arriving}
                     activeColor={phaseAccent}
                   />
                 </Animated.View>

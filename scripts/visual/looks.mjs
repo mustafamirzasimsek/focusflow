@@ -27,7 +27,7 @@ export default async (sceneAll) => {
       if (!deep) return;
       await p.tap(tabs.count, { wait: 700 }); await p.still(`${id}-3count`);
       await p.tap(tabs.me, { wait: 900 }); await p.still(`${id}-4me`);
-      await p.js(`(()=>{const live=[...document.querySelectorAll('[data-testid^=tab-pane-]')].find(e=>e.getAttribute('aria-hidden')!=='true');const s=[...live.querySelectorAll('*')].find(e=>e.scrollHeight>e.clientHeight+80&&/auto|scroll/.test(getComputedStyle(e).overflowY));if(s)s.scrollTop=560;return !!s})()`);
+      await p.js(`(()=>{const live=[...document.querySelectorAll('[data-testid^=tab-pane-]')].find(e=>e.getAttribute('aria-hidden')!=='true');const s=[...live.querySelectorAll('*')].find(e=>e.scrollHeight>e.clientHeight+20&&/auto|scroll/.test(getComputedStyle(e).overflowY));if(s)s.scrollTop=560;return !!s})()`);
       await p.sleep(500); await p.still(`${id}-5me2`);
       await p.tap(tabs.list, { wait: 700 }); await p.tap('Görevi düzenle: Matematik', { wait: 900 }); await p.still(`${id}-6sheet`);
       await p.tap('Kapat', { wait: 600 });

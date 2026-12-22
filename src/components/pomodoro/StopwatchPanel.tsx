@@ -684,7 +684,7 @@ const styles = StyleSheet.create({
   clockTextLong: {
     fontSize: 24,
   },
-  ghostClock: { position: 'absolute', left: 0, top: 0, opacity: 0.06 },
+  ghostClock: { position: 'absolute', left: 0, top: 0, opacity: 0.1 },
   dialStatus: {
     fontSize: 11,
     letterSpacing: 1,

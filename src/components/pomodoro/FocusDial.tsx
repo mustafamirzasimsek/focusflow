@@ -14,6 +14,7 @@ import { withAlpha } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { isUltraTheme } from '@/types/todo';
 import { DIAL_SEGMENTS, litSegments, nextDialStep } from '@/utils/dialSteps';
+import { WIND_UP_MS, windUpTime } from '@/utils/dialTurn';
 import { LightTrail, prismTrail, SegmentDial, spectrum } from './SegmentDial';
 
 const STEP_MS = 20;
@@ -60,7 +61,7 @@ function IgnitionSweep({ size, colors, running, prism }: {
 }
 
 /** Ultra: oda kısılınca ışık kadranda toplanır ve seans ilerledikçe güçlenir. */
-function PrismPool({ running, progress, color }: { running: boolean; progress: number; color: string }) {
+function PrismPool({ running, progress, color, strength }: { running: boolean; progress: number; color: string; strength: number }) {
   const { reducedMotion } = useMotionPreference();
   const level = useSharedValue(0);
   const target = running ? 0.5 + progress * 0.5 : 0;
@@ -71,21 +72,21 @@ function PrismPool({ running, progress, color }: { running: boolean; progress: n
   return (
     <Animated.View pointerEvents="none" aria-hidden style={[
       StyleSheet.absoluteFill,
-      lightLayer(`radial-gradient(circle at 50% 50%, ${withAlpha(color, 0.34)} 0%, ${withAlpha(color, 0.13)} 42%, ${withAlpha(color, 0)} 70%)`),
+      lightLayer(`radial-gradient(circle at 50% 50%, ${withAlpha(color, strength)} 0%, ${withAlpha(color, strength * 0.4)} 42%, ${withAlpha(color, 0)} 70%)`),
       style,
     ]} />
   );
 }
 
 /** Sayaç kadranı: Başlat'ta bir tur ışık, sıfırlama ve süre değişiminde dilim dilim geçiş. */
-export const FocusDial = React.memo(function FocusDial({ size, progressRatio, running, wound = 0, stepMs = STEP_MS, activeColor }: {
+export const FocusDial = React.memo(function FocusDial({ size, progressRatio, running, wound = 0, windingUp = false, activeColor }: {
   size: number;
   progressRatio: number;
   running: boolean;
   /** Kurulu süre, dilim olarak. Sayaç işlerken 0 verilir. */
   wound?: number;
-  /** Dilimlerin yanma aralığı. İlk kurulumda kolun hızına uyar. */
-  stepMs?: number;
+  /** Açılıştaki ilk kurulum: dilimler kolun hızına uyar. */
+  windingUp?: boolean;
   activeColor: string;
 }) {
   const { reducedMotion } = useMotionPreference();
@@ -102,20 +103,23 @@ export const FocusDial = React.memo(function FocusDial({ size, progressRatio, ru
   const [shown, setShown] = useState(target);
   if (shown !== target && (reducedMotion || Math.abs(shown - target) === 1)) setShown(target);
   const [armed, setArmed] = useState(wound);
-  if (armed !== wound && (reducedMotion || (stepMs === STEP_MS && Math.abs(armed - wound) === 1))) setArmed(wound);
+  if (armed !== wound && (reducedMotion || (!windingUp && Math.abs(armed - wound) === 1))) setArmed(wound);
 
   useEffect(() => {
     if (shown === target && armed === wound) return;
+    const next = nextDialStep(armed, wound);
+    const pause = windingUp && wound > 0
+      ? WIND_UP_MS * (windUpTime(next / wound) - windUpTime(armed / wound)) : STEP_MS;
     const timer = setTimeout(() => {
       setShown((current) => nextDialStep(current, target));
-      setArmed((current) => nextDialStep(current, wound));
-    }, stepMs);
+      setArmed(next);
+    }, pause);
     return () => clearTimeout(timer);
-  }, [armed, shown, stepMs, target, wound]);
+  }, [armed, shown, target, windingUp, wound]);
 
   return (
     <View style={{ width: size, height: size }}>
-      {prism && <PrismPool running={running} progress={shown / DIAL_SEGMENTS} color={palette.primary} />}
+      {prism && <PrismPool running={running} progress={shown / DIAL_SEGMENTS} color={palette.primary} strength={isDark ? 0.34 : 0.17} />}
       <SegmentDial size={size} lit={shown} wound={armed} cut={prism} colors={colors} />
       <IgnitionSweep size={size} colors={sweep} running={running} prism={prism} />
     </View>

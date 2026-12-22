@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -9,7 +9,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { CheckPixelIcon } from '@/components/icons/RetroIcons';
 import { MOTION_CURVES, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -23,17 +23,23 @@ const BURST_MS = 620;
 const PRISM_BURST_MS = 1150;
 const DEGREES = 360 / DIAL_SEGMENTS;
 
-/** Prizmadan çıkan ışınlar: her dilimin önünde, dışarı doğru incelen kendi renginde bir ışın. */
+/** Prizmadan çıkan ışınlar: her dilimin önünde, dışarı doğru açılıp sönen kendi renginde bir ışın. */
 const Rays = React.memo(function Rays({ size, colors }: { size: number; colors: readonly string[] }) {
+  const id = `ray-${useId().replace(/[^a-z0-9]/gi, '')}`;
   return (
     <Svg width={size} height={size} viewBox="0 0 400 400">
+      <Defs>
+        {colors.map((color, index) => (
+          <LinearGradient key={color} id={`${id}-${index}`} x1="0" y1="1" x2="0" y2="0">
+            <Stop offset="0" stopColor={color} stopOpacity={0.95} />
+            <Stop offset="0.45" stopColor={color} stopOpacity={0.42} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </LinearGradient>
+        ))}
+      </Defs>
       {colors.map((color, index) => (
-        <React.Fragment key={color}>
-          <Path d="M196.4 104L198.6 26L201.4 26L203.6 104Z" fill={color} opacity={0.5}
-            transform={`rotate(${index * DEGREES}, 200, 200)`} />
-          <Path d="M198.6 104L199.6 4L200.4 4L201.4 104Z" fill={color} opacity={0.9}
-            transform={`rotate(${index * DEGREES}, 200, 200)`} />
-        </React.Fragment>
+        <Path key={color} d="M195.6 104L190 6L210 6L204.4 104Z" fill={`url(#${id}-${index})`}
+          transform={`rotate(${index * DEGREES}, 200, 200)`} />
       ))}
     </Svg>
   );
@@ -60,7 +66,7 @@ export function CompletionDial({ size }: { size: number }) {
       : Array.from({ length: DIAL_SEGMENTS }, (_, index) => index < passed ? success : before),
     idle, light: '#FFFFFF', dark: isDark,
   }), [before, idle, isDark, passed, prism, success]);
-  const trail = useMemo(() => prism ? prismTrail(isDark) : ['#FFFFFF', success], [isDark, prism, success]);
+  const trail = useMemo(() => prism ? prismTrail(isDark) : [isDark ? '#FFFFFF' : '#35C78C', success], [isDark, prism, success]);
 
   useEffect(() => {
     if (full) return;

@@ -26,3 +26,18 @@ export function minuteAt(turned: number, min: number, max: number): number {
   const value = Math.abs(minutes - detent) < DETENT_PULL ? detent : Math.round(minutes);
   return Math.max(min, Math.min(max, value));
 }
+
+/** Açılışta kadranın kendini kurma süresi. */
+export const WIND_UP_MS = 640;
+
+/** Kurulurken kol yavaş kalkar, ortada hızlanır, yerine yavaş oturur. */
+export function windUpEase(time: number): number {
+  'worklet';
+  return time < 0.5 ? 2 * time * time : 1 - 2 * (1 - time) * (1 - time);
+}
+
+/** Kol yolun bu kadarını ne zaman geçer (0-1). Dilimler kolla aynı anda yanar. */
+export function windUpTime(place: number): number {
+  const at = Math.max(0, Math.min(1, place));
+  return at < 0.5 ? Math.sqrt(at / 2) : 1 - Math.sqrt((1 - at) / 2);
+}

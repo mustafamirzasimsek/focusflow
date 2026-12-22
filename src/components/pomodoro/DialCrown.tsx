@@ -14,7 +14,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
 import { MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { DEGREES_PER_MINUTE, dialAngle, minuteAt, turnBetween } from '@/utils/dialTurn';
+import { DEGREES_PER_MINUTE, dialAngle, minuteAt, turnBetween, WIND_UP_MS, windUpEase } from '@/utils/dialTurn';
 
 const HIT = 48;
 /** Kol, dilimlerin ortasından geçen çemberde durur. */
@@ -53,13 +53,18 @@ export function DialCrown({ size, minutes, min, max, color, available, parked, o
   const current = useSharedValue(minutes);
   const knob = useRef<React.ComponentRef<typeof View>>(null);
 
+  const waited = useRef(parked);
   // Hazır süre seçilince kol yeni yerine en kısa yoldan değil, çevrilerek gider.
   useEffect(() => {
+    const first = waited.current && !parked;
+    waited.current = parked;
     if (dragging.get()) return;
     current.set(minutes);
     const next = parked ? 0 : minutes * DEGREES_PER_MINUTE;
     cancelAnimation(turned);
-    turned.set(reducedMotion ? next : withSpring(next, MOTION_SPRINGS.gentle));
+    turned.set(reducedMotion ? next
+      : first ? withTiming(next, { duration: WIND_UP_MS, easing: windUpEase, reduceMotion: ReduceMotion.Never })
+        : withSpring(next, MOTION_SPRINGS.gentle));
   }, [current, dragging, minutes, parked, reducedMotion, turned]);
 
   useEffect(() => {

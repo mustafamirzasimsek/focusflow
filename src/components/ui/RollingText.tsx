@@ -90,6 +90,6 @@ export function RollingText({ value, height, textStyle, style, still = false, si
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
-  ghost: { position: 'absolute', left: 0, top: 0, opacity: 0.06 },
+  ghost: { position: 'absolute', left: 0, top: 0, opacity: 0.1 },
   outgoing: { position: 'absolute', left: 0, top: 0 },
 });
