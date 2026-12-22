@@ -1,0 +1,57 @@
+# Temporary: films the app's own screens for the ad, frame by frame. Removed when the ad is done.
+name: Reklam cekimi (temporary)
+on:
+  push:
+    branches: ['claude/butino-ad-video-s8h3qc']
+permissions:
+  contents: read
+concurrency:
+  group: reklam
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      scenes: ${{ steps.pick.outputs.scenes }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, path: ad }
+      - id: pick
+        run: echo "scenes=$(cat ad/reklam/scenes.json | tr -d '\n')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, ref: claude/butino-ui-polish-b4pmr4, path: app }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+        working-directory: app
+      - name: Export web build
+        working-directory: app
+        env: { EXPO_NO_TELEMETRY: '1', EXPO_NO_DOTENV: '1', EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false' }
+        run: |
+          npx expo export --platform web --output-dir ../dist
+          git rev-parse HEAD > ../dist/APP_COMMIT
+          mkdir -p ../dist/_fonts && cp node_modules/@expo-google-fonts/{ibm-plex-mono,pixelify-sans}/*/*.ttf ../dist/_fonts/ && cp node_modules/@expo-google-fonts/pixelify-sans/LICENSE* ../dist/_fonts/ || true
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist, retention-days: 3 }
+  film:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: ${{ fromJSON(needs.build.outputs.scenes) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, path: ad }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          (sudo apt-get install -y -q ffmpeg fonts-roboto || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-roboto)) > /tmp/apt.txt 2>&1; fc-match Roboto
+          mkdir -p out; timeout 900 node ad/reklam/film.mjs dist out '${{ matrix.scene }}' || echo "RESULT ${{ matrix.scene }} failed"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'clip-${{ matrix.scene }}', path: out, retention-days: 3 }
