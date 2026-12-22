@@ -1,0 +1,152 @@
+// Temporary: drives the exported web build in the CI runner's own Chrome at phone size.
+// No new dependency: Node's WebSocket speaks the DevTools protocol directly.
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+
+const [dist, out, only = ''] = process.argv.slice(2);
+const W = 390, H = 844, PORT = 8137, HOST = 'http://butino.test:' + PORT;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await mkdir(out, { recursive: true });
+
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.svg': 'image/svg+xml' };
+createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, HOST).pathname));
+  for (const file of [join(dist, path), join(dist, 'index.html')]) {
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
+      return res.end(body);
+    } catch {}
+  }
+  res.writeHead(404); res.end();
+}).listen(PORT);
+
+const chrome = spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', '--no-sandbox', '--hide-scrollbars', '--mute-audio',
+  '--remote-debugging-port=9333', '--user-data-dir=/tmp/visual-profile', '--host-resolver-rules=MAP butino.test 127.0.0.1',
+  '--force-color-profile=srgb', 'about:blank'], { stdio: 'ignore' });
+let version;
+for (let i = 0; i < 60 && !version; i++) { await sleep(250); version = await fetch('http://127.0.0.1:9333/json/version').then((r) => r.json()).catch(() => null); }
+const ws = new WebSocket(version.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r));
+let seq = 0; const waiting = new Map(); const listeners = new Set();
+ws.addEventListener('message', ({ data }) => {
+  const m = JSON.parse(data);
+  if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); m.error ? w.reject(new Error(w.method + ': ' + m.error.message)) : w.resolve(m.result); }
+  else listeners.forEach((l) => l(m));
+});
+const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+  const id = ++seq; waiting.set(id, { resolve, reject, method }); ws.send(JSON.stringify({ id, method, params, sessionId }));
+});
+
+const DAY = 86400000, now = Date.now();
+const key = (o) => { const d = new Date(now + 3 * 3600000 + o * DAY); return d.toISOString().slice(0, 10); };
+const todos = [
+  { id: 't1', title: 'Matematik finaline çalış', note: 'Önce türev, sonra integral soruları', completed: false, category: 'acil', priority: 'yuksek', schedule: 'today', createdAt: now - 5000, pomodoroCount: 3,
+    subtasks: [{ id: 's1', title: 'Türev özeti çıkar', done: true }, { id: 's2', title: '20 integral sorusu', done: false }, { id: 's3', title: 'Eski sınavı çöz', done: false }] },
+  { id: 't2', title: 'Topluluk sunumunu bitir', completed: false, category: 'is', priority: 'yuksek', schedule: 'today', createdAt: now - 9000 },
+  { id: 't3', title: 'Market alışverişi', note: 'Süt, yumurta, kahve', completed: false, category: 'kisisel', priority: 'orta', schedule: 'today', createdAt: now - 12000 },
+  { id: 't4', title: 'Kütüphane kitaplarını iade et', completed: false, category: 'genel', priority: 'orta', schedule: 'tomorrow', createdAt: now - 15000 },
+  { id: 't5', title: 'Akşam yürüyüşü', completed: false, category: 'kisisel', priority: 'dusuk', schedule: 'today', createdAt: now - 18000 },
+  { id: 't6', title: 'E-postaları yanıtla', completed: true, category: 'is', priority: 'orta', schedule: 'today', createdAt: now - 21000 },
+  { id: 't7', title: 'Odayı topla', completed: true, category: 'kisisel', priority: 'dusuk', schedule: 'today', createdAt: now - 24000 },
+];
+const history = Object.fromEntries([[-6, 50, 2], [-5, 75, 3], [-4, 25, 1], [-3, 100, 4], [-2, 0, 0], [-1, 80, 3], [0, 50, 2]].map(([o, minutes, sessions]) => [key(o), { minutes, sessions }]));
+const events = [
+  { id: 'c1', title: 'Matematik finali', kind: 'exam', targetMs: now + 12 * DAY + 5 * 3600000 },
+  { id: 'c2', title: 'Proje teslimi', kind: 'deadline', targetMs: now + 20 * DAY },
+  { id: 'c3', title: 'Doğum günü', kind: 'special_day', targetMs: now + 41 * DAY },
+];
+const log = [0, 1, 2].map((i) => ({ id: 'l' + i, mode: i === 1 ? 'stopwatch' : 'pomodoro', minutes: [25, 40, 25][i], todoTitle: ['Matematik finaline çalış', null, 'Topluluk sunumunu bitir'][i], completedAt: now - i * 5400000 - 600000 }));
+const seed = ({ theme = 'klasik', glass = false, empty = false, timer = null, reduced = false } = {}) => {
+  const p = '@ps1_gorev_karti/';
+  const local = {
+    [p + 'todos_v1']: empty ? [] : todos, [p + 'seeded_v1']: 1, [p + 'onboarding_v1']: { completed: true, devForceShow: false },
+    [p + 'settings_v1']: { themeMode: theme, liquidGlass: glass, crtEnabled: true, hapticsEnabled: true, soundEnabled: false, motionMode: reduced ? 'system' : 'smooth', language: 'tr' },
+    [p + 'pomodoro_stats_v1']: { dateKey: key(0), completedSessions: empty ? 0 : 2, totalFocusMinutes: empty ? 0 : 50 },
+    [p + 'focus_history_v1']: empty ? {} : history, [p + 'session_log_v1']: empty ? [] : log,
+    '@butino/countdowns_v1': empty ? [] : events,
+  };
+  const entries = Object.entries(local).map(([k, v]) => [k, JSON.stringify(v)]).concat([['@butino/mascot_v1', 'buti']]);
+  return `if(!sessionStorage.__s){sessionStorage.__s=1;for(const [k,v] of ${JSON.stringify(entries)})localStorage.setItem(k,v);${timer ? `sessionStorage.setItem('@butino/pomodoro_timer_v1',${timer});` : ''}}`;
+};
+
+const report = { errors: [], audits: {}, failures: [], fps: {} };
+async function scene(name, options, run) {
+  if (only && !name.match(new RegExp(only))) return;
+  const { browserContextId } = await send('Target.createBrowserContext');
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId, width: W, height: H });
+  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+  const cdp = (method, params) => send(method, params, sessionId);
+  let frames = null;
+  const listen = (m) => {
+    if (m.sessionId !== sessionId) return;
+    if (m.method === 'Page.screencastFrame') {
+      if (frames) frames.push({ t: m.params.metadata.timestamp, data: m.params.data });
+      void cdp('Page.screencastFrameAck', { sessionId: m.params.sessionId }).catch(() => {});
+    } else if (m.method === 'Runtime.exceptionThrown') report.errors.push([name, m.params.exceptionDetails.exception?.description?.slice(0, 400) ?? m.params.exceptionDetails.text]);
+    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') report.errors.push([name, m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 400)]);
+  };
+  listeners.add(listen);
+  await cdp('Page.enable'); await cdp('Runtime.enable');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2, mobile: true });
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await cdp('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Istanbul' });
+  if (options.reduced) await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: seed(options) });
+  await cdp('Page.navigate', { url: HOST + (options.path ?? '/') });
+  const js = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'eval'); return r.result.value; };
+  const find = (label, nth = 0) => js(`(()=>{const L=${JSON.stringify(label)};const ok=e=>{if(e.closest('[inert],[aria-hidden=true]'))return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left<${W}&&r.right>0};
+    const q=[...document.querySelectorAll('[aria-label]')].filter(e=>e.getAttribute('aria-label').startsWith(L)&&ok(e));
+    const t=q.length?q:[...document.querySelectorAll('[role=button],[role=tab],[role=radio],button,a')].filter(e=>e.textContent.trim().startsWith(L)&&ok(e));
+    const e=t[${nth}];if(!e)return null;let r=e.getBoundingClientRect();if(r.top<0||r.bottom>${H}-70){e.scrollIntoView({block:'center'});r=e.getBoundingClientRect()}return{x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height,l:r.left,t:r.top}})()`);
+  const touch = (type, x, y) => cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const api = {
+    js, cdp, find, sleep,
+    async tapAt(x, y, hold = 60) { await touch('touchStart', x, y); await sleep(hold); await touch('touchEnd'); },
+    async tap(label, { nth = 0, wait = 350, hold } = {}) {
+      let b = null; for (let i = 0; i < 12 && !b; i++) { b = await find(label, nth); if (!b) await sleep(150); }
+      if (!b) throw new Error('not found: ' + label);
+      await api.tapAt(b.x, b.y, hold); await sleep(wait);
+    },
+    async drag(x1, y1, x2, y2, { ms = 260, holdEnd = 0 } = {}) {
+      await touch('touchStart', x1, y1); const n = Math.max(6, Math.round(ms / 16));
+      for (let i = 1; i <= n; i++) { await touch('touchMove', x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n); await sleep(12); }
+      await sleep(holdEnd); await touch('touchEnd');
+    },
+    type: (text) => cdp('Input.insertText', { text }),
+    async still(label) { const { data } = await cdp('Page.captureScreenshot', { format: 'png' }); await writeFile(join(out, `${label ?? name}.png`), Buffer.from(data, 'base64')); },
+    async record(label, fn) {
+      frames = []; await cdp('Page.startScreencast', { format: 'jpeg', quality: 82, maxWidth: W * 1.25, maxHeight: H * 1.25, everyNthFrame: 1 });
+      await sleep(250);
+      try { await fn(); } finally {
+        await cdp('Page.stopScreencast'); const got = frames; frames = null;
+        const dir = join(out, 'clip-' + label); await mkdir(dir, { recursive: true });
+        await Promise.all(got.map((f, i) => writeFile(join(dir, String(i).padStart(4, '0') + '.jpg'), Buffer.from(f.data, 'base64'))));
+        await writeFile(join(dir, 'times.json'), JSON.stringify(got.map((f) => f.t)));
+        report.fps[label] = got.length;
+      }
+    },
+    async audit(label) {
+      report.audits[label ?? name] = await js(`(()=>{const out=[];for(const e of document.querySelectorAll('[role=button],[role=checkbox],[role=radio],[role=tab],[role=switch],button,a[href],input,textarea')){
+        if(e.closest('[inert],[aria-hidden=true]'))continue;const r=e.getBoundingClientRect();if(!r.width||!r.height||r.left>=${W}||r.right<=0)continue;
+        if(r.width<44||r.height<44)out.push([(e.getAttribute('aria-label')||e.textContent||e.placeholder||'').slice(0,46),Math.round(r.width),Math.round(r.height)]);}
+        const over=[...document.querySelectorAll('*')].filter(e=>{if(e.closest('[inert],[aria-hidden=true]'))return false;const r=e.getBoundingClientRect();return r.width&&r.right>${W}+1&&r.left<${W}&&e.textContent.trim()&&getComputedStyle(e).position!=='absolute'}).slice(0,5).map(e=>e.textContent.slice(0,40));
+        return{small:out,over}})()`);
+    },
+  };
+  try {
+    for (let i = 0; i < 60; i++) { await sleep(250); if (await find('Liste sekmesi').catch(() => null)) break; }
+    await sleep(1300);
+    await run(api);
+  } catch (error) { report.failures.push([name, String(error.message ?? error)]); await api.still('FAIL-' + name).catch(() => {}); }
+  listeners.delete(listen);
+  await send('Target.disposeBrowserContext', { browserContextId });
+}
+
+const { default: scenes } = await import('./scenes.mjs');
+await scenes(scene);
+await writeFile(join(out, 'report.json'), JSON.stringify(report, null, 1));
+console.log('::group::report'); console.log(JSON.stringify(report)); console.log('::endgroup::');
+chrome.kill(); process.exit(0);
