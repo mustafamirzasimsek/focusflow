@@ -82,7 +82,7 @@ jobs:
       - run: python3 scripts/visual/theme_frames.py /tmp/theme /tmp/pack || echo "RESULT theme-frames failed"
       - name: WebKit
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 16
         run: |
           mkdir -p /tmp/tools && (cd /tmp/tools && npm init -y > /dev/null && npm i --no-audit --no-fund playwright > /tmp/pw.txt 2>&1 && npx playwright install --with-deps webkit >> /tmp/pw.txt 2>&1) || tail -20 /tmp/pw.txt
           node scripts/visual/theme-webkit.mjs dist /tmp/webkit /tmp/tools /tmp/seeds.json || echo "RESULT webkit failed"

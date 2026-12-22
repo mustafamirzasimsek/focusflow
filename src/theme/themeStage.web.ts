@@ -14,35 +14,31 @@ const LAPSE = { scan: 440, bloom: 620 } as const;
 /**
  * Eski ekranın fotoğrafı üstte beklerken yeni tema altta kurulur; geçiş ancak her yüzey boyandıktan sonra
  * başlar (`data-theme-stage="run"`). Böylece hiçbir karede iki temanın karışımı görünmez.
+ * Kenar ve kenardaki ışık tek bir sayaçtan (`--stage-p`) okunur; ışık kenarın önüne geçemez.
  */
 export const THEME_STAGE_CSS = `
-  html[data-theme-stage]::view-transition { pointer-events: none; }
+  @property --stage-p { syntax: '<number>'; inherits: true; initial-value: 0; }
+  @keyframes butino-stage { from { --stage-p: 0; } to { --stage-p: 1; } }
+  @keyframes butino-stage-stay { from { opacity: 1; } to { opacity: 1; } }
+  html[data-theme-stage]::view-transition { pointer-events: none; animation-play-state: paused !important; }
+  html[data-theme-stage="run"]::view-transition { animation-play-state: running !important; }
+  html[data-theme-look="scan"]::view-transition { animation: butino-stage ${LAPSE.scan}ms steps(40, end) both; }
+  html[data-theme-look="bloom"]::view-transition { animation: butino-stage ${LAPSE.bloom}ms cubic-bezier(.32,.04,.18,1) both; }
   html[data-theme-stage]::view-transition-group(root) { animation: none; }
   html[data-theme-stage]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
-  html[data-theme-stage]::view-transition-new(root) { mix-blend-mode: normal; animation-play-state: paused !important; }
-  html[data-theme-stage="run"]::view-transition-new(root) { animation-play-state: running !important; }
-  html[data-theme-look="scan"]::view-transition-new(root) { animation: butino-stage-scan ${LAPSE.scan}ms steps(40, end) both; }
-  html[data-theme-look="bloom"]::view-transition-new(root) { animation: butino-stage-bloom ${LAPSE.bloom}ms cubic-bezier(.32,.04,.18,1) both; }
-  @keyframes butino-stage-scan { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-  @keyframes butino-stage-bloom {
-    from { clip-path: circle(0px at var(--stage-x) var(--stage-y)); }
-    to { clip-path: circle(var(--stage-r) at var(--stage-x) var(--stage-y)); }
-  }
+  html[data-theme-stage]::view-transition-new(root) { mix-blend-mode: normal; animation: butino-stage-stay ${LAPSE.scan}ms linear both; animation-play-state: paused; }
+  html[data-theme-stage="run"]::view-transition-new(root) { animation-play-state: running; }
+  html[data-theme-look="scan"]::view-transition-new(root) { clip-path: inset(0 0 calc((1 - var(--stage-p)) * 100%) 0); }
+  html[data-theme-look="bloom"]::view-transition-new(root) { clip-path: circle(calc(var(--stage-r) * var(--stage-p)) at var(--stage-x) var(--stage-y)); }
   #${BEAM} { position: fixed; pointer-events: none; view-transition-name: ${BEAM}; contain: strict; }
   #${BEAM}[data-look="scan"] { inset: 0 0 auto 0; height: 34px;
     background: linear-gradient(180deg, transparent, var(--stage-glow) 78%, var(--stage-line) 78%, var(--stage-line) 86%, transparent 86%); }
   #${BEAM}[data-look="bloom"] { left: calc(var(--stage-x) - 150px); top: calc(var(--stage-y) - 150px); width: 300px; height: 300px;
     border-radius: 50%; background: radial-gradient(circle closest-side, transparent 91%, var(--stage-glow) 96%, var(--stage-line) 98%, transparent 100%); }
   html[data-theme-stage]::view-transition-group(${BEAM}) { animation: none; }
-  html[data-theme-stage]::view-transition-new(${BEAM}) { mix-blend-mode: normal; animation-play-state: paused !important; }
-  html[data-theme-stage="run"]::view-transition-new(${BEAM}) { animation-play-state: running !important; }
-  html[data-theme-look="scan"]::view-transition-new(${BEAM}) { animation: butino-beam-scan ${LAPSE.scan}ms steps(40, end) both; }
-  html[data-theme-look="bloom"]::view-transition-new(${BEAM}) { animation: butino-beam-bloom ${LAPSE.bloom}ms cubic-bezier(.32,.04,.18,1) both; }
-  /* clip-path ışığı kenarla aynı iş parçacığında tutar; yoksa ışık kenarın önünden gider. */
-  @keyframes butino-beam-scan { from { opacity: 1; translate: 0 -29px; clip-path: inset(0 0 0 0); } 88% { opacity: 1; }
-    to { opacity: 0; translate: 0 calc(100vh - 29px); clip-path: inset(0 0 0 1px); } }
-  @keyframes butino-beam-bloom { from { opacity: .95; scale: 0; clip-path: inset(0 0 0 0); } 62% { opacity: .8; }
-    to { opacity: 0; scale: var(--stage-scale); clip-path: inset(0 0 0 1px); } }
+  html[data-theme-stage]::view-transition-new(${BEAM}) { animation: none; mix-blend-mode: normal; }
+  html[data-theme-look="scan"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 8, 1); translate: 0 calc(100vh * var(--stage-p) - 29px); }
+  html[data-theme-look="bloom"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 2.2, .95); scale: calc(var(--stage-scale) * var(--stage-p)); }
 `;
 
 let pointer: { x: number; y: number; at: number } | null = null;
