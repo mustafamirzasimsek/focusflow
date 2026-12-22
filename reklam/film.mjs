@@ -35,11 +35,11 @@ const key = (o) => new Date(now + 3 * 3600000 + o * DAY).toISOString().slice(0, 
 const todos = [
   { id: 't1', title: 'Matematik finaline çalış', note: 'Önce türev, sonra integral', completed: false, category: 'acil', priority: 'yuksek', schedule: 'today', createdAt: now - 5000, pomodoroCount: 3,
     subtasks: [{ id: 's1', title: 'Türev özeti çıkar', done: true }, { id: 's2', title: '20 integral sorusu', done: false }, { id: 's3', title: 'Eski sınavı çöz', done: false }] },
-  { id: 't2', title: 'Fizik formüllerini tekrar et', completed: false, category: 'is', priority: 'yuksek', schedule: 'today', createdAt: now - 9000 },
+  { id: 't2', title: 'Fizik formüllerini tekrar et', completed: false, category: 'genel', priority: 'yuksek', schedule: 'today', createdAt: now - 9000 },
   { id: 't3', title: 'Topluluk sunumunu bitir', completed: false, category: 'genel', priority: 'orta', schedule: 'today', createdAt: now - 12000 },
   { id: 't4', title: 'Kütüphaneye kitap iade et', completed: false, category: 'genel', priority: 'orta', schedule: 'tomorrow', createdAt: now - 15000 },
   { id: 't5', title: 'Akşam yürüyüşü', completed: false, category: 'kisisel', priority: 'dusuk', schedule: 'today', createdAt: now - 18000 },
-  { id: 't6', title: 'Ders notlarını topla', completed: true, category: 'is', priority: 'orta', schedule: 'today', createdAt: now - 21000 },
+  { id: 't6', title: 'Ders notlarını topla', completed: true, category: 'genel', priority: 'orta', schedule: 'today', createdAt: now - 21000 },
   { id: 't7', title: 'Çalışma masasını düzenle', completed: true, category: 'kisisel', priority: 'dusuk', schedule: 'today', createdAt: now - 24000 },
 ];
 const history = Object.fromEntries([[-6, 50, 2], [-5, 75, 3], [-4, 25, 1], [-3, 100, 4], [-2, 50, 2], [-1, 80, 3], [0, 75, 3]].map(([o, minutes, sessions]) => [key(o), { minutes, sessions }]));
@@ -121,6 +121,7 @@ async function open({ dpr = 3, path = '/', ...options } = {}) {
         await js('window.__v.paint()');
         const { data } = await cdp('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, ...(rec.clip ? { clip: { ...rec.clip, scale: 1 } } : {}) });
         const ok = rec.ff.stdin.write(Buffer.from(data, 'base64')); if (!ok) await new Promise((r) => rec.ff.stdin.once('drain', r));
+        if (rec.probe) (report.probes ??= {})[rec.label] = [...((report.probes ?? {})[rec.label] ?? []), await js(rec.probe)];
         rec.n++; report.frames++;
       }
     },
@@ -131,6 +132,7 @@ async function open({ dpr = 3, path = '/', ...options } = {}) {
         '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv444p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', join(out, label + '.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
       rec = { label, clip, ff, n: 0, done: new Promise((r) => ff.on('close', r)) };
     },
+    probe(expression) { rec.probe = expression; },
     async stop() { const r = rec; rec = null; r.ff.stdin.end(); await r.done; },
     async tap(label, { nth = 0, hold = 6 } = {}) {
       console.log('tap', label, report.frames);
