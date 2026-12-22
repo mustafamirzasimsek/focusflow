@@ -19,25 +19,30 @@ import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/mo
  * `animateHeight={false}`: satırları zaten bir liste geçişi taşıyorsa (yerel uygulamadaki görev
  * listesi) yalnızca içerik belirir, yüksekliği liste geçişi yönetir.
  */
-export function Collapsible({ open, children, style, animateHeight = true }: {
+export function Collapsible({ open, children, style, animateHeight = true, appear = false, onClosed }: {
   open: boolean;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   animateHeight?: boolean;
+  /** İlk kez kurulurken de açılarak gelir; listeye yeni eklenen satır için. */
+  appear?: boolean;
+  onClosed?: () => void;
 }) {
   const { reducedMotion } = useMotionPreference();
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
   if (!open && mounted && reducedMotion) setMounted(false);
 
-  const progress = useSharedValue(open ? 1 : 0);
+  const progress = useSharedValue(open && !appear ? 1 : 0);
   const contentHeight = useSharedValue(0);
   const generation = useRef(0);
   const wanted = useRef(open);
 
   const finishClose = useCallback((run: number) => {
-    if (generation.current === run) setMounted(false);
-  }, []);
+    if (generation.current !== run) return;
+    setMounted(false);
+    onClosed?.();
+  }, [onClosed]);
 
   const animateTo = useCallback((target: 0 | 1) => {
     const run = ++generation.current;

@@ -111,6 +111,7 @@ export const TodoItemCard = memo(function TodoItemCard({
   const settleDirection = useSharedValue(0);
   const isCommittingDelete = useSharedValue(0);
   const didPanActivate = useSharedValue(0);
+  const bodyPress = useSharedValue(0);
 
   useEffect(() => {
     const before = previousCompletion.current;
@@ -185,6 +186,7 @@ export const TodoItemCard = memo(function TodoItemCard({
           'worklet';
           if (isCommittingDelete.get() === 1) return;
           didPanActivate.set(1);
+          bodyPress.set(withTiming(0, { duration: MOTION_DURATIONS.pressOut }));
           cancelAnimation(translateX);
           settleDirection.set(0);
           armedDirection.set(0);
@@ -301,6 +303,7 @@ export const TodoItemCard = memo(function TodoItemCard({
       commitSwipeToggle,
       didPanActivate,
       fireThresholdHaptic,
+      bodyPress,
       isCommittingDelete,
       reducedMotion,
       settleDirection,
@@ -380,6 +383,7 @@ export const TodoItemCard = memo(function TodoItemCard({
 
   const completionFrameStyle = useAnimatedStyle(() => ({ opacity: completionFrame.get() }));
 
+  const bodyPressStyle = useAnimatedStyle(() => ({ opacity: bodyPress.get() }));
   const bodyAnimStyle = useAnimatedStyle(() => ({
     opacity: contentOpacity.get(),
   }));
@@ -526,8 +530,11 @@ export const TodoItemCard = memo(function TodoItemCard({
                     accessibilityRole="button"
                     accessibilityLabel={t(`Görevi düzenle: ${item.title}`, `Edit task: ${item.title}`)}
                     onPress={() => onEdit(item)}
-                    style={({ pressed }) => [styles.textPressable, pressed && { backgroundColor: palette.surfaceInteractive, borderRadius: RADIUS.sm }]}
+                    onPressIn={() => bodyPress.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn }))}
+                    onPressOut={() => bodyPress.set(withTiming(0, { duration: MOTION_DURATIONS.pressOut }))}
+                    style={styles.textPressable}
                   >
+                    <Animated.View pointerEvents="none" style={[styles.bodyPressSurface, { backgroundColor: palette.surfaceInteractive }, bodyPressStyle]} />
                     <Animated.View style={[styles.textBlock, bodyAnimStyle]}>
                       <Text
                         style={[
@@ -801,6 +808,10 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     paddingVertical: 13,
+  },
+  bodyPressSurface: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: RADIUS.sm,
   },
   textBlock: {
     minWidth: 0,

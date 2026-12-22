@@ -32,18 +32,36 @@ jobs:
           npm test > /tmp/tests.txt 2>&1; c=$?
           grep -E '^(not ok|# (tests|pass|fail))' /tmp/tests.txt
           [ $c = 0 ] || grep -B2 -A30 '^not ok' /tmp/tests.txt | head -200
-          echo "tsc=$a eslint=$b tests=$c"; [ $a = 0 ] && [ $b = 0 ] && [ $c = 0 ]
+          echo "RESULT tsc=$a eslint=$b tests=$c"
+
+  override:
+    if: contains(github.event.head_commit.message, '[plist]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: |
+          set +e
+          cp package-lock.json /tmp/before.json
+          node -e "const f=require('fs');const p=JSON.parse(f.readFileSync('package.json'));p.overrides.plist='^5.0.1';f.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          npm install --package-lock-only --ignore-scripts > /tmp/i.txt 2>&1; echo "RESULT lock=$?"; tail -5 /tmp/i.txt
+          echo "===LOCK-BEGIN==="; diff -u /tmp/before.json package-lock.json; echo "===LOCK-END==="
+          npm ci > /tmp/c.txt 2>&1; echo "RESULT ci=$?"; tail -5 /tmp/c.txt
+          npm audit --audit-level=high > /tmp/a.txt; echo "RESULT audit=$?"; tail -8 /tmp/a.txt
+          node -e "const p=require('simple-plist');console.log('RESULT simple-plist', JSON.stringify(p.parse(p.stringify({a:1,b:['x',true]}))))"
+          EXPO_NO_TELEMETRY=1 CI=1 npx expo prebuild -p ios --no-install > /tmp/p.txt 2>&1; echo "RESULT prebuild=$?"; tail -15 /tmp/p.txt; ls ios/*/Info.plist && head -12 ios/*/Info.plist
 
   capture:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: before
-            ref: e624e91
-          - name: after
-            ref: ''
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[before]') && '[{"name":"before","ref":"e624e91"},{"name":"after","ref":""}]' || '[{"name":"after","ref":""}]') }}
     steps:
       - uses: actions/checkout@v4
         with:

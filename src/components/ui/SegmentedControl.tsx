@@ -20,7 +20,7 @@ export interface Segment<Id extends string> {
   accessibilityLabel?: string;
   /** Yazının sağında duran sayı veya rozet. */
   trailing?: ReactNode;
-  ref?: React.Ref<View>;
+  ref?: React.Ref<React.ComponentRef<typeof View>>;
 }
 
 function SegmentLabel({ index, position, label }: { index: number; position: SharedValue<number>; label: string }) {
@@ -42,7 +42,7 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
   value: Id;
   onChange: (id: Id) => void;
   role?: 'button' | 'tab';
-  trackRef?: React.Ref<View>;
+  trackRef?: React.Ref<React.ComponentRef<typeof View>>;
   testID?: string;
   accessibilityLabel?: string;
 }) {

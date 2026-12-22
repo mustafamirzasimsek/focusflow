@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { CheckPixelIcon } from '@/components/icons/RetroIcons';
+import Animated from 'react-native-reanimated';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
-import { MotionReveal } from '@/components/ui/MotionReveal';
-import { SuccessSignal } from '@/components/ui/SuccessSignal';
+import { CompletionDial } from '@/components/pomodoro/CompletionDial';
+import { MotionReveal, useDialogMotion } from '@/components/ui/MotionReveal';
+import { StampCheck } from '@/components/ui/StampCheck';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useI18n } from '@/i18n/useI18n';
-import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 
@@ -29,10 +30,13 @@ export interface FocusCompleteModalProps {
 
 function FocusCompleteContent({
   summary, onDismiss, onStartBreak, onCompleteLinkedTodo,
-}: Omit<FocusCompleteModalProps, 'summary'> & { summary: CompletedSessionSummary }) {
+  motion,
+}: Omit<FocusCompleteModalProps, 'summary'> & {
+  summary: CompletedSessionSummary;
+  motion: ReturnType<typeof useDialogMotion>;
+}) {
   const { palette: p } = useAppTheme();
   const { t } = useI18n();
-  const { reducedMotion } = useMotionPreference();
   const { height } = useWindowDimensions();
   const [completed, setCompleted] = useState(summary.todoAlreadyCompleted);
   const [taskStatus, setTaskStatus] = useState<'idle' | 'saving' | 'error'>('idle');
@@ -61,23 +65,20 @@ function FocusCompleteContent({
   };
 
   return (
-    <Modal visible transparent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={onDismiss}>
-      <View style={[styles.backdrop, { backgroundColor: p.scrim }]}>
+    <Modal visible transparent animationType="none" onRequestClose={onDismiss}>
+      <View style={styles.backdrop}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim }, motion.scrim]} />
         <Pressable accessibilityRole="button" focusable={false} accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           accessibilityLabel={t('Kapanış penceresini kapat', 'Close completion modal')}
           onPress={onDismiss} style={StyleSheet.absoluteFill} />
 
-        <View accessibilityViewIsModal style={[styles.dialogWrap, THEME_SHADOWS[p.mode].floating]}>
+        <Animated.View accessibilityViewIsModal style={[styles.dialogWrap, THEME_SHADOWS[p.mode].floating, motion.panel]}>
           <BevelBox variant="elevated" backgroundColor={p.surfaceElevated} style={{ borderColor: p.borderSubtle }}>
             <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(230, height * 0.87) }}
               contentContainerStyle={styles.inner}>
               <View style={styles.header}>
-                <SuccessSignal tint={p.success}>
-                  <View style={[styles.medallion, { backgroundColor: p.successSoft, borderColor: p.success }]}>
-                    <CheckPixelIcon size={21} color={p.success} />
-                  </View>
-                </SuccessSignal>
+                <CompletionDial size={64} />
                 <View style={styles.headerCopy}>
                   <Text style={[styles.eyebrow, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
                     POMODORO
@@ -107,22 +108,18 @@ function FocusCompleteContent({
                         {summary.todoTitle}
                       </Text>
                     </View>
-                    {completed ? (
-                      <Text accessibilityRole="status" accessibilityLiveRegion="polite"
-                        style={[styles.caption, { color: p.success, fontFamily: FONTS.uiBold }]}>
-                        {t('Görev tamamlandı', 'Task completed')}
+                    <TactilePressable accessibilityRole="button"
+                      accessibilityLabel={completed ? t('Görev tamamlandı', 'Task completed') : t('Görevi tamamla', 'Complete task')}
+                      accessibilityState={{ busy: saving, disabled: saving || completed }} accessibilityLiveRegion="polite"
+                      disabled={saving || completed} onPress={() => void completeTask()} sink={0.02}
+                      backgroundColor={completed ? p.successSoft : p.surface} pressedBackgroundColor={p.surfaceInteractive}
+                      style={[styles.taskButton, { borderColor: completed ? p.success : p.borderSubtle }]}>
+                      <StampCheck checked={completed} size={20} restBackground={p.surface} />
+                      <Text style={[styles.taskButtonText, { color: completed ? p.success : p.ink, fontFamily: FONTS.uiSemiBold }]}>
+                        {completed ? t('Görev tamamlandı', 'Task completed')
+                          : saving ? t('Kaydediliyor…', 'Saving…') : t('Görevi tamamla', 'Complete task')}
                       </Text>
-                    ) : (
-                      <BevelButton accessibilityRole="button" accessibilityLabel={t('Görevi tamamla', 'Complete task')}
-                        accessibilityState={{ busy: saving }} disabled={saving} onPress={() => void completeTask()}
-                        backgroundColor={p.surface} pressedBackgroundColor={p.surfaceInteractive}
-                        style={styles.linkedButton} contentStyle={styles.smallButton}>
-                        <CheckPixelIcon size={14} color={p.success} />
-                        <Text style={{ color: p.ink, fontFamily: FONTS.uiSemiBold }}>
-                          {saving ? t('Kaydediliyor…', 'Saving…') : t('Görevi tamamla', 'Complete task')}
-                        </Text>
-                      </BevelButton>
-                    )}
+                    </TactilePressable>
                     {taskStatus === 'error' ? (
                       <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
                         style={{ color: p.danger, fontFamily: FONTS.ui }}>
@@ -149,25 +146,28 @@ function FocusCompleteContent({
               </MotionReveal>
             </ScrollView>
           </BevelBox>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
 export function FocusCompleteModal({ summary, ...props }: FocusCompleteModalProps) {
-  if (!summary) return null;
-  return <FocusCompleteContent summary={summary} {...props} />;
+  const motion = useDialogMotion(summary !== null);
+  // Pencere kapanırken özetin yazıları ekranda kalsın diye son özet tutulur.
+  const [shown, setShown] = useState(summary);
+  if (summary && summary !== shown) setShown(summary);
+  if (!motion.mounted || !shown) return null;
+  return <FocusCompleteContent key={`${shown.todoId}-${shown.nextPhase}`} summary={shown} motion={motion} {...props} />;
 }
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.lg },
   dialogWrap: { width: '100%', maxWidth: 430 },
   inner: { padding: SPACING.xl, gap: SPACING.lg },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   headerCopy: { flex: 1, minWidth: 0, gap: 4 },
-  medallion: { width: 43, height: 43, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  eyebrow: { fontSize: 10, letterSpacing: 1.1 },
+  eyebrow: { fontSize: 11, letterSpacing: 1.1 },
   title: { fontSize: 21, lineHeight: 27 },
   summary: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.md, gap: SPACING.md },
   metrics: { gap: 3 },
@@ -175,8 +175,8 @@ const styles = StyleSheet.create({
   duration: { fontSize: 27, lineHeight: 33 },
   linked: { borderTopWidth: 1, paddingTop: SPACING.sm, gap: SPACING.sm },
   task: { fontSize: 15, lineHeight: 20 },
-  linkedButton: { alignSelf: 'flex-start' },
-  smallButton: { minHeight: MIN_TOUCH_TARGET, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7 },
+  taskButton: { minHeight: MIN_TOUCH_TARGET, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 7, borderWidth: 1, borderRadius: RADIUS.sm },
+  taskButtonText: { flexShrink: 1, fontSize: 14 },
   actions: { gap: SPACING.xs },
   breakHint: { fontSize: 13, lineHeight: 18, marginBottom: SPACING.xs },
   breakButton: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },

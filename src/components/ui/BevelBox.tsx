@@ -13,13 +13,12 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, {
-  Easing,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { type Palette, RADIUS } from '@/theme/tokens';
 
@@ -345,14 +344,14 @@ export function BevelButton({
   const handlePressIn: PressableProps['onPressIn'] = (event) => {
     if (!disabled) {
       down.set(true);
-      if (!reducedMotion) pressProgress.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn, easing: Easing.out(Easing.cubic) }));
+      if (!reducedMotion) pressProgress.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn, easing: MOTION_CURVES.enter }));
     }
     onPressIn?.(event);
   };
 
   const handlePressOut: PressableProps['onPressOut'] = (event) => {
     down.set(false);
-    pressProgress.set(reducedMotion ? 0 : withTiming(0, { duration: MOTION_DURATIONS.pressOut, easing: Easing.out(Easing.cubic) }));
+    pressProgress.set(reducedMotion ? 0 : withTiming(0, { duration: MOTION_DURATIONS.pressOut, easing: MOTION_CURVES.enter }));
     onPressOut?.(event);
   };
 

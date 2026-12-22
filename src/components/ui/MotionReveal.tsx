@@ -2,7 +2,6 @@ import { ultraSurface } from '@/theme/ultraMaterial';
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, {
-  Easing,
   ReduceMotion,
   cancelAnimation,
   interpolate,
@@ -14,7 +13,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import type { UltraRole } from '@/theme/ultraMaterial';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 
 /** Keep dialogs mounted through the exit, even on browsers where Modal has no native animation. */
 export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings' = 'standard') {
@@ -37,11 +36,9 @@ export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings
       return;
     }
     progress.set(withTiming(Number(open), {
-      duration: open ? (settingsTreatment ? 310 : MOTION_DURATIONS.reveal)
-        : (settingsTreatment ? 214 : MOTION_DURATIONS.dismiss),
-      easing: settingsTreatment
-        ? (open ? Easing.bezier(0.23, 0.68, 0.29, 1) : Easing.bezier(0.35, 0.06, 0.72, 1))
-        : (open ? Easing.bezier(0.22, 1, 0.36, 1) : Easing.bezier(0.4, 0, 1, 1)),
+      duration: open ? (settingsTreatment ? 340 : MOTION_DURATIONS.reveal)
+        : (settingsTreatment ? 200 : MOTION_DURATIONS.dismiss),
+      easing: open ? MOTION_CURVES.enter : MOTION_CURVES.exit,
       reduceMotion: ReduceMotion.Never,
     }, (finished) => {
       if (finished && !open) scheduleOnRN(finishExit, generation);
@@ -81,7 +78,7 @@ export function MotionReveal({ children, delay = 0, duration = MOTION_DURATIONS.
       return;
     }
     progress.set(0);
-    const reveal = withTiming(1, { duration, easing: Easing.out(Easing.cubic) });
+    const reveal = withTiming(1, { duration, easing: MOTION_CURVES.enter });
     progress.set(delay > 0 ? withDelay(delay, reveal) : reveal);
     return () => cancelAnimation(progress);
   }, [delay, duration, progress, reducedMotion]);

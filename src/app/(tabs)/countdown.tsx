@@ -5,17 +5,22 @@ import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { ModuleBadge } from '@/components/icons/ModuleBadge';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AppState, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckPixelIcon, ChronoHourglassIcon, ClosePixelIcon, EditPixelIcon, PlusPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
-import { CountdownCalendar } from '@/components/countdown/CountdownCalendar';
+import { CountdownCalendar, type DateSummaryRef } from '@/components/countdown/CountdownCalendar';
 import { playSoundEffect } from '@/utils/soundEffects';
 import { useCountdownAlerts } from '@/components/countdown/useCountdownAlerts';
 import { BevelButton } from '@/components/ui/BevelBox';
+import { Collapsible } from '@/components/ui/Collapsible';
 import { MotionReveal } from '@/components/ui/MotionReveal';
+import { RollingText } from '@/components/ui/RollingText';
+import { SelectChip } from '@/components/ui/SelectChip';
 import { SuccessSignal } from '@/components/ui/SuccessSignal';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
+import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, THEME_SHADOWS, type Palette } from '@/theme/tokens';
 import {
@@ -40,6 +45,8 @@ const panel = (p: Palette) => ({ backgroundColor: p.surface, borderColor: p.bord
 
 const MINUTE_MS = 60_000;
 const CLOCK_CHECK_MS = 15_000;
+/** Sağ alttaki ekleme düğmesinin son satırı örtmemesi için bırakılan boşluk. */
+const ADD_CLEARANCE = 72;
 
 function useCountdownClock(targetMs: number, active: boolean) {
   const [snapshot, setSnapshot] = useState(() => ({
@@ -110,6 +117,7 @@ function TimerFace({ targetMs, compact, stacked, active }: {
   const values = useCountdownClock(targetMs, active);
   const { palette: p } = useAppTheme();
   const { t } = useI18n();
+  const { fontScale } = useWindowDimensions();
   const units = [
     ['days', t('Gün', 'Days'), t('gün', 'day')],
     ['hours', t('Saat', 'Hours'), t('saat', 'hour')],
@@ -122,16 +130,16 @@ function TimerFace({ targetMs, compact, stacked, active }: {
         {units.map(([unit, label, singular]) => {
           const value = values[unit];
           const number = String(value).padStart(2, '0');
+          const size = stacked ? 28 : number.length > 4 ? (compact ? 15 : 24)
+            : number.length > 3 ? (compact ? 20 : 30) : (compact ? 27 : 39);
           return (
             <View key={unit} role="group" accessible={Platform.OS !== 'web'}
               accessibilityLabel={`${value} ${value === 1 ? singular : label.toLowerCase()}`}
               style={[styles.digitPad, stacked && styles.digitPadStacked, { backgroundColor: p.bgSecondary, borderColor: p.borderSubtle }]}>
-              <Text adjustsFontSizeToFit={!stacked} minimumFontScale={0.38} numberOfLines={stacked ? undefined : 1}
-                testID={`countdown-${unit}`} aria-hidden importantForAccessibility="no"
-                style={[styles.number, NUMERIC_TEXT_STYLE,
-                  { color: unit === 'days' ? p.brand.primary : p.ink,
-                    fontSize: stacked ? 28 : number.length > 4 ? (compact ? 15 : 24) : number.length > 3 ? (compact ? 20 : 30) : (compact ? 27 : 39),
-                    fontFamily: FONTS.numericBold }]}>{number}</Text>
+              <View testID={`countdown-${unit}`} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <RollingText value={number} height={Math.round(size * 1.18 * fontScale)}
+                  textStyle={[NUMERIC_TEXT_STYLE, { color: unit === 'days' ? p.brand.primary : p.ink, fontSize: size, fontFamily: FONTS.numericBold }]} />
+              </View>
               <Text aria-hidden importantForAccessibility="no" style={[styles.unit, stacked && styles.unitStacked, { color: p.inkMuted }]}>{label}</Text>
             </View>
           );
@@ -144,8 +152,8 @@ function TimerFace({ targetMs, compact, stacked, active }: {
   );
 }
 
-type ActionProps = { tourAnchor?: import('@/components/onboarding/guidedTour').TourAnchorId; label: string; busy?: boolean; pendingWidth?: number; onPress: () => void; primary?: boolean; disabled?: boolean; icon?: 'add' | 'edit' | 'delete' };
-function Action({ label, onPress, primary, disabled, icon, busy, pendingWidth, tourAnchor }: ActionProps) {
+type ActionProps = { tourAnchor?: import('@/components/onboarding/guidedTour').TourAnchorId; label: string; busy?: boolean; pendingWidth?: number; onPress: () => void; primary?: boolean; disabled?: boolean; icon?: 'add' | 'edit' | 'delete'; placement?: 'center' | 'fill' };
+function Action({ label, onPress, primary, disabled, icon, busy, pendingWidth, tourAnchor, placement }: ActionProps) {
   const { palette: p } = useAppTheme();
   const color = primary ? p.brand.onPrimary : icon === 'delete' ? p.danger : p.ink;
   return (
@@ -153,7 +161,7 @@ function Action({ label, onPress, primary, disabled, icon, busy, pendingWidth, t
       onPress={onPress} variant={primary ? 'raised' : 'flat'}
       backgroundColor={primary ? p.brand.primary : p.surface}
       pressedBackgroundColor={primary ? p.brand.primaryPressed : p.surfacePressed}
-      style={[styles.actionFrame, disabled && styles.actionDisabled, pendingWidth ? { minWidth: pendingWidth } : null]}
+      style={[styles.actionFrame, placement === 'center' && styles.actionCenter, placement === 'fill' && styles.actionFill, disabled && styles.actionDisabled, pendingWidth ? { minWidth: pendingWidth } : null]}
       contentStyle={styles.action}>
       {icon === 'add' && <PlusPixelIcon size={15} color={color} />}
       {icon === 'edit' && <EditPixelIcon size={15} color={color} />}
@@ -173,6 +181,8 @@ export default function CountdownScreen({
   const { isRunning, hasActiveTimerProgress, showPassiveToast } = useAppData();
   const hasCurrentFocus = isRunning || hasActiveTimerProgress;
   const { lang, t } = useI18n();
+  const { reducedMotion } = useMotionPreference();
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const { width, fontScale } = useWindowDimensions();
   // React Native fontScale covers system text sizing; the width fallback covers web zoom.
   const availableTextWidth = Math.min(width, 640) / Math.max(1, fontScale);
@@ -188,7 +198,7 @@ export default function CountdownScreen({
   const titleField = useRef<React.ComponentRef<typeof TextInput>>(null);
   const hourField = useRef<React.ComponentRef<typeof TextInput>>(null);
   const minuteField = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const dateField = useRef<React.ComponentRef<typeof Pressable>>(null);
+  const dateField = useRef<DateSummaryRef>(null);
   const busy = useRef(false);
   const [draft, setDraft] = useState<CountdownDraft | null>(null);
   const [is12h, setIs12h] = useState(false);
@@ -359,14 +369,7 @@ export default function CountdownScreen({
     : error === 'past' ? t('Gelecekte bir tarih ve saat seç.', 'Choose a date and time in the future.')
     : error === 'storage' ? t('Değişiklik kaydedilemedi. Tekrar dene.', 'The change could not be saved. Please try again.') : null;
   const toggleChip = (label: string, chosen: boolean, onPress: () => void) => (
-    <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: chosen }} aria-pressed={chosen}
-      disabled={saving} onPress={onPress}
-      style={({ pressed }) => [styles.formatChip, {
-        borderColor: chosen ? p.brand.primaryBorder : p.borderSubtle,
-        backgroundColor: chosen ? p.brand.primarySoft : pressed ? p.surfacePressed : p.surface,
-      }]}>
-      <Text style={[styles.actionText, { color: chosen ? p.brand.primary : p.ink }]}>{label}</Text>
-    </Pressable>
+    <SelectChip key={label} label={label} selected={chosen} aria-pressed={chosen} disabled={saving} onPress={onPress} />
   );
   const renderFields = (order: readonly TimeField[]) => (
     <View style={[styles.fields, reflowTime && styles.fieldsStacked]}>
@@ -391,11 +394,16 @@ export default function CountdownScreen({
     </View>
   );
 
+  // Mesaj kapanırken yazısı değişmesin diye son geri bildirim tutulur.
+  const [shownFeedback, setShownFeedback] = useState(feedback);
+  if (feedback && feedback !== shownFeedback) setShownFeedback(feedback);
+  const showAdd = !draft && loaded && !loadError && Boolean(active);
   const countdownHeaderAnchor = useTourAnchor('countdown-header');
   const countdownRemainingAnchor = useTourAnchor('countdown-remaining');
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: liquidWeb || ultra ? 'transparent' : p.bg }]}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll, liquidWeb && { paddingBottom: 28 + LIQUID_DOCK_CLEARANCE }]}>
+      <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll,
+        { paddingBottom: (showAdd ? 28 + ADD_CLEARANCE : 28) + (liquidWeb && !draft ? LIQUID_DOCK_CLEARANCE : 0) }]}>
         <View ref={countdownHeaderAnchor} collapsable={false} style={[styles.top, reflowHeader && styles.topStacked, { borderBottomColor: p.borderSubtle }]}>
           <View style={[styles.headerMain, reflowHeader && styles.headerMainStacked]}>
             <ModuleBadge kind="countdown" palette={p} />
@@ -406,12 +414,12 @@ export default function CountdownScreen({
               </Text>
             </View>
           </View>
-          {(draft || (loaded && !loadError && active)) && <View style={[styles.headerAction, reflowHeader && styles.headerActionStacked]}>
-            {draft ? <Pressable accessibilityRole="button" accessibilityLabel={t('Düzenleyiciyi kapat', 'Close editor')}
-              onPress={cancel} disabled={saving}
-              style={({ pressed }) => [styles.close, panel(p), pressed && { backgroundColor: p.surfaceInteractive }]}>
+          {draft && <View style={[styles.headerAction, reflowHeader && styles.headerActionStacked]}>
+            <TactilePressable accessibilityRole="button" accessibilityLabel={t('Düzenleyiciyi kapat', 'Close editor')}
+              onPress={cancel} disabled={saving} sink={0.08} backgroundColor={p.surface} pressedBackgroundColor={p.surfaceInteractive}
+              style={[styles.close, { borderColor: p.borderSubtle }]}>
               <ClosePixelIcon size={17} color={p.ink} />
-            </Pressable> : <Action tourAnchor="countdown-add" label={t('Yeni ekle', 'Add new')} icon="add" primary onPress={openNew} />}
+            </TactilePressable>
           </View>}
         </View>
 
@@ -445,11 +453,8 @@ export default function CountdownScreen({
               <View style={styles.wrap}>
                 {COUNTDOWN_KINDS.map((kind) => {
                   const chosen = kind === draft.kind;
-                  return <Pressable key={kind} accessibilityRole="button" accessibilityState={{ selected: chosen }} aria-pressed={chosen} disabled={saving}
-                    style={[styles.chip, { backgroundColor: chosen ? p.brand.primarySoft : p.surface, borderColor: chosen ? p.brand.primaryBorder : p.borderSubtle }]}
-                    onPress={() => setDraft((old) => old && ({ ...old, kind }))}>
-                    <Text style={[styles.actionText, { color: chosen ? p.brand.primary : p.ink }]}>{t(...kindNames[kind])}</Text>
-                  </Pressable>;
+                  return <SelectChip key={kind} label={t(...kindNames[kind])} selected={chosen} aria-pressed={chosen} disabled={saving}
+                    onPress={() => setDraft((old) => old && ({ ...old, kind }))} />;
                 })}
               </View>
               <View style={[styles.rule, { backgroundColor: p.divider }]} />
@@ -469,16 +474,12 @@ export default function CountdownScreen({
               {renderFields(timeOrder)}
               {is12h && <View style={styles.wrap}>{(['AM', 'PM'] as const).map((value) =>
                 toggleChip(value, period === value, () => { setPeriod(value); setError(null); }))}</View>}
-              {error === 'storage' && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
-              <View style={styles.wrap}>
-                <Action label={t('Vazgeç', 'Cancel')} onPress={cancel} disabled={saving} />
-                <Action label={saving ? t('Kaydediliyor…', 'Saving…') : t('Kaydet', 'Save')} primary busy={saving} pendingWidth={138} onPress={save} disabled={saving} />
-              </View>
             </MotionReveal>
           ) : active ? (
             <>
-              <MotionReveal key={active.id} duration={180} travel={5} ultraRole="hero" style={[styles.hero, panel(p), THEME_SHADOWS[p.mode].card]}>
+              <MotionReveal duration={180} travel={5} ultraRole="hero" style={[styles.hero, panel(p), THEME_SHADOWS[p.mode].card]}>
                 <View style={[styles.heroRail, { backgroundColor: p.brand.primary }]} />
+                <MotionReveal key={active.id} duration={200} travel={6} style={styles.heroCopy}>
                 <View style={styles.wrap}>
                   <View style={[styles.kindBadge, { backgroundColor: p.brand.primarySoft }]}>
                     <ChronoHourglassIcon size={15} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
@@ -487,7 +488,8 @@ export default function CountdownScreen({
                   <Text style={[styles.small, { color: p.inkMuted }]}>{fmt(active.targetMs)}</Text>
                 </View>
                 <Text accessibilityRole="header" style={[styles.eventTitle, { color: p.ink }]}>{active.title}</Text>
-                <View ref={countdownRemainingAnchor} collapsable={false}><TimerFace key={active.targetMs} targetMs={active.targetMs} compact={width < 400} stacked={stackDigits} active={isActive} /></View>
+                </MotionReveal>
+                <View ref={countdownRemainingAnchor} collapsable={false}><TimerFace targetMs={active.targetMs} compact={width < 400} stacked={stackDigits} active={isActive} /></View>
                 {onFocusFromCountdown && active.targetMs > sortTime && deleteId !== active.id ? (
                   <View style={[styles.focusLink, { borderBottomColor: p.divider }]}>
                     <View style={styles.focusLinkCopy}>
@@ -504,21 +506,23 @@ export default function CountdownScreen({
                       primary onPress={onFocusFromCountdown} disabled={saving} />
                   </View>
                 ) : null}
+                <View>
                 <View style={styles.wrap}>
                   <Action label={t('Düzenle', 'Edit')} icon="edit" onPress={() => openEdit(active)} disabled={saving} />
                   <Action label={t('Sil', 'Delete')} icon="delete" onPress={() => { setFeedback(null); setError(null); setDeleteId(active.id); }} disabled={saving} />
                 </View>
-                {feedback && <MotionReveal key={feedback} duration={175} travel={4} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  {feedback === 'saved' && <SuccessSignal tint={p.success}>
+                <Collapsible open={feedback !== null} style={styles.feedback}>
+                  {shownFeedback === 'saved' && <SuccessSignal tint={p.success}>
                     <View style={{ padding: 5, borderRadius: 12, backgroundColor: p.successSoft }}>
                       <CheckPixelIcon size={14} color={p.success} />
                     </View>
                   </SuccessSignal>}
                   <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.note, { color: p.success }]}>
-                    {feedback === 'saved' ? t('Geri sayım kaydedildi.', 'Countdown saved.') : t('Geri sayım silindi.', 'Countdown deleted.')}
+                    {shownFeedback === 'saved' ? t('Geri sayım kaydedildi.', 'Countdown saved.') : t('Geri sayım silindi.', 'Countdown deleted.')}
                   </Text>
-                </MotionReveal>}
-                {deleteId === active.id && <MotionReveal duration={155} travel={5} style={[styles.confirm, { borderColor: p.borderSubtle }]}>
+                </Collapsible>
+                <Collapsible open={deleteId === active.id} style={styles.confirmWrap}>
+                <View style={[styles.confirm, { borderColor: p.borderSubtle }]}>
                   <Text style={[styles.note, { color: p.ink }]}>{t('Bu geri sayımı silmek istiyor musun?', 'Delete this countdown?')}</Text>
                   <View style={styles.wrap}>
                     <Action label={t('Vazgeç', 'Cancel')} onPress={() => { setDeleteId(null); setError(null); }} disabled={saving} />
@@ -526,15 +530,23 @@ export default function CountdownScreen({
                       onPress={() => void persist(events.filter((it) => it.id !== deleteId), () => { setDeleteId(null); setSelectedId(null); setFeedback('deleted'); })} />
                   </View>
                   {showError && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
-                </MotionReveal>}
+                </View>
+                </Collapsible>
+                </View>
               </MotionReveal>
               {ordered.length > 1 && <View style={styles.state}>
                 <Text style={[styles.kicker, { color: p.inkMuted }]}>{t('DİĞER GERİ SAYIMLAR', 'OTHER COUNTDOWNS')}</Text>
                 {ordered.filter((item) => item.id !== active.id).map((item) => (
-                  <Pressable key={item.id} {...ultraSurface(p.mode, 'row')} accessibilityRole="button" accessibilityLabel={item.title}
+                  <MotionReveal key={item.id} duration={200} travel={6}>
+                  <TactilePressable {...ultraSurface(p.mode, 'row')} accessibilityRole="button" accessibilityLabel={item.title}
                     accessibilityHint={`${fmt(item.targetMs)} · ${item.targetMs <= sortTime ? t('Bitti', 'Ended') : t(...kindNames[item.kind])}`}
-                    disabled={saving} onPress={() => { setFeedback(null); setSelectedId(item.id); setDeleteId(null); setError(null); }}
-                    style={({ pressed }) => [styles.row, panel(p), pressed && { backgroundColor: p.surfaceInteractive }]}>
+                    disabled={saving} onPress={() => {
+                      setFeedback(null); setSelectedId(item.id); setDeleteId(null); setError(null);
+                      // Alttan seçilen sayaç yukarıdaki kartta açılır; kart ekranın dışında kalmasın.
+                      scroller.current?.scrollTo({ y: 0, animated: !reducedMotion });
+                    }}
+                    sink={0.015} backgroundColor={p.surface} pressedBackgroundColor={p.surfaceInteractive}
+                    style={[styles.row, { borderColor: p.borderSubtle }]}>
                     <View style={[styles.rowIcon, { backgroundColor: p.bgSecondary }]}><ChronoHourglassIcon size={19} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} /></View>
                     <View style={styles.titleCopy}>
                       <Text numberOfLines={reflowTime ? undefined : 2} style={[styles.actionText, { color: p.ink }]}>{item.title}</Text>
@@ -542,7 +554,8 @@ export default function CountdownScreen({
                       {reflowTime && <Text style={[styles.small, { color: p.inkMuted }]}>{item.targetMs <= sortTime ? t('Bitti', 'Ended') : t(...kindNames[item.kind])}</Text>}
                     </View>
                     {!reflowTime && <Text style={[styles.small, { color: p.inkMuted }]}>{item.targetMs <= sortTime ? t('Bitti', 'Ended') : t(...kindNames[item.kind])}</Text>}
-                  </Pressable>
+                  </TactilePressable>
+                  </MotionReveal>
                 ))}
               </View>}
             </>
@@ -556,11 +569,31 @@ export default function CountdownScreen({
               {feedback === 'deleted' && <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.note, { color: p.success }]}>
                 {t('Geri sayım silindi.', 'Countdown deleted.')}
               </Text>}
-              <Action tourAnchor="countdown-add" label={t('İlk geri sayımı ekle', 'Add your first countdown')} icon="add" primary onPress={openNew} />
+              <Action tourAnchor="countdown-add" label={t('İlk geri sayımı ekle', 'Add your first countdown')} icon="add" primary placement="center" onPress={openNew} />
             </MotionReveal>
           )}
         <Text style={[styles.footer, { color: p.inkMuted }]}>{t('Cihaz saatiyle çalışır · Yalnızca bu cihazda saklanır', 'Uses your device clock · Saved only on this device')}</Text>
       </ScrollView>
+      {draft && loaded && !loadError ? (
+        <View style={[styles.deck, { borderTopColor: p.borderSubtle, backgroundColor: liquidWeb ? 'transparent' : p.bg },
+          liquidWeb && { paddingBottom: 10 + LIQUID_DOCK_CLEARANCE }]}>
+          {error === 'storage' && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
+          <View style={styles.deckRow}>
+            <Action label={t('Vazgeç', 'Cancel')} placement="fill" onPress={cancel} disabled={saving} />
+            <Action label={saving ? t('Kaydediliyor…', 'Saving…') : t('Kaydet', 'Save')} placement="fill" primary busy={saving} onPress={save} disabled={saving} />
+          </View>
+        </View>
+      ) : null}
+      {showAdd ? (
+        <View pointerEvents="box-none" style={[styles.addWrap, liquidWeb && { bottom: 16 + LIQUID_DOCK_CLEARANCE }]}>
+          <BevelButton tourAnchor="countdown-add" accessibilityRole="button" accessibilityLabel={t('Yeni geri sayım ekle', 'Add a new countdown')}
+            testID={ultra ? 'ultra-add-task' : settings.liquidGlass ? 'crystal-fab' : undefined} disabled={saving} onPress={openNew}
+            backgroundColor={p.brand.primary} pressedBackgroundColor={p.brand.primaryPressed}
+            style={[THEME_SHADOWS[p.mode].elevated, { borderColor: p.brand.primaryBorder }]} contentStyle={styles.addContent}>
+            <PlusPixelIcon size={22} color={p.brand.onPrimary} />
+          </BevelButton>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -592,13 +625,14 @@ const styles = StyleSheet.create({
   digits: { flexDirection: 'row', gap: 5 },
   digitsStacked: { flexDirection: 'column' },
   digitPad: { flex: 1, minWidth: 0, paddingVertical: 12, paddingHorizontal: 2, minHeight: 76, borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', gap: 5 },
-  digitPadStacked: { flex: 0, alignItems: 'stretch', paddingHorizontal: 8, minHeight: 64 },
-  number: { width: '100%', textAlign: 'center' },
+  digitPadStacked: { flex: 0, paddingHorizontal: 8, minHeight: 64 },
   unit: { fontFamily: FONTS.ui, fontSize: 12, textAlign: 'center' },
   unitStacked: { fontSize: 13 },
   state: { gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   actionFrame: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, minWidth: 44, borderRadius: 8 },
+  actionCenter: { alignSelf: 'center' },
+  actionFill: { flex: 1, alignSelf: 'stretch' },
   actionDisabled: { opacity: 0.58 },
   action: { minHeight: 44, paddingHorizontal: 11, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   actionText: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 14, flexShrink: 1 },
@@ -611,11 +645,16 @@ const styles = StyleSheet.create({
   timeHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' },
   timeHeaderStacked: { alignItems: 'flex-start', flexDirection: 'column' },
   timeInput: { fontSize: 22, minHeight: 48 },
-  formatChip: { minHeight: 44, minWidth: 46, maxWidth: '100%', justifyContent: 'center', alignItems: 'center', borderRadius: 8, borderWidth: 1, paddingHorizontal: 9 },
   input: { minHeight: 46, borderRadius: 8, borderWidth: 1, paddingHorizontal: 9, fontSize: 16 },
-  chip: { minHeight: 44, minWidth: 44, maxWidth: '100%', borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, justifyContent: 'center' },
   rule: { height: 1 },
+  heroCopy: { gap: 14 },
+  feedback: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 12 },
+  confirmWrap: { paddingTop: 12 },
   confirm: { borderTopWidth: 1, paddingTop: 10, gap: 8 },
+  deck: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, borderTopWidth: 1 },
+  deckRow: { flexDirection: 'row', gap: 10 },
+  addWrap: { position: 'absolute', right: 16, bottom: 16, zIndex: 50 },
+  addContent: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   row: { minHeight: 58, padding: 8, gap: 9, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center' },
   rowIcon: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   empty: { minHeight: 255, borderWidth: 1, borderRadius: 15, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 12 },

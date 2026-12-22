@@ -27,6 +27,7 @@ export default async (scene) => {
     const b = await p.find('Görevi düzenle: Market');
     if (b) { await p.drag(b.x + 60, b.y, b.x - 150, b.y, { ms: 320, holdEnd: 120 }); await p.sleep(1100); await p.still('list-undo'); await p.tap('Son silme', { wait: 1300 }); }
   }));
+  await scene('list-delete-button', {}, (p) => p.record('delete-button', async () => { await p.tap('Görevi sil', { wait: 1400 }); await p.tap('Son silme', { wait: 900 }); }));
   await scene('list-swipe', {}, (p) => p.record('swipe', async () => {
     const b = await p.find('Görevi düzenle: Topluluk');
     await p.drag(b.x - 60, b.y, b.x + 80, b.y, { ms: 420, holdEnd: 260 }); await p.sleep(1300);
@@ -35,6 +36,7 @@ export default async (scene) => {
   await scene('list-edit', {}, async (p) => {
     await p.record('edit', async () => { await p.tap('Görevi düzenle: Matematik', { wait: 1000 }); await p.tap('Görev ayrıntıları', { wait: 800 }); await p.tap('Görev ayrıntıları', { wait: 900 }); });
     await p.still(); await p.audit();
+    await p.record('subtask-form', async () => { await p.drag(195, 620, 195, 250, { ms: 260 }); await p.sleep(700); await p.tap('Yeni alt adım', { wait: 300 }); await p.type('Çıkmış soruları çöz'); await p.tap('Alt adım ekle', { wait: 800 }); await p.tap('Alt adımı sil: Eski', { wait: 700 }); }); await p.still('list-edit-end');
     await p.record('sheet-close', async () => { await p.tap('Kapat', { wait: 700 }); });
   });
   await scene('list-empty', { empty: true }, (p) => p.still());
@@ -62,17 +64,22 @@ export default async (scene) => {
   });
   await scene('focus-watch', {}, async (p) => {
     await p.tap(tabs.focus, { wait: 900 });
-    await p.record('stopwatch', async () => { await p.tap('Kronometre', { wait: 900 }); await p.still(); await p.tap('Başlat', { wait: 1500 }); await p.tap('Tur', { wait: 900 }); await p.tap('Tur', { wait: 900 }); await p.tap('Duraklat', { wait: 700 }); });
+    await p.record('stopwatch', async () => { await p.tap('Kronometre', { wait: 900 }); await p.still(); await p.tap('Başlat', { wait: 1500 }); await p.tap('Tur kaydet', { wait: 900 }); await p.tap('Tur kaydet', { wait: 900 }); await p.tap('Duraklat', { wait: 700 }); });
     await p.still('focus-watch-laps'); await p.audit();
   });
   await scene('focus-done', { path: '/pomodoro', timer: `JSON.stringify({phase:'odak',presetId:'klasik',customDurations:{},cycleCount:2,focusedTodoId:'t1',endTimestamp:Date.now()+6000,pausedSeconds:null})` }, async (p) => {
-    await p.record('done', async () => { await p.sleep(6500); }); await p.still();
+    await p.record('done', async () => { await p.sleep(6800); await p.tap('Görevi tamamla', { wait: 900 }); await p.still('focus-done'); await p.tap('Şimdilik kapat', { wait: 700 }); });
   });
   await scene('count', {}, async (p) => {
     await p.tap(tabs.count, { wait: 900 }); await p.still(); await p.audit();
     await p.record('count', async () => {
-      await p.tap('Proje', { wait: 900 }).catch(() => {}); await p.tap('Sil', { wait: 800 }); await p.still('count-delete');
-      await p.tap('Vazgeç', { wait: 700 }); await p.tap('Yeni ekle', { wait: 900 });
+      await p.tap('Proje', { wait: 1000 }).catch(() => {}); await p.tap('Sil', { wait: 800 }); await p.still('count-delete');
+      await p.tap('Vazgeç', { wait: 700 });
+    });
+    await p.record('count-new', async () => {
+      await p.tap('Yeni geri sayım ekle', { wait: 900 }).catch(() => p.tap('Yeni ekle', { wait: 900 }));
+      await p.tap('Sonraki ay', { wait: 700 }); await p.tap('Önceki ay', { wait: 700 }); await p.still('count-calendar');
+      await p.tap('Etkinlik', { wait: 500 }).catch(() => {}); await p.tap('28 Aralık', { wait: 900 }).catch(() => {});
     });
     await p.still('count-form'); await p.audit('count-form');
   });
@@ -80,7 +87,7 @@ export default async (scene) => {
   await scene('me', {}, async (p) => {
     await p.record('profile', async () => { await p.tap(tabs.me, { wait: 1600 }); });
     await p.still(); await p.audit();
-    await p.record('sessions', async () => { await p.tap('Son Oturumlar', { wait: 1100 }); }); await p.still('me-sessions');
+    await p.record('sessions', async () => { await p.tap('Son oturumlar', { wait: 1100 }); }); await p.still('me-sessions');
   });
   await scene('me-empty', { empty: true }, async (p) => { await p.tap(tabs.me, { wait: 1100 }); await p.still(); });
   await scene('settings', {}, async (p) => {

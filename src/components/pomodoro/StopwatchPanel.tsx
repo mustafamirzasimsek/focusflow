@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import {
   CheckPixelIcon,
   PausePixelIcon,
@@ -10,7 +10,9 @@ import {
 } from '@/components/icons/RetroIcons';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
-import { MotionReveal } from '@/components/ui/MotionReveal';
+import { FocusDial } from '@/components/pomodoro/FocusDial';
+import { Collapsible } from '@/components/ui/Collapsible';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { playSoundEffect } from '@/utils/soundEffects';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
@@ -18,6 +20,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
   NUMERIC_TEXT_STYLE,
+  RADIUS,
   THEME_SHADOWS,
 } from '@/theme/tokens';
 import {
@@ -326,12 +329,14 @@ export function StopwatchPanel({
           innerStyle={styles.dialWell}
         >
           <View style={styles.dialContainer}>
-            <Ps2SegmentDial
+            <FocusDial
               size={216}
               progressRatio={dialProgress}
+              running={isRunning}
               activeColor={isRunning ? palette.brand.primary : palette.inkMuted}
-              idleColor={palette.surfaceInteractive}
-              highlightColor={isRunning ? palette.brand.primaryMuted : palette.borderSubtle}
+              idleColor={palette.inkSubtle}
+              highlightColor={palette.surfaceElevated}
+              precisionFinish={{ rim: palette.bevelOutline, tickEdge: palette.bevelLight, dark: palette.isDark }}
             />
             <View pointerEvents="none" style={styles.dialOverlay}>
               <Text
@@ -426,7 +431,7 @@ export function StopwatchPanel({
         </View>
 
         {/* Odak Süresine Kaydet */}
-        {saveableMinutes > 0 ? (
+        <Collapsible open={saveableMinutes > 0}>
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={t(
@@ -453,7 +458,7 @@ export function StopwatchPanel({
               )}
             </Text>
           </BevelButton>
-        ) : null}
+        </Collapsible>
       </BevelBox>
 
       {/* Görev Bağlantı Kartı */}
@@ -462,14 +467,14 @@ export function StopwatchPanel({
         backgroundColor={palette.surface}
         innerStyle={styles.taskBindInner}
       >
-        <Pressable
+        <TactilePressable
           accessibilityRole="button"
           accessibilityLabel={t('Kronometre için odak görevi seç', 'Select focus task for stopwatch')}
           onPress={onOpenTaskPicker}
-          style={({ pressed }) => [
-            styles.taskBindHit,
-            { opacity: pressed ? 0.78 : 1 },
-          ]}
+          sink={0.015}
+          backgroundColor={palette.surface}
+          pressedBackgroundColor={palette.surfaceInteractive}
+          style={styles.taskBindHit}
         >
           <View style={styles.taskBindLeft}>
             <Text
@@ -501,7 +506,7 @@ export function StopwatchPanel({
           >
             {focusedTodoTitle ? t('Değiştir', 'Change') : t('Seç', 'Select')}
           </Text>
-        </Pressable>
+        </TactilePressable>
       </BevelBox>
 
       {/* Tur Kaydı Listesi */}
@@ -550,10 +555,9 @@ export function StopwatchPanel({
               ? palette.danger
               : palette.ink;
 
-            const Row = idx === 0 ? MotionReveal : View;
             return (
-              <Row
-                key={lap.id}
+              <Collapsible key={lap.id} open appear>
+              <View
                 style={[
                   styles.lapRow,
                   idx > 0
@@ -615,7 +619,8 @@ export function StopwatchPanel({
                 >
                   {formatStopwatchMs(lap.totalMs)}
                 </Text>
-              </Row>
+              </View>
+              </Collapsible>
             );
           })}
         </BevelBox>
@@ -709,7 +714,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
   },
   dialStatus: {
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1,
   },
   controlsRow: {
@@ -756,11 +761,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     letterSpacing: 0.2,
   },
-  taskBindInner: {
+  taskBindInner: {},
+  taskBindHit: {
+    minHeight: 48,
     paddingHorizontal: 12,
     paddingVertical: 10,
-  },
-  taskBindHit: {
+    borderRadius: RADIUS.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -771,7 +777,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   taskBindLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.6,
   },
@@ -794,7 +800,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   lapsColHead: {
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 0.7,
   },
   lapRow: {
@@ -822,7 +828,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   lapExtremeTag: {
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: 0.4,
   },
   lapSplitText: {

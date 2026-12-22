@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react';
-import { Pressable, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
+import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 
@@ -13,7 +13,7 @@ export interface TactilePressableProps extends Omit<PressableProps, 'style' | 'c
   pressedBackgroundColor?: string;
   /** Basılınca ne kadar küçüleceği. Geniş satırlar için küçük, ikonlar için büyük değer. */
   sink?: number;
-  ref?: React.Ref<View>;
+  ref?: React.Ref<React.ComponentRef<typeof Pressable>>;
 }
 
 /** Uygulamadaki düz dokunma yüzeylerinin ortak tepkisi: hızlı batar, biraz daha yavaş kalkar. */

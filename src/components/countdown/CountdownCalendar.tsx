@@ -1,6 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, Text, View, useWindowDimensions, type Pressable } from 'react-native';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Collapsible } from '@/components/ui/Collapsible';
+import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useI18n } from '@/i18n/useI18n';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
@@ -12,9 +17,30 @@ const MIN = 2000;
 const MAX = 9999;
 const pad = (n: number) => String(n).padStart(2, '0');
 
+export type DateSummaryRef = React.ComponentRef<typeof Pressable>;
+
+/** Takvim sayfası: ay ileri giderken sağdan, geri giderken soldan gelir. Seçim ekranları yerinde belirir. */
+function CalendarPage({ page, direction, children }: { page: string; direction: number; children: ReactNode }) {
+  const { reducedMotion } = useMotionPreference();
+  const arrival = useSharedValue(1);
+  const before = useRef(page);
+  useEffect(() => {
+    if (before.current === page) return;
+    before.current = page;
+    if (reducedMotion) { arrival.set(1); return; }
+    arrival.set(0);
+    arrival.set(withTiming(1, { duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }));
+  }, [arrival, page, reducedMotion]);
+  const style = useAnimatedStyle(() => ({
+    opacity: 0.25 + 0.75 * arrival.get(),
+    transform: [{ translateX: direction * 26 * (1 - arrival.get()) }],
+  }), [direction]);
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
+
 export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, invalid, errorHint }: {
   selected: LocalDate; onSelect: (date: LocalDate) => void; disabled: boolean;
-  summaryRef?: React.RefObject<React.ComponentRef<typeof Pressable> | null>;
+  summaryRef?: React.RefObject<DateSummaryRef | null>;
   invalid?: boolean;
   errorHint?: string;
 }) {
@@ -25,7 +51,7 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
   const reflow = (Math.min(width, 640) - 68) / Math.max(1, fontScale) < 245;
   const locale = lang === 'tr' ? 'tr-TR' : 'en-GB';
   const [open, setOpen] = useState(() => !reflow && height >= 450);
-  const internalSummary = useRef<React.ComponentRef<typeof Pressable>>(null);
+  const internalSummary = useRef<DateSummaryRef>(null);
   const summary = summaryRef ?? internalSummary;
   const restoreFocus = useRef(false);
   useEffect(() => {
@@ -35,6 +61,8 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
     }
   }, [open, summary]);
   const [mode, setMode] = useState<Mode>('days');
+  const [direction, setDirection] = useState(0);
+  const show = (next: Mode) => { setDirection(0); setMode(next); };
   const [year, setYear] = useState(Number(selected.year));
   const [month, setMonth] = useState(Number(selected.month));
   const [yearPage, setYearPage] = useState(() => Math.max(MIN, Number(selected.year) - 3));
@@ -47,6 +75,7 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
   const cells = calendarMonth(year, month);
 
   const move = (delta: -1 | 1) => {
+    setDirection(delta);
     if (mode === 'years') { setYearPage((prev) => Math.max(MIN, Math.min(MAX - 11, prev + delta * 12))); return; }
     if (mode === 'months') { setYear((prev) => Math.max(MIN, Math.min(MAX, prev + delta))); return; }
     const next = new Date(year, month - 1 + delta, 1, 12);
@@ -58,7 +87,7 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
     restoreFocus.current = Platform.OS === 'web' && typeof document !== 'undefined'
       && !!document.activeElement?.matches(':focus-visible');
     void triggerSelectHaptic(settings.hapticsEnabled);
-    onSelect(date); setYear(Number(date.year)); setMonth(Number(date.month)); setMode('days'); setOpen(false);
+    onSelect(date); setYear(Number(date.year)); setMonth(Number(date.month)); show('days'); setOpen(false);
   };
   const shiftLabel = (direction: -1 | 1) => direction === -1
     ? mode === 'years' ? t('Önceki yıllar', 'Previous years') : mode === 'months' ? t('Önceki yıl', 'Previous year') : t('Önceki ay', 'Previous month')
@@ -67,12 +96,12 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
     : mode === 'months' ? (step < 0 ? year <= MIN : year >= MAX)
       : step < 0 ? year <= MIN && month === 1 : year >= MAX && month === 12;
   const nav = (step: -1 | 1) => (
-    <Pressable key={step} accessibilityRole="button" accessibilityLabel={shiftLabel(step)}
-      disabled={disabled || atLimit(step)} onPress={() => move(step)}
-      style={({ pressed }) => [styles.arrow, { borderColor: p.borderSubtle, backgroundColor: pressed ? p.surfacePressed : p.surface,
-        opacity: atLimit(step) ? 0.45 : 1 }]}>
+    <TactilePressable key={step} accessibilityRole="button" accessibilityLabel={shiftLabel(step)}
+      disabled={disabled || atLimit(step)} onPress={() => { void triggerSelectHaptic(settings.hapticsEnabled); move(step); }}
+      sink={0.08} backgroundColor={p.surface} pressedBackgroundColor={p.surfacePressed}
+      style={[styles.arrow, { borderColor: p.borderSubtle, opacity: atLimit(step) ? 0.45 : 1 }]}>
       <Text style={[styles.arrowText, { color: p.ink }]}>{step < 0 ? '‹' : '›'}</Text>
-    </Pressable>
+    </TactilePressable>
   );
 
   const days = cells.filter((day): day is number => day !== null);
@@ -83,32 +112,37 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
 
   return (
     <View style={styles.stack}>
-      <Pressable ref={summary} testID="countdown-date-summary" accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}
+      <TactilePressable ref={summary} testID="countdown-date-summary" accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}
         accessibilityLabel={t(`Takvim: ${full.format(selectedDate)}`, `Calendar: ${full.format(selectedDate)}`)}
         aria-invalid={invalid} accessibilityHint={errorHint}
-        disabled={disabled} onPress={() => { setToday(dateShortcut(Date.now(), 0)); setMode('days'); setOpen(!open); }}
-        style={({ pressed }) => [styles.summary, { borderColor: invalid ? p.danger : p.borderSubtle, backgroundColor: pressed ? p.surfacePressed : p.bgSecondary }]}>
+        disabled={disabled} onPress={() => { setToday(dateShortcut(Date.now(), 0)); show('days'); setOpen(!open); }}
+        sink={0.012} backgroundColor={p.bgSecondary} pressedBackgroundColor={p.surfacePressed}
+        style={[styles.summary, { borderColor: invalid ? p.danger : p.borderSubtle }]}>
         <Text style={[styles.summaryText, { color: p.ink }]}>{full.format(selectedDate)}</Text>
-        <Text style={[styles.toggle, { color: p.brand.primary }]}>{open ? '−' : t('Değiştir', 'Change')}</Text>
-      </Pressable>
-      {open && <View testID="countdown-calendar" style={[styles.board, { backgroundColor: p.surface, borderColor: p.borderSubtle }]}>
+        <Text style={[styles.toggle, { color: p.brand.primary }]}>{open ? t('Kapat', 'Close') : t('Değiştir', 'Change')}</Text>
+        <DisclosureGlyph open={open} color={p.brand.primary} />
+      </TactilePressable>
+      <Collapsible open={open} style={styles.boardGap}><View testID="countdown-calendar" style={[styles.board, { backgroundColor: p.surface, borderColor: p.borderSubtle }]}>
         <View style={[styles.header, reflow && styles.headerLarge]}>
           {nav(-1)}
           <View style={[styles.headingButtons, reflow && styles.headingButtonsLarge]} accessibilityLiveRegion="polite">
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Ay seç', 'Choose month')} accessibilityHint={monthName}
-              accessibilityState={{ selected: mode === 'months' }} aria-pressed={mode === 'months'} onPress={() => setMode(mode === 'months' ? 'days' : 'months')} disabled={disabled}
-              style={({ pressed }) => [styles.selector, { backgroundColor: pressed || mode === 'months' ? p.brand.primarySoft : p.surface }]}>
+            <TactilePressable accessibilityRole="button" accessibilityLabel={t('Ay seç', 'Choose month')} accessibilityHint={monthName}
+              accessibilityState={{ selected: mode === 'months' }} aria-pressed={mode === 'months'} onPress={() => show(mode === 'months' ? 'days' : 'months')} disabled={disabled}
+              sink={0.04} style={[styles.selector, { backgroundColor: mode === 'months' ? p.brand.primarySoft : p.surface }]}>
               <Text style={[styles.selectorText, { color: p.ink }]}>{monthName}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Yıl seç', 'Choose year')} accessibilityHint={String(year)}
-              accessibilityState={{ selected: mode === 'years' }} aria-pressed={mode === 'years'} onPress={() => { setYearPage(Math.max(MIN, Math.min(MAX - 11, year - 3))); setMode(mode === 'years' ? 'days' : 'years'); }} disabled={disabled}
-              style={({ pressed }) => [styles.selector, { backgroundColor: pressed || mode === 'years' ? p.brand.primarySoft : p.surface }]}>
+              <DisclosureGlyph open={mode === 'months'} color={p.inkMuted} size={7} />
+            </TactilePressable>
+            <TactilePressable accessibilityRole="button" accessibilityLabel={t('Yıl seç', 'Choose year')} accessibilityHint={String(year)}
+              accessibilityState={{ selected: mode === 'years' }} aria-pressed={mode === 'years'} onPress={() => { setYearPage(Math.max(MIN, Math.min(MAX - 11, year - 3))); show(mode === 'years' ? 'days' : 'years'); }} disabled={disabled}
+              sink={0.04} style={[styles.selector, { backgroundColor: mode === 'years' ? p.brand.primarySoft : p.surface }]}>
               <Text style={[styles.selectorText, NUMERIC_TEXT_STYLE, { color: p.ink }]}>{year}</Text>
-            </Pressable>
+              <DisclosureGlyph open={mode === 'years'} color={p.inkMuted} size={7} />
+            </TactilePressable>
           </View>
           {nav(1)}
         </View>
 
+        <CalendarPage page={`${mode}-${mode === 'years' ? yearPage : year}-${mode === 'days' ? month : ''}`} direction={direction}>
         {mode === 'days' ? <>
           {!reflow && <View style={styles.row} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {weekdays.map((label) => <Text key={label} style={[styles.week, { color: p.inkMuted }]}>{label}</Text>)}
@@ -121,17 +155,17 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
                 const isSelected = date.day === selected.day && date.month === selected.month && date.year === selected.year;
                 const isToday = date.day === today.day && date.month === today.month && date.year === today.year;
                 const formatted = full.format(new Date(year, month - 1, day, 12));
-                return <Pressable key={n} testID={`countdown-day-${day}`} accessibilityRole="button"
+                return <TactilePressable key={n} testID={`countdown-day-${day}`} accessibilityRole="button"
                   accessibilityLabel={isToday ? t(`${formatted}, bugün`, `${formatted}, today`) : formatted}
                   accessibilityState={{ selected: isSelected }} aria-pressed={isSelected} disabled={disabled}
-                  onPress={() => chooseDate(date)} style={({ pressed }) => [styles.day, reflow && styles.listDay, {
-                    backgroundColor: isSelected ? p.brand.primary : pressed ? p.surfacePressed : p.surface,
-                    opacity: pressed && isSelected ? 0.8 : 1,
+                  onPress={() => chooseDate(date)} sink={0.1} backgroundColor={isSelected ? p.brand.primary : p.surface}
+                  pressedBackgroundColor={isSelected ? p.brand.primaryPressed : p.brand.primarySoft}
+                  style={[styles.day, reflow && styles.listDay, {
                     borderColor: isToday && !isSelected ? p.brand.primaryBorder : 'transparent',
                   }]}>
                   <Text style={[styles.dayText, NUMERIC_TEXT_STYLE, { color: isSelected ? p.brand.onPrimary : p.ink,
                     fontWeight: isSelected ? '700' : '500' }]}>{reflow ? formatted : day}</Text>
-                </Pressable>;
+                </TactilePressable>;
               })}
             </View>
           ))}
@@ -140,32 +174,35 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
           {(reflow ? options.map((option) => [option]) : Array.from({ length: 4 }, (_, i) => options.slice(i * 3, (i + 1) * 3))).map((row, i) => <View key={i} style={styles.row}>
             {row.map(({ value, label }) => {
               const chosen = value === (mode === 'years' ? year : month);
-              return <Pressable key={value} testID={`countdown-${mode}-${value}`} accessibilityRole="button"
+              return <TactilePressable key={value} testID={`countdown-${mode}-${value}`} accessibilityRole="button"
                 accessibilityLabel={mode === 'months' ? monthLong.format(new Date(year, value - 1, 1, 12)) : label}
                 accessibilityState={{ selected: chosen }} aria-pressed={chosen} disabled={disabled}
                 onPress={() => {
-                  if (mode === 'years') { setYear(value); setMode('months'); }
-                  else { setMonth(value); setMode('days'); }
+                  if (mode === 'years') { setYear(value); show('months'); }
+                  else { setMonth(value); show('days'); }
                 }}
-                style={({ pressed }) => [styles.option, { backgroundColor: chosen ? p.brand.primary : pressed ? p.surfacePressed : p.bgSecondary }]}>
+                sink={0.05} backgroundColor={chosen ? p.brand.primary : p.bgSecondary}
+                pressedBackgroundColor={chosen ? p.brand.primaryPressed : p.brand.primarySoft} style={styles.option}>
                 <Text style={[styles.dayText, { color: chosen ? p.brand.onPrimary : p.ink }]}>{label}</Text>
-              </Pressable>;
+              </TactilePressable>;
             })}
           </View>)}
         </>}
+        </CalendarPage>
         <View style={[styles.shortcuts, { borderTopColor: p.divider }]}>
-          {([0, 1] as const).map((days) => <Pressable key={days} accessibilityRole="button" disabled={disabled}
-            onPress={() => chooseDate(dateShortcut(Date.now(), days))} style={({ pressed }) => [styles.shortcut, pressed && { backgroundColor: p.surfacePressed }]}>
+          {([0, 1] as const).map((days) => <TactilePressable key={days} accessibilityRole="button" disabled={disabled}
+            onPress={() => chooseDate(dateShortcut(Date.now(), days))} backgroundColor={p.surface} pressedBackgroundColor={p.surfacePressed} style={styles.shortcut}>
             <Text style={[styles.link, { color: p.brand.primary }]}>{days === 0 ? t('Bugün', 'Today') : t('Yarın', 'Tomorrow')}</Text>
-          </Pressable>)}
+          </TactilePressable>)}
         </View>
-      </View>}
+      </View></Collapsible>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 7 },
+  stack: {},
+  boardGap: { paddingTop: 7 },
   summary: { minHeight: 46, borderWidth: 1, borderRadius: 9, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, gap: 5 },
   summaryText: { flex: 1, fontSize: 14, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
   toggle: { fontSize: 13, textAlign: 'right', fontFamily: FONTS.uiSemiBold },
@@ -176,7 +213,7 @@ const styles = StyleSheet.create({
   dateList: { gap: 4, paddingVertical: 4 },
   listDay: { flex: 0, alignItems: 'flex-start', paddingHorizontal: 10, paddingVertical: 6 },
   headingButtons: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'stretch', gap: 2 },
-  selector: { borderRadius: 7, minHeight: 44, paddingHorizontal: 5, justifyContent: 'center', alignItems: 'center', flexShrink: 1 },
+  selector: { borderRadius: 7, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center', flexShrink: 1 },
   selectorText: { fontSize: 14, fontFamily: FONTS.uiSemiBold, fontWeight: '700' },
   arrow: { width: 44, height: 44, borderWidth: 1, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontSize: 25, lineHeight: 29 },

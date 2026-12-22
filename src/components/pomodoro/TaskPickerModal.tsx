@@ -1,10 +1,11 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CursorTriangleIcon,
   MemoryCardIcon,
 } from '@/components/icons/RetroIcons';
 import { BevelButton } from '@/components/ui/BevelBox';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
 import { getCategoryLabel } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
@@ -70,7 +71,7 @@ export function TaskPickerModal({
             const accent = palette[cat.colorKey];
 
             return (
-              <Pressable
+              <TactilePressable
                 key={item.id}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: isSelected }}
@@ -80,20 +81,13 @@ export function TaskPickerModal({
                   onSelect(item.id);
                   onClose();
                 }}
-                style={({ pressed }) => [
-                  styles.itemRow,
-                  {
-                    backgroundColor: isSelected
-                      ? palette.brand.primarySoft
-                      : pressed
-                      ? palette.surfaceInteractive
-                      : palette.bgSecondary,
-                    borderColor: isSelected
-                      ? palette.brand.primary
-                      : palette.borderSubtle,
-                    borderWidth: isSelected ? 1.5 : 1,
-                  },
-                ]}
+                sink={0.015}
+                backgroundColor={isSelected ? palette.brand.primarySoft : palette.bgSecondary}
+                pressedBackgroundColor={palette.surfaceInteractive}
+                style={[styles.itemRow, {
+                  borderColor: isSelected ? palette.brand.primary : palette.borderSubtle,
+                  borderWidth: isSelected ? 1.5 : 1,
+                }]}
               >
                 <View style={styles.itemLeft}>
                   {isSelected ? (
@@ -106,7 +100,7 @@ export function TaskPickerModal({
                       numberOfLines={1}
                       style={[
                         styles.itemTitle,
-                        { color: palette.ink, fontFamily: FONTS.monoSemiBold },
+                        { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                       ]}
                     >
                       {item.title}
@@ -115,7 +109,7 @@ export function TaskPickerModal({
                       <Text
                         style={[
                           styles.itemMeta,
-                          { color: palette.inkSubtle, fontFamily: FONTS.display },
+                          { color: palette.inkMuted, fontFamily: FONTS.uiMedium },
                         ]}
                       >
                         {getCategoryLabel(cat.id, lang)}
@@ -144,7 +138,7 @@ export function TaskPickerModal({
                     </View>
                   </View>
                 </View>
-              </Pressable>
+              </TactilePressable>
             );
           })
         )}
@@ -176,7 +170,7 @@ export function TaskPickerModal({
 
 const styles = StyleSheet.create({
   listScroll: {
-    maxHeight: 340,
+    maxHeight: 420,
   },
   listBody: {
     padding: SPACING.lg,
@@ -212,7 +206,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   itemTitle: {
-    fontSize: 13,
+    fontSize: 15,
     lineHeight: 19,
   },
   itemMetaRow: {
@@ -221,8 +215,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   itemMeta: {
-    fontSize: 11,
-    letterSpacing: 0.3,
+    fontSize: 12.5,
   },
   countPill: {
     paddingHorizontal: 5,
@@ -231,7 +224,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   countPillText: {
-    fontSize: 10,
+    fontSize: 11.5,
   },
   footer: {
     paddingHorizontal: SPACING.lg,

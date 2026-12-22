@@ -11,14 +11,17 @@ import {
   View,
 } from 'react-native';
 import {
-  CheckPixelIcon,
   ClosePixelIcon,
-  CursorTriangleIcon,
   EditPixelIcon,
   PlusPixelIcon,
 } from '@/components/icons/RetroIcons';
 import { BevelButton } from '@/components/ui/BevelBox';
+import { Collapsible } from '@/components/ui/Collapsible';
+import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
 import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
+import { SelectChip } from '@/components/ui/SelectChip';
+import { StampCheck } from '@/components/ui/StampCheck';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { getCategoryLabel, getPriorityLabel, getScheduleLabel } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
@@ -78,6 +81,9 @@ function TaskForm({
   const [priority, setPriority] = useState<PriorityLevel>(editingTodo?.priority ?? 'orta');
   const [schedule, setSchedule] = useState<TodoSchedule>(editingTodo?.schedule ?? 'today');
   const [subtasks, setSubtasks] = useState<TodoSubtask[]>(editingTodo?.subtasks ?? []);
+  // Silinen satır kapanırken ekranda kalır; sayıma ve kayda girmez.
+  const [leavingSubtasks, setLeavingSubtasks] = useState<string[]>([]);
+  const keptSubtasks = subtasks.filter((sub) => !leavingSubtasks.includes(sub.id));
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [error, setError] = useState<'title' | 'storage' | null>(null);
   const [saving, setSaving] = useState(false);
@@ -196,7 +202,8 @@ function TaskForm({
 
   const handleRemoveSubtask = (subId: string) => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    setSubtasks((prev) => prev.filter((s) => s.id !== subId));
+    if (reducedMotion) setSubtasks((prev) => prev.filter((s) => s.id !== subId));
+    else setLeavingSubtasks((prev) => [...prev, subId]);
   };
 
   const handleSubmit = async () => {
@@ -211,14 +218,14 @@ function TaskForm({
     const pendingSub = newSubtaskTitle.trim();
     const finalSubtasks = pendingSub
       ? [
-          ...subtasks,
+          ...keptSubtasks,
           {
             id: `sub-${Date.now()}-${subtasks.length + 1}`,
             title: pendingSub,
             done: false,
           },
         ]
-      : subtasks;
+      : keptSubtasks;
 
     writing.current = true;
     setSaving(true);
@@ -257,9 +264,19 @@ function TaskForm({
   const subtaskBorderColor =
     focusedField === 'subtask' ? palette.brand.primary : palette.borderSubtle;
 
-  const completedSubtaskCount = subtasks.filter((s) => s.done).length;
+  const completedSubtaskCount = keptSubtasks.filter((s) => s.done).length;
+
+  const detailsSummary = [
+    getCategoryLabel(category, lang),
+    t(`${getPriorityLabel(priority, lang)} öncelik`, `${getPriorityLabel(priority, lang)} priority`),
+    getScheduleLabel(schedule, lang),
+    keptSubtasks.length > 0
+      ? t(`${keptSubtasks.length} alt adım`, `${keptSubtasks.length} subtask${keptSubtasks.length === 1 ? '' : 's'}`)
+      : null,
+  ].filter(Boolean).join(' · ');
 
   return (
+    <View style={styles.form}>
     <ScrollView
       testID="task-form-scroll"
       bounces={false}
@@ -343,33 +360,37 @@ function TaskForm({
         />
       </View>
 
-      <Pressable
+      <TactilePressable
         accessibilityRole="button"
         accessibilityState={{ expanded: detailsOpen, disabled: saving }}
         disabled={saving}
         aria-expanded={detailsOpen}
         accessibilityLabel={t('Görev ayrıntıları', 'Task details')}
-        onPress={() => setDetailsOpen((value) => !value)}
-        style={({ pressed }) => [
-          styles.detailsToggle,
-          { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle },
-        ]}
+        onPress={() => {
+          void triggerSelectHaptic(settings.hapticsEnabled);
+          setDetailsOpen((value) => !value);
+        }}
+        sink={0.012}
+        backgroundColor={palette.surface}
+        pressedBackgroundColor={palette.surfaceInteractive}
+        style={[styles.detailsToggle, { borderColor: palette.borderSubtle }]}
       >
         <View style={styles.detailsCopy}>
           <Text style={[styles.detailsTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
             {t('Görev ayrıntıları', 'Task details')}
           </Text>
-          {!detailsOpen ? <Text style={[styles.detailsHint, { color: palette.inkMuted }]}>
-            {t('Kategori, öncelik, plan ve alt görevler', 'Category, priority, schedule and subtasks')}
-          </Text> : null}
+          <Text numberOfLines={1} style={[styles.detailsHint, { color: palette.inkMuted }]}>
+            {detailsSummary}
+          </Text>
         </View>
         <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.detailsGlyph, { backgroundColor: palette.bgSecondary }]}>
-          <Text style={{ color: palette.brand.primary, fontFamily: FONTS.numericBold }}>{detailsOpen ? '−' : '+'}</Text>
+          <DisclosureGlyph open={detailsOpen} color={palette.brand.primary} />
         </View>
-      </Pressable>
+      </TactilePressable>
 
-      {detailsOpen ? <View ref={detailsRef} pointerEvents={saving ? 'none' : 'auto'} style={styles.detailsBody}>
+      <Collapsible open={detailsOpen}>
+      <View ref={detailsRef} pointerEvents={saving ? 'none' : 'auto'} style={styles.detailsBody}>
       <View style={styles.fieldGroup}>
         <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
           {t('Kategori', 'Category')}
@@ -381,7 +402,7 @@ function TaskForm({
             const softBg = palette[`${cat.colorKey}Soft` as keyof typeof palette] as string;
             const catLabel = getCategoryLabel(cat.id, lang);
             return (
-              <Pressable
+              <SelectChip
                 key={cat.id}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected, disabled: saving }}
@@ -392,36 +413,15 @@ function TaskForm({
                   void triggerSelectHaptic(settings.hapticsEnabled);
                   setCategory(cat.id);
                 }}
-                style={({ pressed }) => [
-                  styles.optionChip,
-                  {
-                    backgroundColor: selected
-                      ? softBg
-                      : pressed
-                      ? palette.surfaceInteractive
-                      : palette.surfaceSecondary,
-                    borderColor: selected ? accent : palette.borderSubtle,
-                  },
-                ]}
-              >
-                {selected ? (
-                  <CursorTriangleIcon size={7} color={accent} />
-                ) : (
-                  <View style={[styles.dot, { backgroundColor: accent }]} />
-                )}
-                <Text
-                  style={[
-                    styles.optionText,
-                    {
-                      color: selected ? accent : palette.inkMuted,
-                      fontFamily: selected ? FONTS.uiSemiBold : FONTS.uiMedium,
-                      fontWeight: selected ? '600' : '500',
-                    },
-                  ]}
-                >
-                  {catLabel}
-                </Text>
-              </Pressable>
+                label={catLabel}
+                selected={selected}
+                accent={accent}
+                accentSoft={softBg}
+                accentBorder={accent}
+                restBackground={palette.surfaceSecondary}
+                dotColor={accent}
+                style={stackOptions && styles.optionStacked}
+              />
             );
           })}
         </View>
@@ -437,7 +437,7 @@ function TaskForm({
             const accent = palette[prio.colorKey];
             const prioLabel = getPriorityLabel(prio.id, lang);
             return (
-              <Pressable
+              <SelectChip
                 key={prio.id}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected, disabled: saving }}
@@ -448,33 +448,15 @@ function TaskForm({
                   void triggerSelectHaptic(settings.hapticsEnabled);
                   setPriority(prio.id);
                 }}
-                style={({ pressed }) => [
-                  styles.priorityChip,
-                  stackOptions && styles.optionStacked,
-                  {
-                    backgroundColor: selected
-                      ? palette.surfaceInteractive
-                      : pressed
-                      ? palette.surfaceInteractive
-                      : palette.surfaceSecondary,
-                    borderColor: selected ? accent : palette.borderSubtle,
-                  },
-                ]}
-              >
-                <View style={[styles.dot, { backgroundColor: accent }]} />
-                <Text
-                  style={[
-                    styles.optionText,
-                    {
-                      color: selected ? palette.ink : palette.inkMuted,
-                      fontFamily: selected ? FONTS.uiSemiBold : FONTS.uiMedium,
-                      fontWeight: selected ? '600' : '500',
-                    },
-                  ]}
-                >
-                  {prioLabel}
-                </Text>
-              </Pressable>
+                label={prioLabel}
+                selected={selected}
+                accent={palette.ink}
+                accentSoft={palette.surfaceInteractive}
+                accentBorder={accent}
+                restBackground={palette.surfaceSecondary}
+                dotColor={accent}
+                style={[styles.equalChip, stackOptions && styles.optionStacked]}
+              />
             );
           })}
         </View>
@@ -489,7 +471,7 @@ function TaskForm({
             const selected = schedule === item.id;
             const schedLabel = getScheduleLabel(item.id, lang);
             return (
-              <Pressable
+              <SelectChip
                 key={item.id}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected, disabled: saving }}
@@ -500,34 +482,11 @@ function TaskForm({
                   void triggerSelectHaptic(settings.hapticsEnabled);
                   setSchedule(item.id);
                 }}
-                style={({ pressed }) => [
-                  styles.priorityChip,
-                  stackOptions && styles.optionStacked,
-                  {
-                    backgroundColor: selected
-                      ? palette.brand.primarySoft
-                      : pressed
-                      ? palette.surfaceInteractive
-                      : palette.surfaceSecondary,
-                    borderColor: selected
-                      ? palette.brand.primaryBorder
-                      : palette.borderSubtle,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.optionText,
-                    {
-                      color: selected ? palette.brand.primary : palette.inkMuted,
-                      fontFamily: selected ? FONTS.uiSemiBold : FONTS.uiMedium,
-                      fontWeight: selected ? '600' : '500',
-                    },
-                  ]}
-                >
-                  {schedLabel}
-                </Text>
-              </Pressable>
+                label={schedLabel}
+                selected={selected}
+                restBackground={palette.surfaceSecondary}
+                style={[styles.equalChip, stackOptions && styles.optionStacked]}
+              />
             );
           })}
         </View>
@@ -538,7 +497,7 @@ function TaskForm({
           <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
             {t('Alt Adımlar', 'Subtasks')}
           </Text>
-          {subtasks.length > 0 ? (
+          {keptSubtasks.length > 0 ? (
             <Text
               style={[
                 styles.subtaskCountLabel,
@@ -546,7 +505,7 @@ function TaskForm({
                 { color: palette.inkSubtle, fontFamily: FONTS.numeric },
               ]}
             >
-              {`${completedSubtaskCount}/${subtasks.length}`}
+              {`${completedSubtaskCount}/${keptSubtasks.length}`}
             </Text>
           ) : null}
         </View>
@@ -562,8 +521,16 @@ function TaskForm({
             ]}
           >
             {subtasks.map((sub, idx) => (
-              <View
+              <Collapsible
                 key={sub.id}
+                open={!leavingSubtasks.includes(sub.id)}
+                appear={!editingTodo?.subtasks?.some((saved) => saved.id === sub.id)}
+                onClosed={() => {
+                  setSubtasks((prev) => prev.filter((s) => s.id !== sub.id));
+                  setLeavingSubtasks((prev) => prev.filter((id) => id !== sub.id));
+                }}
+              >
+              <View
                 style={[
                   styles.subtaskRow,
                   idx > 0
@@ -580,19 +547,7 @@ function TaskForm({
                   onPress={() => handleToggleDraftSubtask(sub.id)}
                   style={styles.subtaskCheckHit}
                 >
-                  <View
-                    style={[
-                      styles.subtaskCheckbox,
-                      {
-                        backgroundColor: sub.done ? palette.success : palette.surface,
-                        borderColor: sub.done ? palette.success : palette.borderSubtle,
-                      },
-                    ]}
-                  >
-                    {sub.done ? (
-                      <CheckPixelIcon size={10} color={palette.brand.onPrimary} />
-                    ) : null}
-                  </View>
+                  <StampCheck checked={sub.done} size={20} restBackground={palette.surface} />
                   <Text
                     style={[
                       styles.subtaskRowTitle,
@@ -618,6 +573,7 @@ function TaskForm({
                   <ClosePixelIcon size={11} color={palette.inkSubtle} />
                 </Pressable>
               </View>
+              </Collapsible>
             ))}
           </View>
         ) : null}
@@ -655,12 +611,13 @@ function TaskForm({
             />
           </View>
 
-          <Pressable
+          <TactilePressable
             accessibilityRole="button"
             accessibilityLabel={t('Alt adım ekle', 'Add subtask')}
             disabled={saving || !newSubtaskTitle.trim()}
             onPress={handleAddSubtask}
-            style={({ pressed }) => [
+            sink={0.08}
+            style={[
               styles.subtaskAddBtn,
               {
                 backgroundColor: newSubtaskTitle.trim()
@@ -669,7 +626,6 @@ function TaskForm({
                 borderColor: newSubtaskTitle.trim()
                   ? palette.brand.primaryBorder
                   : palette.borderSubtle,
-                opacity: pressed ? 0.78 : 1,
               },
             ]}
           >
@@ -679,19 +635,22 @@ function TaskForm({
                 newSubtaskTitle.trim() ? palette.brand.primary : palette.inkMuted
               }
             />
-          </Pressable>
+          </TactilePressable>
         </View>
       </View>
 
-      </View> : null}
+      </View>
+      </Collapsible>
+      </ScrollView>
 
+      <View style={[styles.footer, { borderTopColor: palette.borderSubtle }]}>
       {error === 'storage' && (
         <Text accessibilityRole="alert" style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}>
           {t('Görev kaydedilemedi. Tekrar dene.', 'Task could not be saved. Try again.')}
         </Text>
       )}
 
-      <View style={[styles.footerButtons, stackOptions && styles.optionColumn, { borderTopColor: palette.borderSubtle }]}>
+      <View style={[styles.footerButtons, stackOptions && styles.optionColumn]}>
         <BevelButton
           accessibilityRole="button"
           accessibilityLabel={t('Vazgeç', 'Cancel')}
@@ -729,7 +688,8 @@ function TaskForm({
           </Text>
         </BevelButton>
       </View>
-    </ScrollView>
+      </View>
+    </View>
   );
 }
 
@@ -777,6 +737,8 @@ export function TaskModal({ visible, editingTodo, onClose, onSave }: TaskModalPr
 }
 
 const styles = StyleSheet.create({
+  form: { flexShrink: 1 },
+  footer: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, gap: 8, borderTopWidth: 1 },
   formBody: {
     padding: SPACING.lg,
     gap: SPACING.md,
@@ -786,7 +748,7 @@ const styles = StyleSheet.create({
   detailsTitle: { fontSize: 13.5 },
   detailsHint: { fontSize: 12, lineHeight: 17, fontFamily: FONTS.ui },
   detailsGlyph: { width: 25, height: 25, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
-  detailsBody: { gap: SPACING.md },
+  detailsBody: { gap: SPACING.md, paddingTop: SPACING.md },
   fieldGroup: {
     gap: 7,
   },
@@ -821,53 +783,20 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  optionChip: {
-    minHeight: MIN_TOUCH_TARGET,
-    minWidth: MIN_TOUCH_TARGET,
-    maxWidth: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderRadius: RADIUS.sm,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 2,
-  },
-  optionText: {
-    flexShrink: 1,
-    fontSize: 13,
-  },
   priorityRow: {
     flexDirection: 'row',
     gap: 8,
   },
   optionColumn: { flexDirection: 'column', alignItems: 'stretch' },
   optionStacked: { flex: 0, justifyContent: 'flex-start' },
-  priorityChip: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: MIN_TOUCH_TARGET,
-    paddingHorizontal: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderWidth: 1,
-    borderRadius: RADIUS.sm,
-  },
+  equalChip: { flex: 1 },
   subtaskHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   subtaskCountLabel: {
-    fontSize: 11,
+    fontSize: 12,
   },
   subtaskListBox: {
     borderWidth: 1,
@@ -878,8 +807,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingLeft: 10,
+    paddingRight: 2,
     gap: 8,
   },
   subtaskCheckHit: {
@@ -890,16 +819,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  subtaskCheckbox: {
-    width: 16,
-    height: 16,
-    borderWidth: 1.25,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   subtaskRowTitle: {
-    fontSize: 12,
+    fontSize: 13.5,
     flex: 1,
   },
   subtaskRemoveBtn: {
@@ -919,8 +840,8 @@ const styles = StyleSheet.create({
   },
   subtaskInput: {
     paddingHorizontal: 11,
-    paddingVertical: 9,
-    fontSize: 12.5,
+    paddingVertical: 11,
+    fontSize: 14,
   },
   subtaskAddBtn: {
     width: MIN_TOUCH_TARGET,
@@ -933,9 +854,6 @@ const styles = StyleSheet.create({
   footerButtons: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 6,
-    paddingTop: SPACING.md,
-    borderTopWidth: 1,
   },
   flexBtn: {
     flex: 1,

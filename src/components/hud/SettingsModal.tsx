@@ -19,7 +19,12 @@ import {
   View,
 } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { MotionReveal, useDialogMotion } from '@/components/ui/MotionReveal';
+import { Collapsible } from '@/components/ui/Collapsible';
+import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
+import { useDialogMotion } from '@/components/ui/MotionReveal';
+import { SelectChip } from '@/components/ui/SelectChip';
+import { SwitchPlate } from '@/components/ui/SwitchPlate';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { ClosePixelIcon, SettingsPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelButton } from '@/components/ui/BevelBox';
@@ -123,15 +128,15 @@ function SoundPreviews() {
   return (
     <>
       <View style={[styles.divider, { backgroundColor: palette.divider }]} />
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}
         onPress={() => { previewId.current++; setResult(null); setOpen(!open); }}
         style={({ pressed }) => [styles.toggleRow, pressed && { backgroundColor: palette.surfaceInteractive }]}>
         <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
           {t('Sesleri dene', 'Preview sounds')}
         </Text>
-        <Text aria-hidden style={{ color: palette.inkMuted, fontSize: 18 }}>{open ? '−' : '+'}</Text>
+        <DisclosureGlyph open={open} color={palette.inkMuted} />
       </Pressable>
-      {open && <MotionReveal duration={165} travel={4}>
+      <Collapsible open={open}>
         {SOUND_PREVIEWS.map(([key, tr, en]) => (
           <Pressable key={key} accessibilityRole="button" onPress={() => void preview(key)}
             accessibilityLabel={t(`${tr} sesini çal`, `Play ${en.toLowerCase()} sound`)}
@@ -146,7 +151,7 @@ function SoundPreviews() {
           {result === 'started' ? t('Ses başlatıldı.', 'Sound started.')
             : t('Ses başlatılamadı. Bir saniye bekleyip tekrar dene.', 'Sound could not start. Wait a second and try again.')}
         </Text>}
-      </MotionReveal>}
+      </Collapsible>
     </>
   );
 }
@@ -440,15 +445,13 @@ export function SettingsModal({
             >
               <View role="group" accessibilityLabel={t('Ayarlar bölümleri', 'Settings sections')} style={styles.sectionLinks}>
                 {(Object.keys(sectionNames) as Section[]).map((id) => (
-                  <Pressable key={id} accessibilityRole="button"
+                  <TactilePressable key={id} accessibilityRole="button"
                     accessibilityLabel={t(`${sectionNames[id]} bölümüne git`, `Go to ${sectionNames[id]}`)}
                     onPress={() => jumpTo(id)}
-                    style={({ pressed }) => [styles.sectionLink, {
-                      borderColor: palette.borderSubtle,
-                      backgroundColor: pressed ? palette.surfacePressed : palette.surfaceSecondary,
-                    }]}>
+                    backgroundColor={palette.surfaceSecondary} pressedBackgroundColor={palette.surfacePressed}
+                    style={[styles.sectionLink, { borderColor: palette.borderSubtle }]}>
                     <Text style={[styles.sectionLinkText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{sectionNames[id]}</Text>
-                  </Pressable>
+                  </TactilePressable>
                 ))}
               </View>
 
@@ -725,15 +728,10 @@ export function SettingsModal({
                         const active = settings.motionMode === mode;
                         const label = mode === 'smooth' ? t('Akıcı', 'Smooth') : t('Sisteme göre', 'Follow system');
                         return (
-                          <Pressable key={mode} accessibilityRole="radio" accessibilityLabel={label}
+                          <SelectChip key={mode} accessibilityRole="radio" accessibilityLabel={label}
                             accessibilityState={{ checked: active }} aria-checked={active}
                             disabled={!settingsLoaded} onPress={() => setMotionMode(mode)}
-                            style={({ pressed }) => [styles.motionChoice, {
-                              backgroundColor: active ? palette.brand.primarySoft : pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
-                              borderColor: active ? palette.brand.primaryBorder : palette.borderSubtle,
-                            }]}>
-                            <Text style={[styles.toggleTitle, { color: active ? palette.brand.primary : palette.ink, fontFamily: FONTS.uiSemiBold }]}>{label}</Text>
-                          </Pressable>
+                            label={label} selected={active} restBackground={palette.surfaceSecondary} />
                         );
                       })}
                     </View>
@@ -774,43 +772,7 @@ export function SettingsModal({
                           </Text>
                         </View>
 
-                        <View
-                          style={[
-                            styles.statusPill,
-                            {
-                              backgroundColor: item.enabled
-                                ? palette.successSoft
-                                : palette.surfaceSecondary,
-                              borderColor: item.enabled
-                                ? palette.success
-                                : palette.borderSubtle,
-                            },
-                          ]}
-                        >
-                          <MotionReveal key={item.enabled ? 'on' : 'off'} duration={135} travel={2}>
-                          <View
-                            style={[
-                              styles.statusLed,
-                              {
-                                backgroundColor: item.enabled
-                                  ? palette.success
-                                  : palette.inkSubtle,
-                              },
-                            ]}
-                          />
-                          </MotionReveal>
-                          <Text
-                            style={[
-                              styles.statusPillText,
-                              {
-                                color: item.enabled ? palette.success : palette.inkMuted,
-                                fontFamily: FONTS.monoSemiBold,
-                              },
-                            ]}
-                          >
-                            {item.enabled ? t('AÇIK', 'ON') : t('KAPALI', 'OFF')}
-                          </Text>
-                        </View>
+                        <SwitchPlate on={item.enabled} />
                       </Pressable>
                     </React.Fragment>
                   ))}
@@ -1308,41 +1270,7 @@ export function SettingsModal({
                           </Text>
                         </View>
 
-                        <View
-                          style={[
-                            styles.statusPill,
-                            {
-                              backgroundColor: devForceShow
-                                ? palette.successSoft
-                                : palette.surfaceSecondary,
-                              borderColor: devForceShow
-                                ? palette.success
-                                : palette.borderSubtle,
-                            },
-                          ]}
-                        >
-                          <View
-                            style={[
-                              styles.statusLed,
-                              {
-                                backgroundColor: devForceShow
-                                  ? palette.success
-                                  : palette.inkSubtle,
-                              },
-                            ]}
-                          />
-                          <Text
-                            style={[
-                              styles.statusPillText,
-                              {
-                                color: devForceShow ? palette.success : palette.inkMuted,
-                                fontFamily: FONTS.monoSemiBold,
-                              },
-                            ]}
-                          >
-                            {devForceShow ? t('AÇIK', 'ON') : t('KAPALI', 'OFF')}
-                          </Text>
-                        </View>
+                        <SwitchPlate on={devForceShow} />
                       </Pressable>
 
                       {SHOW_SUBSCRIPTIONS ? (
@@ -1666,26 +1594,6 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     marginHorizontal: 13,
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderRadius: RADIUS.sm,
-    minWidth: 72,
-    justifyContent: 'center',
-  },
-  statusLed: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  statusPillText: {
-    fontSize: 10,
-    letterSpacing: 0.5,
   },
   clearBtn: { minHeight: MIN_TOUCH_TARGET },
   clearBtnContent: {

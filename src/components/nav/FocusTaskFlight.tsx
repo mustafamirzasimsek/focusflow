@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, cancelAnimation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { MOTION_CURVES } from '@/theme/motion';
 import { scheduleOnRN } from 'react-native-worklets';
 import { TimerPixelIcon } from '@/components/icons/RetroIcons';
 import { useI18n } from '@/i18n/useI18n';
@@ -20,7 +21,6 @@ export function readFlightRect(node: FlightNode | null, done: (rect: FlightRect 
   node.measureInWindow((x, y, w, h) => done({ x, y, w, h }));
 }
 
-const curve = Easing.bezier(0.22, 1, 0.36, 1);
 
 export function FocusTaskFlight({ title, tint, source, destination, onDone }: {
   title: string;
@@ -34,7 +34,7 @@ export function FocusTaskFlight({ title, tint, source, destination, onDone }: {
   const progress = useSharedValue(0);
   useEffect(() => {
     if (!destination) return;
-    progress.set(withTiming(1, { duration: 265, easing: curve }, (done) => {
+    progress.set(withTiming(1, { duration: 265, easing: MOTION_CURVES.enter }, (done) => {
       if (done) scheduleOnRN(onDone);
     }));
     return () => cancelAnimation(progress);

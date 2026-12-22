@@ -19,7 +19,6 @@ import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 import Animated, {
-  Easing,
   Extrapolation,
   cancelAnimation,
   interpolate,
@@ -33,6 +32,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { ClosePixelIcon } from '@/components/icons/RetroIcons';
 import { useI18n } from '@/i18n/useI18n';
 import {
+  MOTION_CURVES,
   GESTURE_THRESHOLDS,
   MOTION_DURATIONS,
   MOTION_SPRINGS,
@@ -140,7 +140,7 @@ export function InteractiveBottomSheet({
         translateY.set(
           withTiming(
             targetY,
-            { duration: MOTION_DURATIONS.instant, easing: Easing.out(Easing.quad) },
+            { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter },
             (finished) => {
               if (finished) {
                 scheduleOnRN(finishCloseIfCurrent, token, notifyParent);
@@ -152,7 +152,7 @@ export function InteractiveBottomSheet({
         translateY.set(
           withTiming(
             targetY,
-            { duration: MOTION_DURATIONS.fast + 30, easing: Easing.out(Easing.cubic) },
+            { duration: MOTION_DURATIONS.fast + 30, easing: MOTION_CURVES.exit },
             (finished) => {
               if (finished) {
                 scheduleOnRN(finishCloseIfCurrent, token, notifyParent);
@@ -537,12 +537,15 @@ const styles = StyleSheet.create({
   },
   sheetPositioner: {
     width: '100%',
+    // Klavye açılınca sayfa kısalır; içerik kayar, alttaki düğmeler görünür kalır.
+    flexShrink: 1,
     alignSelf: 'center',
     marginBottom: -BOTTOM_SKIRT_HEIGHT,
     borderTopLeftRadius: RADIUS.lg + 4,
     borderTopRightRadius: RADIUS.lg + 4,
   },
   sheetSurface: {
+    flexShrink: 1,
     borderWidth: 1,
     borderBottomWidth: 0,
     borderTopLeftRadius: RADIUS.lg + 4,

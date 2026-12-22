@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   interpolate,
   interpolateColor,
   type SharedValue,
@@ -35,6 +36,7 @@ import { useAppData, usePomodoroSeconds } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import {
+  MOTION_CURVES,
   MOTION_DURATIONS,
   MOTION_SPRINGS,
   useMotionPreference,
@@ -98,6 +100,21 @@ const TAB_ITEMS = [
   },
 ] as const;
 
+const SIGNATURE_MS = 460;
+
+/**
+ * Seçilen sekmenin simgesi kendi işini bir kez yapar: kart yuvasına oturur, saat kurulur,
+ * kum saati döner, profil başını eğer. Sonunda her simge başladığı yerdedir.
+ */
+function iconSignature(routeName: string, v: number) {
+  'worklet';
+  const fade = 1 - v;
+  if (routeName === 'countdown') return { y: 0, turn: 180 * v };
+  if (routeName === 'pomodoro') return { y: 0, turn: Math.sin(v * Math.PI * 3) * 20 * fade };
+  if (routeName === 'index') return { y: Math.sin(v * Math.PI) * 3.5, turn: 0 };
+  return { y: Math.sin(v * Math.PI * 2) * -2.4 * fade, turn: Math.sin(v * Math.PI * 2) * 7 * fade };
+}
+
 interface ConsoleTabItemProps {
   routeName: string;
   label: string;
@@ -140,6 +157,7 @@ function ConsoleTabItem({
   const iconScale = useSharedValue(isFocused ? 1.03 : 1);
   const focusProgress = useSharedValue(isFocused ? 1 : 0);
   const pressProgress = useSharedValue(0);
+  const signature = useSharedValue(0);
   const prevFocusedRef = useRef(isFocused);
 
   useEffect(() => {
@@ -147,6 +165,8 @@ function ConsoleTabItem({
     prevFocusedRef.current = isFocused;
 
     if (reducedMotion) {
+      cancelAnimation(signature);
+      signature.set(0);
       focusProgress.set(isFocused ? 1 : 0);
       iconScale.set(1);
       return;
@@ -155,6 +175,8 @@ function ConsoleTabItem({
     focusProgress.set(withSpring(isFocused ? 1 : 0, MOTION_SPRINGS.snappy));
 
     if (justFocused) {
+      signature.set(0);
+      signature.set(withTiming(1, { duration: SIGNATURE_MS, easing: MOTION_CURVES.move }));
       iconScale.set(
         withSequence(
           withSpring(1.12, MOTION_SPRINGS.tactile),
@@ -164,7 +186,7 @@ function ConsoleTabItem({
     } else {
       iconScale.set(withSpring(isFocused ? 1.03 : 1, MOTION_SPRINGS.snappy));
     }
-  }, [focusProgress, iconScale, isFocused, reducedMotion]);
+  }, [focusProgress, iconScale, isFocused, reducedMotion, signature]);
 
   const contentAnimatedStyle = useAnimatedStyle(() => {
     const press = pressProgress.get();
@@ -182,10 +204,12 @@ function ConsoleTabItem({
       ? 0
       : interpolate(focusProgress.get(), [0, 1], [0, -0.75]);
 
+    const act = iconSignature(routeName, reducedMotion ? 0 : signature.get());
+
     return {
-      transform: [{ translateY: liftY }, { scale: iconScale.get() }],
+      transform: [{ translateY: liftY + act.y }, { rotate: `${act.turn}deg` }, { scale: iconScale.get() }],
     };
-  }, [focusProgress, iconScale, reducedMotion]);
+  }, [focusProgress, iconScale, reducedMotion, routeName, signature]);
 
   const crystalInk = Platform.OS === 'web' && crystal ? palette.ink : undefined;
   const iconColor = isFocused ? palette.brand.primary : crystalInk ?? palette.inkMuted;

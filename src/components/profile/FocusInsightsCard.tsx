@@ -4,11 +4,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
-  Easing,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import { Collapsible } from '@/components/ui/Collapsible';
+import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
@@ -20,7 +24,7 @@ import {
 import {
   type FocusSessionLogEntry,
 } from '@/storage/sessionLogStorage';
-import { useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
@@ -34,8 +38,10 @@ interface FocusInsightsCardProps {
   isActive?: boolean;
 }
 
-function RhythmBar({ height, color, visible, reducedMotion }: {
+function RhythmBar({ height, order, color, visible, reducedMotion }: {
   height: number;
+  /** Haftanın kaçıncı günü; çubuklar soldan sağa sırayla yükselir. */
+  order: number;
   color: string;
   visible: boolean;
   reducedMotion: boolean;
@@ -46,10 +52,12 @@ function RhythmBar({ height, color, visible, reducedMotion }: {
     if (reducedMotion) {
       currentHeight.set(height);
     } else if (visible && currentHeight.get() !== height) {
-      currentHeight.set(withTiming(height, { duration: 235, easing: Easing.out(Easing.cubic) }));
+      currentHeight.set(withDelay(order * 34, withTiming(height, {
+        duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
+      })));
     }
     return () => cancelAnimation(currentHeight);
-  }, [currentHeight, height, reducedMotion, visible]);
+  }, [currentHeight, height, order, reducedMotion, visible]);
   const growthStyle = useAnimatedStyle(() => ({
     transform: [{ scaleY: reducedMotion ? (height > 0 ? 1 : 0) : currentHeight.get() / Math.max(1, height) }],
   }), [height, reducedMotion]);
@@ -198,7 +206,7 @@ export function FocusInsightsCard({
                     {t(`Günlük odak (dk) · Hedef ${dailyGoalMinutes} dk`, `Focus per day (min) · Goal ${dailyGoalMinutes} min`)}
                   </Text>
                   <View style={styles.barsRow}>
-                    {series.map((day) => {
+                    {series.map((day, order) => {
                       const ratio =
                         day.minutes > 0 ? Math.max(0.1, day.minutes / maxMinutes) : 0;
                       const barHeight = Math.round(ratio * 76);
@@ -244,7 +252,7 @@ export function FocusInsightsCard({
                               },
                             ]}
                           >
-                            <RhythmBar height={barHeight} color={fillColor}
+                            <RhythmBar height={barHeight} order={order} color={fillColor}
                               visible={isActive}
                               reducedMotion={reducedMotion} />
                           </View>
@@ -275,26 +283,27 @@ export function FocusInsightsCard({
                   {t('Bir seans tamamladığında ilerlemen burada görünecek.', 'Your progress appears here after you complete a session.')}
                 </Text>
                 {onOpenFocus ? (
-                  <Pressable accessibilityRole="button" onPress={onOpenFocus}
-                    style={({ pressed }) => [styles.emptyAction, { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.brand.primaryBorder }]}>
+                  <TactilePressable accessibilityRole="button" onPress={onOpenFocus}
+                    backgroundColor={palette.surface} pressedBackgroundColor={palette.surfaceInteractive}
+                    style={[styles.emptyAction, { borderColor: palette.brand.primaryBorder }]}>
                     <Text style={{ color: palette.brand.primary, fontFamily: FONTS.uiBold }}>{t('Odak ekranını aç', 'Open Focus')}</Text>
-                  </Pressable>
+                  </TactilePressable>
                 ) : null}
               </View>
             ) : null}
             {isPro ? (
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSessions }}
+              <View>
+              <TactilePressable accessibilityRole="button" accessibilityState={{ expanded: showSessions }} aria-expanded={showSessions}
                 onPress={() => { void triggerSelectHaptic(settings.hapticsEnabled); setShowSessions((value) => !value); }}
-                style={({ pressed }) => [styles.sessionsToggle, {
-                  backgroundColor: pressed ? palette.surfaceInteractive : palette.bgSecondary, borderColor: palette.borderSubtle,
-                }]}>
+                sink={0.012} backgroundColor={palette.bgSecondary} pressedBackgroundColor={palette.surfaceInteractive}
+                style={[styles.sessionsToggle, { borderColor: palette.borderSubtle }]}>
                 <Text style={{ color: palette.ink, fontFamily: FONTS.uiSemiBold }}>
                   {t('Son oturumlar', 'Recent Sessions')}{entries.length ? ` · ${entries.length}` : ''}
                 </Text>
-                <Text aria-hidden style={{ color: palette.inkMuted, fontSize: 17 }}>{showSessions ? '−' : '+'}</Text>
-              </Pressable>
-            ) : null}
-            {!showSessions || !isPro ? null : visibleEntries.length === 0 ? (
+                <DisclosureGlyph open={showSessions} color={palette.inkMuted} />
+              </TactilePressable>
+              <Collapsible open={showSessions} style={styles.sessionsBody}>
+            {visibleEntries.length === 0 ? (
               <View
                 style={[
                   styles.emptyWell,
@@ -410,6 +419,9 @@ export function FocusInsightsCard({
                 })}
               </View>
             )}
+              </Collapsible>
+              </View>
+            ) : null}
         {!isPro ? (
           <View
             style={[
@@ -480,6 +492,7 @@ const styles = StyleSheet.create({
     minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderRadius: RADIUS.md,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
   },
+  sessionsBody: { paddingTop: 8 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -492,7 +505,7 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   eyebrow: {
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1.1,
   },
   metaHint: {
@@ -505,7 +518,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   streakText: {
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.2,
   },
   segmentOuter: {
@@ -556,7 +569,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   summaryCopy: { flexShrink: 1, minWidth: 0, gap: 3 },
-  emptyAction: { minHeight: 44, alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 12,
+  emptyAction: { minHeight: 44, alignSelf: 'center', marginTop: 8, paddingHorizontal: 12,
     paddingVertical: 9, justifyContent: 'center', borderWidth: 1, borderRadius: RADIUS.md },
   weeklyValue: {
     fontSize: 24,
@@ -567,7 +580,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   goalHint: {
-    fontSize: 11,
+    fontSize: 12,
   },
   hiddenChart: { display: 'none' },
   chartWell: {
@@ -588,8 +601,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   barTopLabel: {
-    fontSize: 10,
-    lineHeight: 13,
+    fontSize: 11.5,
+    lineHeight: 15,
   },
   barTrack: {
     width: '100%',

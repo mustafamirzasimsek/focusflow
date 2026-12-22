@@ -33,6 +33,7 @@ import { ProBadge } from '@/components/pro/ProBadge';
 import { DeleteAccountCard } from '@/components/profile/DeleteAccountCard';
 import { FocusInsightsCard } from '@/components/profile/FocusInsightsCard';
 import { BevelButton } from '@/components/ui/BevelBox';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -536,35 +537,29 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
             </View>
 
           <View style={styles.headerActions}>
-            <Pressable
+            <TactilePressable
               accessibilityRole="button"
               accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
               onPress={toggleThemeMode}
-              style={({ pressed }) => [
-                styles.utilityBtn,
-                {
-                  backgroundColor: pressed ? palette.surfaceInteractive : palette.surface,
-                  borderColor: palette.borderSubtle,
-                },
-              ]}
+              sink={0.08}
+              backgroundColor={palette.surface}
+              pressedBackgroundColor={palette.surfaceInteractive}
+              style={[styles.utilityBtn, { borderColor: palette.borderSubtle }]}
             >
               <ThemeConsoleIcon size={17} color={palette.ink} />
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               accessibilityRole="button"
               accessibilityLabel={t('Sistem ayarları', 'Settings')}
               onPress={openSettings}
-              style={({ pressed }) => [
-                styles.utilityBtn,
-                {
-                  backgroundColor: pressed ? palette.surfaceInteractive : palette.surface,
-                  borderColor: palette.borderSubtle,
-                },
-              ]}
+              sink={0.08}
+              backgroundColor={palette.surface}
+              pressedBackgroundColor={palette.surfaceInteractive}
+              style={[styles.utilityBtn, { borderColor: palette.borderSubtle }]}
             >
               <SettingsPixelIcon size={17} color={palette.ink} />
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
 
@@ -616,6 +611,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
           </View>
         ) : recoveringPassword ? null : !user ? (
           <View style={styles.signedOutStack}>
+            {renderTonalMetrics()}
         <View style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
           <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
@@ -636,12 +632,13 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         </View>
             {emailWebAccounts ? <EmailWebCard /> : null}
             {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
-            {renderTonalMetrics()}
             {/* A build without Supabase keys has no account server: show no sign-in form that can only fail. */}
             {!emailWebAccounts && isSupabaseConfigured ? <AuthTerminalCard /> : null}
           </View>
         ) : (
           <View style={styles.dashboard}>
+            {/* Tonal 2x2 İstatistik Karoları */}
+            {renderTonalMetrics()}
         <View style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
           <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
@@ -1122,10 +1119,6 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
               </View>
             </View>
 
-            {/* Tonal 2x2 İstatistik Karoları */}
-            {renderTonalMetrics()}
-
-
             {/* Hesap Eylemleri */}
             <View style={styles.footerActions}>
               <View style={[styles.flexBtn, shadows.card]}>
@@ -1186,7 +1179,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   mastheadEyebrow: {
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1.3,
   },
   mastheadTitle: {
@@ -1221,7 +1214,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   proEyebrowHint: {
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 0.9,
   },
   proTitle: {
@@ -1332,7 +1325,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   syncText: {
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 0.4,
   },
   blockSection: {
@@ -1345,7 +1338,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   sectionEyebrow: {
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1.1,
   },
   sectionMeta: {
@@ -1417,7 +1410,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   goalDoneTagText: {
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: 0.6,
   },
   goalControls: {
