@@ -3,7 +3,7 @@ const lit = (p) => p.js(`document.querySelectorAll('[data-testid=precision-dial-
 async function toFocus(p) { await p.tap('Bu görevde Pomodoro'); await p.run(1800); }
 // 25 minutes pass in `frames` frames; the app's own motion keeps its real speed.
 async function lapse(p, report, label, frames) {
-  const left = await p.js(`(()=>{const m=document.body.innerText.match(/(\\d\\d):(\\d\\d)/);return m?+m[1]*60+ +m[2]:1500})()`);
+  const left = 1500 - 1.2;
   p.mark('lapse'); let last = await lit(p); const cross = [];
   for (let i = 0; i < frames; i++) { await p.step(left * 1000 / frames); const n = await lit(p); if (n !== last) { cross.push([i, n]); last = n; } }
   report.marks[label + '-cross'] = cross; p.mark('lapse-end');
@@ -19,7 +19,7 @@ export default {
   },
   async kadran(open, report) {
     const p = await open({ dpr: 6 }); await toFocus(p);
-    const r = await p.rect('[data-testid=precision-focus-dial]'); report.dial = r;
+    const r = await p.js(`(()=>{const r=[...document.querySelectorAll('[data-testid=precision-focus-dial]')].map(e=>e.getBoundingClientRect()).filter(r=>r.width>100&&r.left>=0&&r.right<=390)[0];return{x:r.left,y:r.top,width:r.width,height:r.height}})()`); report.dial = r;
     const m = 14, clip = { x: Math.floor(r.x - m), y: Math.floor(r.y - m), width: Math.ceil(r.width + 2 * m), height: Math.ceil(r.height + 2 * m) }; report.clip = clip;
     p.start('kadran', clip); await p.run(300); await p.tap('Sayacı başlat', { hold: 8 }); await p.run(1200); await lapse(p, report, 'kadran', 420); await p.stop();
   },
