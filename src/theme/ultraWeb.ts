@@ -241,7 +241,7 @@ ${L} ${sur} {
 ${L} ${floats} {--ulg-elevation:var(--ulg-shadow-float);}
 ${L} [data-ultra-surface="dock"] {--ulg-tint:rgb(236 244 255 / .80);}
 ${L} [data-ultra-surface="modal"] {--ulg-tint:rgb(242 247 255 / .95);}
-${L} ${pill} {--ulg-tint:rgb(240 246 255 / .82);--ulg-elevation:0 8px 14px -11px rgba(34,62,122,.55);}
+${L} ${pill} {--ulg-tint:rgb(240 246 255 / .82);--ulg-elevation:0 0 0 1px rgba(70,104,164,.22),0 8px 14px -11px rgba(34,62,122,.55);}
 ${L} [data-ultra-surface="recessed"] {--ulg-tint:rgb(226 236 251 / .62);--ulg-elevation:0 0 0 0 transparent;}
 ${L} [data-ultra-surface="indicator"] {
   --ulg-tint:rgb(255 255 255 / .92);

@@ -165,7 +165,7 @@ export function SlotFilterBar({
             trailing: count > 0 ? (
               <RollingText silent value={String(count)} height={16}
                 textStyle={[styles.tabCount, NUMERIC_TEXT_STYLE, {
-                  color: selectedStatus === tab.id ? palette.brand.primary : palette.inkMuted, fontFamily: FONTS.numeric,
+                  color: selectedStatus !== tab.id ? palette.inkMuted : palette.isDark ? palette.brand.primaryMuted : palette.brand.primary, fontFamily: FONTS.numeric,
                 }]} />
             ) : null,
           };

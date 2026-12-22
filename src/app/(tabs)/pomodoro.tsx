@@ -40,6 +40,7 @@ import {
 import { ModuleBadge } from '@/components/icons/ModuleBadge';
 import { FocusCompleteModal } from '@/components/pomodoro/FocusCompleteModal';
 import { DialCrown } from '@/components/pomodoro/DialCrown';
+import type { DialSpot } from '@/components/pomodoro/DialFlight';
 import { FocusDial } from '@/components/pomodoro/FocusDial';
 import { fitDial, windedSegments } from '@/utils/dialSteps';
 import { WIND_UP_MS } from '@/utils/dialTurn';
@@ -154,7 +155,7 @@ export default function PomodoroScreen({
   const ultra = isUltraTheme(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
   const seeThrough = settings.liquidGlass || ultra;
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const dialSize = fitDial(windowHeight, liquidWeb);
   const digitScale = dialSize / 224;
   const material = useMaterial();
@@ -251,6 +252,27 @@ export default function PomodoroScreen({
   const [customError, setCustomError] = useState(false);
   const customInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
+  // Tur bitince kadran buradan kalkıp bitiş penceresine uçar; pencere kapanınca yerine döner.
+  const dialNode = useRef<React.ComponentRef<typeof View> | null>(null);
+  const holdDial = useCallback((node: React.ComponentRef<typeof View> | null) => {
+    dialNode.current = node;
+    dialAnchor(node);
+  }, [dialAnchor]);
+  const dialSeat = useSharedValue(1);
+  const findDial = useCallback((found: (spot: DialSpot | null) => void) => {
+    if (!isFocusTabActive || instrumentMode !== 'pomodoro' || !dialNode.current) { found(null); return; }
+    dialNode.current.measureInWindow((x, y, width, height) => {
+      const spot = { x: x + width / 2, y: y + height / 2, size: width };
+      const seen = width > 0 && spot.x > 0 && spot.x < windowWidth && spot.y > 0 && spot.y < windowHeight;
+      found(seen ? spot : null);
+    });
+  }, [instrumentMode, isFocusTabActive, windowHeight, windowWidth]);
+  const liftDial = useCallback(() => { dialSeat.set(0); }, [dialSeat]);
+  useEffect(() => {
+    if (completedSessionPrompt) return;
+    dialSeat.set(reducedMotion ? 1 : withTiming(1, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.enter }));
+  }, [completedSessionPrompt, dialSeat, reducedMotion]);
+
   const instrumentArrival = useSharedValue(1);
   const modeRef = useRef<FocusInstrumentMode>('pomodoro');
   const selectInstrument = useCallback((next: FocusInstrumentMode, feedback = true) => {
@@ -324,6 +346,7 @@ export default function PomodoroScreen({
   }, [customEditorOpen]);
 
   const dialPulseStyle = useAnimatedStyle(() => ({
+    opacity: dialSeat.get(),
     transform: [
       {
         scale: reducedMotion
@@ -703,7 +726,7 @@ export default function PomodoroScreen({
               ]}
             >
               {settings.crtEnabled && <ScreenTexture display={display} radius={insetRadius('lg', 6)} />}
-              <View ref={dialAnchor} collapsable={false} style={[styles.dialContainer, { width: dialSize, height: dialSize }]}>
+              <View ref={holdDial} collapsable={false} style={[styles.dialContainer, { width: dialSize, height: dialSize }]}>
                 {/* Çalışırken sade, neon parıltısız hassas çevre halkası */}
                 <Animated.View
                   pointerEvents="none"
@@ -1076,6 +1099,8 @@ export default function PomodoroScreen({
           onDismiss={dismissCompletedSessionPrompt}
           onStartBreak={startBreakFromPrompt}
           onCompleteLinkedTodo={(id) => toggleTodo(id, true)}
+          findDial={findDial}
+          onDialLift={liftDial}
         />
       </SafeAreaView>
     </View>

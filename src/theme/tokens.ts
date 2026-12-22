@@ -376,7 +376,7 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     brand: BRAND_ACCENT.ultraLight, primary: BRAND_ACCENT.ultraLight.primary,
     primarySoft: BRAND_ACCENT.ultraLight.primarySoft, primaryText: BRAND_ACCENT.ultraLight.onPrimary,
     crtLine: 'transparent', scrim: 'rgba(32,49,82,.38)',
-    display: { face: 'rgba(255, 255, 255, 0.42)', ink: '#14233D', idle: '#3C5680', glow: 'transparent', texture: 'none' },
+    display: { face: 'rgba(196, 213, 238, 0.55)', ink: '#14233D', idle: '#3C5680', glow: 'transparent', texture: 'none' },
     ambient: ['#B9C6FA', '#A9E2F0', '#E0C8F6'], shade: '28, 52, 96',
   },
 };

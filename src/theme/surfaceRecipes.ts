@@ -93,14 +93,18 @@ export function surfaceRecipes(finish: Finish, dark: boolean, shadeRgb: string):
     };
   }
   const strong = finish === 'ultra' ? 1.25 : 1;
+  // Ultra kesme camdır: ışığa bakan kenar parlar, karşı kenar ışığı renklerine ayırır.
+  const cut = finish !== 'ultra' ? '' : dark
+    ? `inset 1px 1px 0px ${white(0.3)}, inset -1px -1px 0px rgba(178, 196, 255, 0.24), `
+    : 'inset -1px -1px 0px rgba(142, 150, 226, 0.34), ';
   return dark ? {
     card: {
       light: `linear-gradient(160deg, ${white(0.13 * strong)} 0%, ${white(0.025)} 36%, ${white(0.05)} 100%)`,
-      shadow: `inset 0px 1px 0px ${white(0.26 * strong)}, inset 0px 0px 0px 1px ${white(0.045)}, 0px 22px 38px -22px ${shade(0.95)}`,
+      shadow: `${cut}inset 0px 1px 0px ${white(0.26 * strong)}, inset 0px 0px 0px 1px ${white(0.045)}, 0px 22px 38px -22px ${shade(0.95)}`,
     },
     row: {
       light: `linear-gradient(170deg, ${white(0.09 * strong)} 0%, ${white(0.02)} 60%)`,
-      shadow: `inset 0px 1px 0px ${white(0.18 * strong)}, 0px 10px 18px -14px ${shade(0.9)}`,
+      shadow: `${cut}inset 0px 1px 0px ${white(0.18 * strong)}, 0px 10px 18px -14px ${shade(0.9)}`,
     },
     well: {
       light: `linear-gradient(180deg, ${shade(0.3)} 0%, ${shade(0.06)} 40%)`,
@@ -108,7 +112,7 @@ export function surfaceRecipes(finish: Finish, dark: boolean, shadeRgb: string):
     },
     key: {
       light: `linear-gradient(170deg, ${white(0.17)} 0%, ${white(0.05)} 60%)`,
-      shadow: `inset 0px 1px 0px ${white(0.3)}, 0px 6px 12px -8px ${shade(0.8)}`,
+      shadow: `${cut}inset 0px 1px 0px ${white(0.3)}, 0px 6px 12px -8px ${shade(0.8)}`,
     },
     accent: {
       light: `linear-gradient(170deg, ${white(0.36)} 0%, ${white(0.02)} 56%, ${shade(0.12)} 100%)`,
@@ -126,11 +130,11 @@ export function surfaceRecipes(finish: Finish, dark: boolean, shadeRgb: string):
   } : {
     card: {
       light: `linear-gradient(160deg, ${white(0.78)} 0%, ${white(0.14)} 42%, ${white(0.4)} 100%)`,
-      shadow: `inset 0px 1px 0px ${white(1)}, inset 0px 0px 0px 1px ${white(0.4)}, 0px 1px 2px ${shade(0.05)}, 0px 22px 36px -24px ${shade(0.45)}`,
+      shadow: `${cut}inset 0px 1px 0px ${white(1)}, inset 0px 0px 0px 1px ${white(0.4)}, 0px 1px 2px ${shade(0.05)}, 0px 22px 36px -24px ${shade(0.45)}`,
     },
     row: {
       light: `linear-gradient(170deg, ${white(0.7)} 0%, ${white(0.1)} 66%)`,
-      shadow: `inset 0px 1px 0px ${white(1)}, 0px 1px 2px ${shade(0.05)}, 0px 12px 20px -16px ${shade(0.4)}`,
+      shadow: `${cut}inset 0px 1px 0px ${white(1)}, 0px 1px 2px ${shade(0.05)}, 0px 12px 20px -16px ${shade(0.4)}`,
     },
     well: {
       light: `linear-gradient(180deg, ${shade(0.09)} 0%, ${shade(0.015)} 36%)`,
@@ -138,7 +142,7 @@ export function surfaceRecipes(finish: Finish, dark: boolean, shadeRgb: string):
     },
     key: {
       light: `linear-gradient(170deg, ${white(0.95)} 0%, ${white(0.3)} 70%)`,
-      shadow: `inset 0px 1px 0px ${white(1)}, 0px 1px 2px ${shade(0.08)}, 0px 7px 12px -9px ${shade(0.4)}`,
+      shadow: `${cut}inset 0px 1px 0px ${white(1)}, 0px 1px 2px ${shade(0.08)}, 0px 7px 12px -9px ${shade(0.4)}`,
     },
     accent: {
       light: `linear-gradient(170deg, ${white(0.34)} 0%, ${white(0.02)} 54%, ${shade(0.12)} 100%)`,

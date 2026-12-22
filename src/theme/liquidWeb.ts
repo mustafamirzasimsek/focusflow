@@ -58,6 +58,10 @@ export const LIQUID_WEB_CSS = `
   ${PRISM_SURFACES}[style*="--butino-optical-lens"] {
     backdrop-filter: var(--butino-optical-lens) blur(1.35px) saturate(150%);
   }
+  /* Alt çubuğun altından liste geçer: kenarda kırılır, ortada seçilir harf bırakmayacak kadar bulanıktır. */
+  [data-testid="crystal-dock"][style*="--butino-optical-lens"] {
+    backdrop-filter: var(--butino-optical-lens) blur(9px) saturate(150%);
+  }
   /* Açılan pencere kalın camdır: arkadaki yazı form alanlarına karışmaz, ışık yalnız kenarda kırılır. */
   [data-testid="crystal-settings"], [data-testid="crystal-sheet"] {
     --prism-center: rgb(var(--butino-glass-face, 255 255 255) / ${GLASS_FINISH_ALPHA.sheet});
@@ -73,6 +77,9 @@ export const LIQUID_WEB_CSS = `
   html[data-butino-glass-motion="moving"] ${PRISM_SURFACES} {
     -webkit-backdrop-filter: blur(6px) saturate(130%);
     backdrop-filter: var(--butino-optical-lens, blur(6px) saturate(130%));
+  }
+  html[data-butino-glass-motion="moving"] [data-testid="crystal-dock"][style*="--butino-optical-lens"] {
+    backdrop-filter: var(--butino-optical-lens) blur(9px) saturate(150%);
   }
   ${PRISM_SURFACES}::before {
     content: "";

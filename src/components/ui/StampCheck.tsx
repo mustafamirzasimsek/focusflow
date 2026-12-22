@@ -60,11 +60,14 @@ export function StampCheck({ checked, size = 22, motionActive = true, restBackgr
   }, [checked, fill, give, motionActive, reducedMotion, stamp]);
 
   const restEdge = palette.inkSubtle;
+  const restFill = restBackground ?? palette.bgSecondary;
   const chosen = palette.success;
   const frame = useAnimatedStyle(() => ({
     borderColor: interpolateColor(fill.get(), [0, 1], [restEdge, chosen]),
+    // Dolgu kutuya yayılınca zemin de aynı renge geçer; köşelerde eski renk kalmaz.
+    backgroundColor: interpolateColor(fill.get(), [0.5, 1], [restFill, chosen]),
     transform: [{ scale: 1 - 0.12 * give.get() }],
-  }), [chosen, restEdge]);
+  }), [chosen, restEdge, restFill]);
   const core = useAnimatedStyle(() => ({
     opacity: Math.min(1, fill.get() * 1.6),
     transform: [{ scale: interpolate(fill.get(), [0, 1], [0.35, 1]) }],
@@ -75,7 +78,7 @@ export function StampCheck({ checked, size = 22, motionActive = true, restBackgr
   }));
 
   return (
-    <Animated.View style={[styles.box, { width: size, height: size, backgroundColor: restBackground ?? palette.bgSecondary }, frame]}>
+    <Animated.View style={[styles.box, { width: size, height: size }, frame]}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.success }, core]} />
       <View style={styles.center}>
         <Animated.View style={mark}>

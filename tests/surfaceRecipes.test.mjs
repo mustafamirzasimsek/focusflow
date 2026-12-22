@@ -39,3 +39,10 @@ test('colour helpers leave named and translucent colours untouched', () => {
   assert.equal(darken('#FFFFFF', 0.5), '#808080');
   assert.equal(darken('rgba(1, 2, 3, 0.4)', 0.5), 'rgba(1, 2, 3, 0.4)');
 });
+
+test('only Ultra has a cut edge that splits the light, on the phone too', () => {
+  for (const dark of [false, true]) for (const part of ['card', 'row', 'key']) {
+    assert.match(surfaceRecipes('ultra', dark, '1, 2, 3')[part].shadow, /inset -1px -1px 0px rgba/, `${part}`);
+    assert.doesNotMatch(surfaceRecipes('glass', dark, '1, 2, 3')[part].shadow, /inset -1px -1px/, `${part}`);
+  }
+});

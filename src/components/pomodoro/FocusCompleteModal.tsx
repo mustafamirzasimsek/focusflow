@@ -1,14 +1,17 @@
-import React, { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
 import { CompletionDial } from '@/components/pomodoro/CompletionDial';
+import { DialFlight, type DialSpot } from '@/components/pomodoro/DialFlight';
 import { MotionReveal, useDialogMotion } from '@/components/ui/MotionReveal';
 import { StampCheck } from '@/components/ui/StampCheck';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+
+const HEADER_TOP = 14;
 
 export interface CompletedSessionSummary {
   minutes: number;
@@ -26,10 +29,14 @@ export interface FocusCompleteModalProps {
   onDismiss: () => void;
   onStartBreak: () => void;
   onCompleteLinkedTodo: (todoId: string) => Promise<boolean>;
+  /** Sayaç kadranının ekrandaki yeri; ekranda değilse `null`. */
+  findDial: (found: (spot: DialSpot | null) => void) => void;
+  /** Kadran yerinden kalktı: sayaçtaki kopyası gizlenir. */
+  onDialLift: () => void;
 }
 
 function FocusCompleteContent({
-  summary, onDismiss, onStartBreak, onCompleteLinkedTodo,
+  summary, onDismiss, onStartBreak, onCompleteLinkedTodo, findDial, onDialLift,
   motion,
 }: Omit<FocusCompleteModalProps, 'summary'> & {
   summary: CompletedSessionSummary;
@@ -38,6 +45,26 @@ function FocusCompleteContent({
   const { palette: p } = useAppTheme();
   const { t } = useI18n();
   const { height } = useWindowDimensions();
+  const dialSize = Math.min(148, Math.max(104, Math.round(height * 0.18)));
+  const looking = useRef(false);
+  // Kadran sayaçtan pencereye uçar: önce yeri bulunur, uçuş bitince pencerenin kadranı devralır.
+  const [flight, setFlight] = useState<{ from: DialSpot; to: DialSpot } | 'waiting' | 'done'>(motion.reducedMotion ? 'done' : 'waiting');
+  const land = useCallback(() => setFlight('done'), []);
+  const prepareFlight = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    if (looking.current || flight !== 'waiting') return;
+    looking.current = true;
+    findDial((from) => {
+      if (!from) { land(); return; }
+      setFlight((now) => now !== 'waiting' ? now : { from, to: { x: layout.x + layout.width / 2, y: layout.y + 1 + SPACING.xl + HEADER_TOP + dialSize / 2, size: dialSize } });
+      onDialLift();
+    });
+  };
+  // Yer bulunamazsa kadran beklemeden pencerede belirir.
+  useEffect(() => {
+    if (flight !== 'waiting') return;
+    const timer = setTimeout(land, 350);
+    return () => clearTimeout(timer);
+  }, [flight, land]);
   const [completed, setCompleted] = useState(summary.todoAlreadyCompleted);
   const [taskStatus, setTaskStatus] = useState<'idle' | 'saving' | 'error'>('idle');
   const submitting = useRef(false);
@@ -73,12 +100,12 @@ function FocusCompleteContent({
           accessibilityLabel={t('Kapanış penceresini kapat', 'Close completion modal')}
           onPress={onDismiss} style={StyleSheet.absoluteFill} />
 
-        <Animated.View accessibilityViewIsModal style={[styles.dialogWrap, THEME_SHADOWS[p.mode].floating, motion.panel]}>
+        <Animated.View accessibilityViewIsModal onLayout={prepareFlight} style={[styles.dialogWrap, THEME_SHADOWS[p.mode].floating, motion.panel]}>
           <BevelBox variant="elevated" backgroundColor={p.surfaceElevated} style={{ borderColor: p.borderSubtle }}>
             <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(230, height * 0.87) }}
               contentContainerStyle={styles.inner}>
               <View style={styles.header}>
-                <CompletionDial size={Math.min(148, Math.max(104, Math.round(height * 0.18)))} />
+                <CompletionDial size={dialSize} held={flight !== 'done'} />
                 <Text accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
                   {t('Odak turu tamamlandı', 'Focus session complete')}
                 </Text>
@@ -142,6 +169,7 @@ function FocusCompleteContent({
             </ScrollView>
           </BevelBox>
         </Animated.View>
+        {typeof flight === 'object' && <DialFlight from={flight.from} to={flight.to} onLand={land} />}
       </View>
     </Modal>
   );
@@ -160,7 +188,7 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.lg },
   dialogWrap: { width: '100%', maxWidth: 430 },
   inner: { padding: SPACING.xl, gap: SPACING.lg },
-  header: { alignItems: 'center', gap: 14, paddingTop: 14 },
+  header: { alignItems: 'center', gap: 14, paddingTop: HEADER_TOP },
   title: { fontSize: 21, lineHeight: 27, fontWeight: '700', textAlign: 'center' },
   summary: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.md, gap: SPACING.md },
   metrics: { gap: 3 },

@@ -54,6 +54,13 @@ import type { MemoryStats } from '@/utils/todoHelpers';
 import { openPrivacyNotice } from '@/utils/legalLinks';
 import { getWebPomodoroNotifications, requestWebPomodoroNotifications } from '@/utils/webPomodoroAlert';
 
+/** Seçicideki sıra: iki temel tema, ardından Ultra, sonra renkler. Kayıtlı tema kimlikleri değişmez. */
+const THEME_SHELF: readonly ThemeMode[] = [
+  ...THEME_MODES.slice(0, 2),
+  ...THEME_MODES.filter((mode) => isUltraTheme(mode)),
+  ...THEME_MODES.slice(2).filter((mode) => !isUltraTheme(mode)),
+];
+
 type Section = 'appearance' | 'language' | 'experience' | 'data';
 
 function WebPomodoroNotificationSetting() {
@@ -249,7 +256,7 @@ export function SettingsModal({
     subtitle: string;
     preview: (typeof PALETTES)[ThemeMode];
     isProTheme: boolean;
-  }[] = THEME_MODES.map((mode) => {
+  }[] = THEME_SHELF.map((mode) => {
     const display = getThemeDisplay(mode, lang);
     return {
       mode,

@@ -38,12 +38,13 @@ export default async (sceneAll) => {
     });
     if (deep) await scene(`run-${id}`, { theme, glass, path: '/pomodoro', timer: midTimer }, async (p) => { await p.sleep(1800); await p.still(`${id}-8running`); });
     if (deep) await scene(`done-${id}`, { theme, glass, path: '/pomodoro', timer: doneTimer }, async (p) => {
-      const film = ['klasik', 'ultra-liquid'].includes(id);
+      const film = ['klasik', 'ultra-liquid', 'ultra-liquid-light'].includes(id);
       const act = async () => { await p.sleep(4700); };
       if (film) await p.record(`done-${id}`, act); else await act();
       await p.still(`${id}-9done`);
     });
   }
+  await scene('done-elsewhere', { theme: 'klasik', timer: doneTimer }, async (p) => { await p.sleep(5600); await p.still('done-elsewhere'); });
   for (const hour of [7, 12, 18.5]) for (const theme of ['ultra-liquid', 'ultra-liquid-light']) await scene(`sky-${theme}-${hour}`, { theme, hour }, async (p) => {
     await p.still(`sky-${theme}-${String(hour).replace('.', '_')}`);
   });

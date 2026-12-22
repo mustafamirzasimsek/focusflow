@@ -49,7 +49,11 @@ const Rays = React.memo(function Rays({ size, colors }: { size: number; colors: 
  * Biten turun anı. Kadran sayaçtaki gibi dolu başlar; ışık son bir tur atar, geçtiği dilimler tamamlandı
  * rengine döner, tur kapanınca onay işareti damga gibi iner. Ultra'da o anda ışık renklerine ayrılıp dağılır.
  */
-export function CompletionDial({ size }: { size: number }) {
+export function CompletionDial({ size, held = false }: {
+  size: number;
+  /** Sayacın kadranı buraya uçarken bekler; konunca aynı yerden devam eder. */
+  held?: boolean;
+}) {
   const { palette } = useAppTheme();
   const { reducedMotion } = useMotionPreference();
   const prism = isUltraTheme(palette.mode);
@@ -69,10 +73,10 @@ export function CompletionDial({ size }: { size: number }) {
   const trail = useMemo(() => prism ? prismTrail(isDark) : [isDark ? '#FFFFFF' : '#35C78C', success], [isDark, prism, success]);
 
   useEffect(() => {
-    if (full) return;
+    if (full || held) return;
     const timer = setTimeout(() => setStep((current) => current + 1), step === 0 ? START_MS : STEP_MS);
     return () => clearTimeout(timer);
-  }, [full, step]);
+  }, [full, held, step]);
 
   useEffect(() => {
     if (!full) return;
@@ -91,16 +95,13 @@ export function CompletionDial({ size }: { size: number }) {
   const face = useAnimatedStyle(() => ({ opacity: Math.min(1, stamp.get()) }));
   const flare = useAnimatedStyle(() => ({
     opacity: interpolate(burst.get(), [0, 0.05, 0.35, 1], [0, prism ? 1 : 0.85, prism ? 0.8 : 0.6, 0]),
-    transform: [
-      { scale: prism ? 0.72 + burst.get() * 0.5 : 1 + burst.get() * 0.34 },
-      { rotate: `${prism ? burst.get() * 9 : 0}deg` },
-    ],
+    transform: [{ scale: prism ? 0.72 + burst.get() * 0.5 : 1 + burst.get() * 0.34 }],
   }), [prism]);
   const core = size * 0.56;
   const spread = size * 2;
 
   return (
-    <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size }}>
+    <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, opacity: held ? 0 : 1 }}>
       {full && !reducedMotion && (
         <Animated.View pointerEvents="none" style={[
           prism ? { position: 'absolute', left: -size / 2, top: -size / 2, width: spread, height: spread } : StyleSheet.absoluteFill,
@@ -117,7 +118,7 @@ export function CompletionDial({ size }: { size: number }) {
         </View>
       )}
       <View style={styles.center}>
-        <Animated.View style={[{ width: core, height: core, borderRadius: core / 2, backgroundColor: prism ? (isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.7)') : palette.successSoft }, styles.core, face]} />
+        <Animated.View style={[{ width: core, height: core, borderRadius: core / 2, backgroundColor: prism ? (isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(46, 80, 142, 0.1)') : palette.successSoft }, styles.core, face]} />
         <Animated.View style={[styles.mark, mark]}>
           <CheckPixelIcon size={Math.round(size * 0.3)} color={prism ? palette.ink : success} />
         </Animated.View>

@@ -55,7 +55,7 @@ export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings
   const panel = useAnimatedStyle(() => {
     const value = reducedMotion ? 1 : progress.get();
     return {
-      opacity: settingsTreatment ? interpolate(value, [0, 0.55, 1], [0, 0.83, 1]) : interpolate(value, [0, 1], [0.45, 1]),
+      opacity: settingsTreatment ? interpolate(value, [0, 0.55, 1], [0, 0.83, 1]) : interpolate(value, [0, 0.4, 1], [0, 1, 1]),
       transform: [
         { translateY: interpolate(value, [0, 1], [settingsTreatment ? 25 : 18, 0]) },
         { scale: interpolate(value, [0, 1], [settingsTreatment ? 0.977 : 0.986, 1]) },
