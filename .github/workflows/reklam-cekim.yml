@@ -30,7 +30,6 @@ jobs:
         run: |
           npx expo export --platform web --output-dir ../dist
           git rev-parse HEAD > ../dist/APP_COMMIT
-          mkdir -p ../dist/_fonts && cp node_modules/@expo-google-fonts/{ibm-plex-mono,pixelify-sans}/*/*.ttf ../dist/_fonts/ && cp node_modules/@expo-google-fonts/pixelify-sans/LICENSE* ../dist/_fonts/ || true
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist, retention-days: 3 }
   film:
@@ -52,6 +51,9 @@ jobs:
           (sudo apt-get install -y -q ffmpeg fonts-roboto || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-roboto)) > /tmp/apt.txt 2>&1; fc-match Roboto
           mkdir -p out; timeout 900 node ad/reklam/film.mjs dist out '${{ matrix.scene }}' || echo "RESULT ${{ matrix.scene }} failed"
           ls -la out
-      - uses: actions/upload-artifact@v4
+      - name: Clips as text
         if: always()
-        with: { name: 'clip-${{ matrix.scene }}', path: out, retention-days: 3 }
+        run: |
+          echo "===PACK-BEGIN==="
+          tar cf - -C out . | base64 -w 6000
+          echo "===PACK-END==="

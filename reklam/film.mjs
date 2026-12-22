@@ -88,7 +88,7 @@ let auto=nSI(()=>{if(!busy){busy=true;step(16,16).finally(()=>busy=false)}},8);w
 
 const report = { name, errors: [], taps: [], marks: {}, frames: 0 };
 async function open({ dpr = 3, path = '/', ...options } = {}) {
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank', width: W, height: H });
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const cdp = (method, params) => send(method, params, sessionId);
   listeners.add((m) => {
@@ -127,7 +127,7 @@ async function open({ dpr = 3, path = '/', ...options } = {}) {
     async run(ms) { for (let i = 0; i < Math.round(ms / DT); i++) await p.step(); },
     mark(label) { if (rec) (report.marks[rec.label] ??= []).push([label, rec.n]); },
     start(label, clip, alpha = false) {
-      const ff = spawn('ffmpeg', alpha ? ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', '-c:v', 'png', '-pix_fmt', 'rgba', join(out, label + '.mov')] : ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '9', '-pix_fmt', 'yuv444p',
+      const ff = spawn('ffmpeg', alpha ? ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', '-c:v', 'png', '-pix_fmt', 'rgba', join(out, label + '.mov')] : ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '12', '-pix_fmt', 'yuv444p',
         '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv444p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', join(out, label + '.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
       rec = { label, clip, ff, n: 0, done: new Promise((r) => ff.on('close', r)) };
     },

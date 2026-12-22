@@ -48,8 +48,16 @@ export default {
   },
   async temalar(open, report) {
     for (const [theme, glass] of [['klasik', false], ['bios', false], ['amber', false], ['sage', false], ['lilac', false], ['peach', false], ['rose', false], ['liquid', true], ['ultra-liquid', false], ['ultra-liquid-light', false]]) {
-      try { const p = await open({ theme, glass, path: '/pomodoro', timer: running(625) }); await p.run(900); await new Promise((r) => setTimeout(r, 1500)); await p.run(200); await p.still('tema-' + theme); } catch (e) { report.errors.push(theme + ' ' + e); }
+      try { const p = await open({ theme, glass, path: '/pomodoro', timer: running(625) }); await p.run(900); await new Promise((r) => setTimeout(r, 1500)); await p.run(200); await p.still('tema-' + theme); await p.tap('Liste sekmesi'); await p.run(1200); await p.still('liste-' + theme); } catch (e) { report.errors.push(theme + ' ' + e); }
     }
+  },
+  async kronometre(open) {
+    const p = await open(); await p.tap('Odak sekmesi'); await p.run(900); p.start('kronometre'); await p.run(300); await p.tap('Kronometre', { hold: 5 }); await p.run(700); await p.tap('Başlat', { hold: 6 });
+    for (let i = 0; i < 3; i++) { await p.run(900 + i * 130); await p.tap('Tur kaydet', { hold: 5 }); } await p.run(900); await p.stop();
+  },
+  async sayimacik(open) {
+    const p = await open(); await p.tap('Geri Sayım sekmesi'); await p.run(1500); p.start('sayim-acik'); await p.run(600);
+    for (let i = 0; i < 150; i++) await p.step(12 * 60000); await p.run(900); await p.stop();
   },
   async temagecis(open) {
     const p = await open({ path: '/pomodoro', timer: running(625) }); await p.run(900); p.start('tema-gecis'); await p.run(300);
