@@ -3,7 +3,7 @@
     "name": "Butino",
     "slug": "butino",
     "scheme": "butino",
-    "version": "2.0.2",
+    "version": "2.1.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

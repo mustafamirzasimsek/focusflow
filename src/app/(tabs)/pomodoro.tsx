@@ -13,6 +13,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, {
@@ -40,6 +41,7 @@ import {
 import { ModuleBadge } from '@/components/icons/ModuleBadge';
 import { FocusCompleteModal } from '@/components/pomodoro/FocusCompleteModal';
 import { FocusDial } from '@/components/pomodoro/FocusDial';
+import { fitDial } from '@/utils/dialSteps';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
 import { MaterialEdge } from '@/components/ui/MaterialEdge';
 import type { FlightNode } from '@/components/nav/FocusTaskFlight';
@@ -120,7 +122,6 @@ const PHASE_TABS: {
   },
 ];
 
-const DIAL_SIZE = 224;
 
 type FocusInstrumentMode = 'pomodoro' | 'stopwatch';
 
@@ -145,6 +146,9 @@ export default function PomodoroScreen({
   const { palette, lightPalette, darkPalette, settings, themeProgress, toggleThemeMode } = useAppTheme();
   const ultra = isUltraTheme(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
+  const { height: windowHeight } = useWindowDimensions();
+  const dialSize = fitDial(windowHeight, liquidWeb);
+  const digitScale = dialSize / 224;
   const matte = !settings.liquidGlass && !ultra;
   const modeAnchor = useTourAnchor('focus-mode');
   const watchAnchor = useTourAnchor('stopwatch');
@@ -635,12 +639,13 @@ export default function PomodoroScreen({
                 },
               ]}
             >
-              <View ref={dialAnchor} collapsable={false} style={styles.dialContainer}>
+              <View ref={dialAnchor} collapsable={false} style={[styles.dialContainer, { width: dialSize, height: dialSize }]}>
                 {/* Çalışırken sade, neon parıltısız hassas çevre halkası */}
                 <Animated.View
                   pointerEvents="none"
                   style={[
                     styles.dialPerimeterRing,
+                    { width: dialSize - 8, height: dialSize - 8, borderRadius: (dialSize - 8) / 2 },
                     dialPerimeterStyle,
                     { borderColor: phaseAccent },
                   ]}
@@ -648,7 +653,7 @@ export default function PomodoroScreen({
 
                 <Animated.View style={[styles.dialRingWrap, dialPulseStyle]}>
                   <FocusDial
-                    size={DIAL_SIZE}
+                    size={dialSize}
                     progressRatio={dialProgress}
                     running={isRunning}
                     activeColor={phaseAccent}
@@ -679,11 +684,12 @@ export default function PomodoroScreen({
                   <RollingText
                     value={formattedTime}
                     still={isRunning || !isFocusTabActive}
-                    height={isLongDuration ? 42 : 54}
+                    height={Math.round((isLongDuration ? 42 : 54) * digitScale)}
                     textStyle={[
                       styles.clockDigits,
                       NUMERIC_TEXT_STYLE,
                       isLongDuration ? styles.clockDigitsCompact : null,
+                      { fontSize: Math.round((isLongDuration ? 36 : 48) * digitScale) },
                       { color: isRunning ? phaseAccent : palette.ink, fontFamily: FONTS.numericBold },
                     ]}
                   />
@@ -1081,17 +1087,12 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   dialContainer: {
-    width: DIAL_SIZE,
-    height: DIAL_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   dialPerimeterRing: {
     position: 'absolute',
-    width: DIAL_SIZE - 8,
-    height: DIAL_SIZE - 8,
-    borderRadius: (DIAL_SIZE - 8) / 2,
     borderWidth: 1,
     backgroundColor: 'transparent',
   },
@@ -1112,13 +1113,9 @@ const styles = StyleSheet.create({
     opacity: 0.72,
   },
   clockDigits: {
-    fontSize: 48,
-    lineHeight: 54,
     letterSpacing: 1,
   },
   clockDigitsCompact: {
-    fontSize: 36,
-    lineHeight: 42,
     letterSpacing: 0.5,
   },
   statusTag: {
@@ -1146,14 +1143,18 @@ const styles = StyleSheet.create({
   },
   customInputBox: {
     flex: 1,
+    minWidth: 0,
     borderWidth: 1.5,
     borderRadius: RADIUS.md,
-    paddingHorizontal: 11,
     justifyContent: 'center',
   },
   customInput: {
-    fontSize: 15,
+    width: '100%',
+    minHeight: MIN_TOUCH_TARGET - 3,
+    borderRadius: RADIUS.md - 1,
+    fontSize: 16,
     lineHeight: 20,
+    paddingHorizontal: 11,
     paddingVertical: 6,
     letterSpacing: 0.5,
     outlineWidth: 0,

@@ -14,3 +14,15 @@ export function nextDialStep(shown: number, target: number): number {
   if (Math.abs(gap) <= 1) return target;
   return shown + Math.sign(gap) * Math.max(1, Math.ceil(Math.abs(gap) / 14));
 }
+
+const DIAL_MAX = 224;
+const DIAL_MIN = 156;
+
+/**
+ * Kadran, odak ekranının geri kalanına yer bırakacak kadar büyür. Kısa ekranda küçülür; Başlat ve
+ * altındaki satır kadranın arkasında kalmaz. Yüzen alt çubuk ekrandan biraz daha yer alır.
+ */
+export function fitDial(windowHeight: number, floatingDock: boolean): number {
+  const missing = Math.max(0, (floatingDock ? 876 : 836) - windowHeight);
+  return Math.max(DIAL_MIN, Math.min(DIAL_MAX, DIAL_MAX - missing));
+}

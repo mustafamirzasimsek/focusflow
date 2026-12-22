@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rollDirection, toRollingSlots } from '../src/utils/rollingText.ts';
 import { planListMotion, sameOrder } from '../src/utils/listMotion.ts';
-import { DIAL_SEGMENTS, litSegments, nextDialStep } from '../src/utils/dialSteps.ts';
+import { DIAL_SEGMENTS, fitDial, litSegments, nextDialStep } from '../src/utils/dialSteps.ts';
 
 test('rolling digits keep their place when a number gains a digit', () => {
   const key = (text, char) => toRollingSlots(text).find((slot) => slot.char === char).key;
@@ -66,5 +66,19 @@ test('dial steps always reach the target quickly in both directions', () => {
       }
       assert.ok(steps <= DIAL_SEGMENTS, `${from} -> ${to} took ${steps} steps`);
     }
+  }
+});
+
+test('dial shrinks on short screens, never below a readable size, and never grows past the design size', () => {
+  assert.equal(fitDial(932, false), 224);
+  assert.equal(fitDial(844, false), 224);
+  assert.ok(fitDial(844, true) < 224);
+  assert.equal(fitDial(667, false), 156);
+  assert.equal(fitDial(0, true), 156);
+  let previous = 0;
+  for (let height = 560; height <= 1000; height += 20) {
+    const size = fitDial(height, false);
+    assert.ok(size >= previous);
+    previous = size;
   }
 });

@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { rollDirection, toRollingSlots } from '@/utils/rollingText';
 
-function Glyph({ char, direction, height, style, still }: {
+function Glyph({ char, direction, lineHeight, height, style, still }: {
   char: string;
   direction: 1 | -1;
+  lineHeight: number;
   height: number;
   style: StyleProp<TextStyle>;
   still: boolean;
@@ -35,11 +36,11 @@ function Glyph({ char, direction, height, style, still }: {
   return (
     <View style={[styles.window, { height }]}>
       <Animated.View style={incoming}>
-        <Text style={[style, { lineHeight: height }]}>{char}</Text>
+        <Text style={[style, { lineHeight }]}>{char}</Text>
       </Animated.View>
       {previous !== '' && !still ? (
         <Animated.View style={[styles.outgoing, outgoing]}>
-          <Text style={[style, { lineHeight: height }]}>{previous}</Text>
+          <Text style={[style, { lineHeight }]}>{previous}</Text>
         </Animated.View>
       ) : null}
     </View>
@@ -60,12 +61,15 @@ export function RollingText({ value, height, textStyle, style, still = false, te
   testID?: string;
 }) {
   const { reducedMotion } = useMotionPreference();
+  // Sistem yazı boyutu satır yüksekliğini büyütür; pencere de aynı oranda büyür, basamak kesilmez.
+  const { fontScale } = useWindowDimensions();
   const [track, setTrack] = useState<{ value: string; direction: 1 | -1 }>({ value, direction: 1 });
   if (track.value !== value) setTrack({ value, direction: rollDirection(track.value, value) });
   return (
     <View accessible accessibilityLabel={value} testID={testID} style={[styles.row, style]}>
       {toRollingSlots(value).map((slot) => (
-        <Glyph key={slot.key} char={slot.char} direction={track.direction} height={height} style={textStyle}
+        <Glyph key={slot.key} char={slot.char} direction={track.direction}
+          lineHeight={height} height={height * fontScale} style={textStyle}
           still={still || reducedMotion} />
       ))}
     </View>

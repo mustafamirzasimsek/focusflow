@@ -79,7 +79,7 @@ export default async (scene) => {
     await p.record('count-new', async () => {
       await p.tap('Yeni geri sayım ekle', { wait: 900 }).catch(() => p.tap('Yeni ekle', { wait: 900 }));
       await p.tap('Sonraki ay', { wait: 700 }); await p.tap('Önceki ay', { wait: 700 }); await p.still('count-calendar');
-      await p.tap('Etkinlik', { wait: 500 }).catch(() => {}); await p.tap('28 Aralık', { wait: 900 }).catch(() => {});
+      await p.tap('Etkinlik', { wait: 500 }).catch(() => {}); await p.tap('24 Aralık', { wait: 900 }).catch(() => {});
     });
     await p.still('count-form'); await p.audit('count-form');
   });
@@ -104,6 +104,10 @@ export default async (scene) => {
       if (id === 'dark' || id === 'ultra') { await p.tap(tabs.count, { wait: 1000 }); await p.still('theme-' + id + '-count'); await p.tap(tabs.me, { wait: 1300 }); await p.still('theme-' + id + '-me'); }
     });
   }
+  await scene('small', {}, async (p) => {
+    await p.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true }); await p.sleep(500);
+    await p.still('small-list'); await p.tap(tabs.focus, { wait: 1000 }); await p.still('small-focus'); await p.tap(tabs.count, { wait: 1000 }); await p.still('small-count'); await p.tap('Yeni geri sayım ekle', { wait: 900 }).catch(() => p.tap('Yeni ekle', { wait: 900 })); await p.still('small-count-form');
+  });
   await scene('reduced', { reduced: true }, async (p) => {
     await p.record('reduced', async () => { await p.tap('Matematik finaline çalış', { wait: 700 }); await p.tap(tabs.focus, { wait: 700 }); await p.tap(tabs.me, { wait: 700 }); });
     await p.still();

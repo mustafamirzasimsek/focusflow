@@ -4,6 +4,34 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-22
+
+### Türkçe
+
+- **Tek hareket dili:** Açılan, kapanan ve yer değiştiren her şey aynı süre ve eğrileri kullanır. Hareketi azaltma tercihi hepsinde geçerlidir.
+- **Görev listesi:** Tamamlanan görevin kutusu damgalanır, görev yeni yerine kayar; eklenen görev yerini açarak gelir, silinen görev düğmeyle de kaydırınca olduğu gibi çıkar. Web’de satırlar artık yerinden sıçramaz.
+- **Açılır bölümler:** Alt adımlar, kategoriler, arama, görev ayrıntıları, takvim, son oturumlar ve ses denemeleri yumuşak açılır ve kapanır.
+- **Dönen sayaçlar:** Görev sayıları ve geri sayım basamakları mekanik sayaç gibi döner; yalnızca değişen basamak hareket eder.
+- **Odak kadranı:** Başlat’ta kadranı bir tur ışık dolaşır, süre değişince dilimler sırayla yanar. Biten turda kadran tamamlanır ve onay işareti iner.
+- **Alt çubuk:** Her sekmenin simgesi seçilince kendi küçük hareketini yapar.
+- **Başparmağa yakın düğmeler:** Odak kontrolleri, görev formunun ve geri sayım formunun Kaydet düğmesi hep ekranda kalır. Yeni geri sayım düğmesi, görev listesindeki gibi sağ alttadır.
+- **Daha büyük dokunma alanları:** Onay kutusu, alt adımlar, oynat, sil, süre ve faz seçimleri büyüdü; küçük yazılar okunur boya çıktı.
+- **Profil:** Özet, giriş kartının üstüne taşındı. Haftalık çubuklar sırayla yükselir.
+- **Ayarlar:** Açma kapama satırları kayan bir düğmeyle gösterilir.
+
+### English
+
+- **One motion language:** Everything that opens, closes or moves shares the same durations and curves. The reduced motion preference applies to all of it.
+- **Task list:** Completing a task stamps its box and slides it to its new place; a new task opens its own space, and the delete button now leaves the way a swipe does. Rows no longer jump on the web.
+- **Expanding sections:** Subtasks, categories, search, task details, calendar, recent sessions and sound previews open and close smoothly.
+- **Rolling counters:** Task counts and countdown digits roll like a mechanical counter; only the digit that changes moves.
+- **Focus dial:** Start sends one lap of light around the dial, and segments light in order when the duration changes. When a session ends the dial completes and the check mark lands.
+- **Dock:** Each tab icon makes its own small move when selected.
+- **Buttons near your thumb:** Focus controls and the Save button in the task and countdown forms stay on screen. The add button for countdowns sits at the bottom right, like in the task list.
+- **Larger touch areas:** Checkbox, subtasks, play, delete, duration and phase choices are bigger, and tiny labels are now a readable size.
+- **Profile:** The overview moved above the sign-in card. Weekly bars rise in order.
+- **Settings:** On/off rows show a sliding switch.
+
 ## [2.0.2] - 2026-12-17
 
 ### Türkçe

@@ -117,7 +117,6 @@ function TimerFace({ targetMs, compact, stacked, active }: {
   const values = useCountdownClock(targetMs, active);
   const { palette: p } = useAppTheme();
   const { t } = useI18n();
-  const { fontScale } = useWindowDimensions();
   const units = [
     ['days', t('Gün', 'Days'), t('gün', 'day')],
     ['hours', t('Saat', 'Hours'), t('saat', 'hour')],
@@ -137,7 +136,7 @@ function TimerFace({ targetMs, compact, stacked, active }: {
               accessibilityLabel={`${value} ${value === 1 ? singular : label.toLowerCase()}`}
               style={[styles.digitPad, stacked && styles.digitPadStacked, { backgroundColor: p.bgSecondary, borderColor: p.borderSubtle }]}>
               <View testID={`countdown-${unit}`} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <RollingText value={number} height={Math.round(size * 1.18 * fontScale)}
+                <RollingText value={number} height={Math.round(size * 1.18)}
                   textStyle={[NUMERIC_TEXT_STYLE, { color: unit === 'days' ? p.brand.primary : p.ink, fontSize: size, fontFamily: FONTS.numericBold }]} />
               </View>
               <Text aria-hidden importantForAccessibility="no" style={[styles.unit, stacked && styles.unitStacked, { color: p.inkMuted }]}>{label}</Text>
@@ -490,7 +489,9 @@ export default function CountdownScreen({
                 <Text accessibilityRole="header" style={[styles.eventTitle, { color: p.ink }]}>{active.title}</Text>
                 </MotionReveal>
                 <View ref={countdownRemainingAnchor} collapsable={false}><TimerFace targetMs={active.targetMs} compact={width < 400} stacked={stackDigits} active={isActive} /></View>
-                {onFocusFromCountdown && active.targetMs > sortTime && deleteId !== active.id ? (
+                <View>
+                {onFocusFromCountdown && active.targetMs > sortTime ? (
+                  <Collapsible open={deleteId !== active.id} style={styles.focusLinkWrap}>
                   <View style={[styles.focusLink, { borderBottomColor: p.divider }]}>
                     <View style={styles.focusLinkCopy}>
                       <Text style={[styles.focusLinkLabel, { color: p.ink, fontFamily: FONTS.uiSemiBold }]}>
@@ -505,8 +506,8 @@ export default function CountdownScreen({
                     <Action label={hasCurrentFocus ? t('Odak’a dön', 'Return to Focus') : t('Odaklan', 'Focus')}
                       primary onPress={onFocusFromCountdown} disabled={saving} />
                   </View>
+                  </Collapsible>
                 ) : null}
-                <View>
                 <View style={styles.wrap}>
                   <Action label={t('Düzenle', 'Edit')} icon="edit" onPress={() => openEdit(active)} disabled={saving} />
                   <Action label={t('Sil', 'Delete')} icon="delete" onPress={() => { setFeedback(null); setError(null); setDeleteId(active.id); }} disabled={saving} />
@@ -606,6 +607,7 @@ const styles = StyleSheet.create({
   headerMain: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', minWidth: 0, alignSelf: 'stretch' },
   headerMainStacked: { flex: 0 },
   focusLink: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 9, paddingVertical: 9, borderBottomWidth: 1 },
+  focusLinkWrap: { paddingBottom: 14 },
   focusLinkCopy: { flexGrow: 1, flexShrink: 1, flexBasis: 130, minWidth: 0, gap: 3 },
   focusLinkLabel: { fontSize: 13.5, lineHeight: 18 },
   headerAction: { maxWidth: '45%', alignItems: 'flex-end' },

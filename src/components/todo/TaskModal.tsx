@@ -55,6 +55,8 @@ interface TaskModalProps {
   onSave: (payload: TaskPayload) => Promise<boolean>;
 }
 
+const newSubtaskId = (count: number) => `sub-${Date.now()}-${count + 1}`;
+
 function TaskForm({
   visible,
   editingTodo,
@@ -185,7 +187,7 @@ function TaskForm({
     setSubtasks((prev) => [
       ...prev,
       {
-        id: `sub-${Date.now()}-${prev.length + 1}`,
+        id: newSubtaskId(prev.length),
         title: trimmed,
         done: false,
       },
@@ -220,7 +222,7 @@ function TaskForm({
       ? [
           ...keptSubtasks,
           {
-            id: `sub-${Date.now()}-${subtasks.length + 1}`,
+            id: newSubtaskId(subtasks.length),
             title: pendingSub,
             done: false,
           },
@@ -360,6 +362,7 @@ function TaskForm({
         />
       </View>
 
+      <View>
       <TactilePressable
         accessibilityRole="button"
         accessibilityState={{ expanded: detailsOpen, disabled: saving }}
@@ -641,6 +644,7 @@ function TaskForm({
 
       </View>
       </Collapsible>
+      </View>
       </ScrollView>
 
       <View style={[styles.footer, { borderTopColor: palette.borderSubtle }]}>
