@@ -133,6 +133,7 @@ async function open({ dpr = 3, path = '/', ...options } = {}) {
     },
     async stop() { const r = rec; rec = null; r.ff.stdin.end(); await r.done; },
     async tap(label, { nth = 0, hold = 6 } = {}) {
+      console.log('tap', label, report.frames);
       let b = null; for (let i = 0; i < 20 && !b; i++) { b = await find(label, nth); if (!b) await p.step(); }
       if (!b) throw new Error('not found: ' + label);
       if (rec) report.taps.push({ clip: rec.label, frame: rec.n, x: b.x, y: b.y, w: b.w, h: b.h, label });
