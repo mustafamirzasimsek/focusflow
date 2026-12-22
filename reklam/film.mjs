@@ -147,6 +147,8 @@ async function open({ dpr = 3, path = '/', ...options } = {}) {
       await touch('touchStart', x, y); for (let i = 1; i <= n; i++) { await touch('touchMove', x + dx * i / n, y + dy * i / n); await p.step(); } await touch('touchEnd'); await p.step();
     },
     async still(label, params = {}) { await js('window.__v.paint()'); const { data } = await cdp('Page.captureScreenshot', { format: 'png', ...params }); await writeFile(join(out, label + '.png'), Buffer.from(data, 'base64')); },
+    // Every labelled element on the page with its box and corner, so the edit can place things without guessing.
+    async rects(label) { (report.rects ??= {})[label] = await js(`[...document.querySelectorAll('[aria-label],[data-testid],[role=button],[role=dialog],[role=checkbox]')].map(e=>{const r=e.getBoundingClientRect();return r.width>3&&r.height>3&&r.right>0&&r.left<${W}&&r.bottom>0&&r.top<${H}&&!e.closest('[inert]')?{k:e.getAttribute('aria-label')??e.dataset.testid??e.textContent.trim().slice(0,40),id:e.dataset.testid??'',role:e.getAttribute('role')??'',b:[r.left,r.top,r.right,r.bottom].map(v=>+v.toFixed(2)),r:getComputedStyle(e).borderRadius}:null}).filter(Boolean)`); },
     rect: (sel) => js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;const r=e.getBoundingClientRect();return{x:r.left,y:r.top,width:r.width,height:r.height}})()`),
   };
   return p;

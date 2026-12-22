@@ -3,35 +3,37 @@ const lit = (p) => p.js(`document.querySelectorAll('[data-testid=precision-dial-
 async function toFocus(p) { await p.tap('Bu görevde Pomodoro'); await p.run(1800); }
 // 25 minutes pass in `frames` frames; the app's own motion keeps its real speed.
 async function lapse(p, report, label, frames) {
-  const left = 1500 - 1.2;
+  const left = 1500 - 1.2 - 5; // the last seconds are shown one by one: 00:03, 00:02, 00:01
   p.mark('lapse'); let last = await lit(p); const cross = [];
   for (let i = 0; i < frames; i++) { await p.step(left * 1000 / frames); const n = await lit(p); if (n !== last) { cross.push([i, n]); last = n; } }
+  const done = () => p.js(`/Odak turu tamamlandı/.test(document.body.innerText)`);
+  for (let i = 0; i < 60; i++) { await p.step(1000 / 3); const n = await lit(p); if (n !== last) { cross.push([frames + i, n]); last = n; } if (await done()) break; }
   report.marks[label + '-cross'] = cross; p.mark('lapse-end');
 }
 const running = (left) => `JSON.stringify({phase:'odak',presetId:'klasik',customDurations:{},cycleCount:2,focusedTodoId:'t1',endTimestamp:Date.now()+${left * 1000},pausedSeconds:null})`;
 export default {
   async odak(open, report) {
     const p = await open(); await toFocus(p);
-    p.start('odak'); await p.run(500); p.mark('press'); await p.tap('Sayacı başlat', { hold: 8 }); await p.run(1500);
-    await lapse(p, report, 'odak', 420); await p.run(2600);
+    await p.rects('hazir'); p.start('odak'); await p.run(500); p.mark('press'); await p.tap('Sayacı başlat', { hold: 8 }); await p.run(1500);
+    await p.rects('calisiyor'); await lapse(p, report, 'odak', 420); await p.run(2600); await p.rects('bitti');
     await p.tap('Görevi tamamla', { hold: 7 }).catch((e) => report.errors.push(String(e))); await p.run(1500);
     await p.tap('Şimdilik kapat').catch((e) => report.errors.push(String(e))); await p.run(700); await p.stop();
   },
   async kadran(open, report) {
     const p = await open({ dpr: 6 }); await toFocus(p);
     const r = await p.js(`(()=>{const r=[...document.querySelectorAll('[data-testid=precision-focus-dial]')].map(e=>e.getBoundingClientRect()).filter(r=>r.width>100&&r.left>=0&&r.right<=390)[0];return{x:r.left,y:r.top,width:r.width,height:r.height}})()`); report.dial = r;
-    const m = 14, clip = { x: Math.floor(r.x - m), y: Math.floor(r.y - m), width: Math.ceil(r.width + 2 * m), height: Math.ceil(r.height + 2 * m) }; report.clip = clip;
+    const m = 22, clip = { x: Math.floor(r.x - m), y: Math.floor(r.y - m), width: Math.ceil(r.width + 2 * m), height: Math.ceil(r.height + 2 * m) }; report.clip = clip;
     p.start('kadran', clip); await p.run(300); await p.tap('Sayacı başlat', { hold: 8 }); await p.run(1200); await lapse(p, report, 'kadran', 420); await p.stop();
   },
   async sayim(open) {
     const p = await open({ theme: 'bios' }); await p.tap('Geri Sayım sekmesi'); await p.run(1500);
-    p.start('sayim'); await p.run(1200); await p.tap('Odaklan', { hold: 8 }); await p.run(1100); await p.tap('Görev seç: ' + TASK, { hold: 8 }); await p.run(1500); await p.stop();
+    await p.rects('sayim'); p.start('sayim'); await p.run(1200); await p.tap('Odaklan', { hold: 8 }); await p.run(1100); await p.tap('Görev seç: ' + TASK, { hold: 8 }); await p.run(1500); await p.stop();
   },
   async liste(open) {
     let p = await open(); p.start('liste-akis'); await p.run(500); await p.tap('Bu görevde Pomodoro', { hold: 8 }); await p.run(1400); await p.stop();
-    p = await open(); p.start('liste-tamam'); await p.run(500); await p.tap(TASK, { hold: 7 }); await p.run(1700); await p.stop();
+    p = await open(); await p.rects('liste'); p.start('liste-tamam'); await p.run(500); await p.tap(TASK, { hold: 7 }); await p.run(1700); await p.rects('liste-son'); await p.stop();
   },
-  async profil(open) { const p = await open(); await p.run(300); p.start('profil'); p.probe(`[...document.querySelectorAll('[data-testid=weekly-rhythm-bar]')].map(e=>{const r=e.getBoundingClientRect();return[+r.left.toFixed(2),+r.top.toFixed(2),+r.width.toFixed(2),+r.height.toFixed(2)]})`); await p.run(200); await p.tap('Profil sekmesi', { hold: 6 }); await p.run(2600); await p.stop(); },
+  async profil(open, report) { const p = await open(); await p.run(300); p.start('profil'); p.probe(`[...document.querySelectorAll('[data-testid=weekly-rhythm-bar]')].map(e=>{const r=e.getBoundingClientRect();return[+r.left.toFixed(2),+r.top.toFixed(2),+r.width.toFixed(2),+r.height.toFixed(2)]})`); await p.run(200); await p.tap('Profil sekmesi', { hold: 6 }); await p.run(2600); await p.rects('profil'); await p.stop(); },
   async oyun(open, report) {
     const p = await open(); await p.tap('Odak sekmesi'); await p.run(900); await p.tap('2048 mola oyununu aç'); await p.run(1200);
     const board = () => p.js(`Array.from({length:16},(_,i)=>{const e=document.querySelector('[data-testid="2048-cell-'+i+'"]');return e?+(e.textContent||0):0})`);
@@ -47,16 +49,17 @@ export default {
     report.after = await board(); await p.run(400); await p.stop();
   },
   async temalar(open, report) {
-    for (const [theme, glass] of [['klasik', false], ['bios', false], ['amber', false], ['sage', false], ['lilac', false], ['peach', false], ['rose', false], ['liquid', true], ['ultra-liquid', false], ['ultra-liquid-light', false]]) {
-      try { const p = await open({ theme, glass, path: '/pomodoro', timer: running(625) }); await p.run(900); await new Promise((r) => setTimeout(r, 1500)); await p.run(200); await p.still('tema-' + theme); await p.tap('Liste sekmesi'); await p.run(1200); await p.still('liste-' + theme); } catch (e) { report.errors.push(theme + ' ' + e); }
+    for (const [theme, glass] of [['klasik', false], ['bios', false], ['amber', false], ['sage', false], ['lilac', false], ['peach', false], ['rose', false], ['liquid', true], ['ultra-liquid', false], ['ultra-liquid-light', false],
+      ['klasik', true], ['bios', true], ['amber', true], ['sage', true], ['lilac', true], ['peach', true], ['rose', true]]) {
+      try { const p = await open({ theme, glass, path: '/pomodoro', timer: running(625) }); await p.run(900); await new Promise((r) => setTimeout(r, 1500)); await p.run(200); await p.still('tema-' + theme + (glass && theme !== 'liquid' ? '-cam' : '')); } catch (e) { report.errors.push(theme + ' ' + e); }
     }
   },
   async kronometre(open) {
     const p = await open(); await p.tap('Odak sekmesi'); await p.run(900); p.start('kronometre'); await p.run(300); await p.tap('Kronometre', { hold: 5 }); await p.run(700); await p.tap('Başlat', { hold: 6 });
-    for (let i = 0; i < 3; i++) { await p.run(900 + i * 130); await p.tap('Tur kaydet', { hold: 5 }); } await p.run(900); await p.stop();
+    for (let i = 0; i < 3; i++) { await p.run(900 + i * 130); await p.tap('Tur kaydet', { hold: 5 }); } await p.run(900); await p.rects('kronometre'); await p.stop();
   },
   async sayimacik(open) {
-    const p = await open(); await p.tap('Geri Sayım sekmesi'); await p.run(1500); p.start('sayim-acik'); await p.run(600);
+    const p = await open(); await p.tap('Geri Sayım sekmesi'); await p.run(1500); await p.rects('sayim'); p.start('sayim-acik'); await p.run(600);
     for (let i = 0; i < 150; i++) await p.step(12 * 60000); await p.run(900); await p.stop();
   },
   async temagecis(open) {
