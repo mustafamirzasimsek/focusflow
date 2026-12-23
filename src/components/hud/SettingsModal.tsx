@@ -813,8 +813,8 @@ export function SettingsModal({
                         ]}
                       >
                         {t(
-                          'Görevler, odak geçmişi ve oturum günlüğü',
-                          'Tasks, focus history, and session log'
+                          'Görevler, geri sayımlar, odak geçmişi ve oturum günlüğü',
+                          'Tasks, countdowns, focus history, and session log'
                         )}
                       </Text>
                     </View>
