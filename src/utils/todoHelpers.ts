@@ -6,6 +6,7 @@ import type {
   TodoItem,
   TodoSubtask,
 } from '../types/todo';
+import { getLocalDateKey } from './pomodoroHelpers.ts';
 
 const PRIORITY_WEIGHT: Record<PriorityLevel, number> = {
   yuksek: 3,
@@ -173,6 +174,18 @@ export function localizeStarterTodo(todo: TodoItem, lang: AppLanguage): TodoItem
 export function hasCustomizedStarterText(todo: TodoItem, edited: TodoText, lang: AppLanguage): boolean {
   if (!STARTER_TODOS.en.has(todo.id)) return false;
   return todo.starterTextCustomized === true || !hasSameTodoText(localizeStarterTodo(todo, lang), edited);
+}
+
+const arrived = new WeakMap<TodoItem, TodoItem>();
+
+/** "Yarın" denen görev o gün gelince Bugün'de görünür. Kayıt değişmez; görev düzenlenirse yeni hâliyle saklanır. */
+export function arrivedSchedule(todo: TodoItem, todayKey: string): TodoItem {
+  if (todo.schedule !== 'tomorrow' || (todo.plannedOn ?? getLocalDateKey(new Date(todo.createdAt))) >= todayKey) return todo;
+  const known = arrived.get(todo);
+  if (known) return known;
+  const today: TodoItem = { ...todo, schedule: 'today' };
+  arrived.set(todo, today);
+  return today;
 }
 
 /** I, İ, ı ve i aramada tek harf sayılır: "inbox" yazan "Inbox"ı, "istanbul" yazan "İstanbul"u bulur. */

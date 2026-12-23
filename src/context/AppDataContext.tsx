@@ -71,6 +71,7 @@ import { pomodoroCompletionId, NATIVE_POMODORO_KEY } from '@/utils/pomodoroCheck
 import { createFocusJournal } from '@/utils/focusJournal';
 import { markPomodoroTodo, readPendingReceipts, type NativePomodoroReceipt } from '@/utils/pomodoroReceipt';
 import {
+  arrivedSchedule,
   computeMemoryStats,
   hasCustomizedStarterText,
   localizeStarterTodo,
@@ -168,10 +169,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const { settings } = useAppTheme();
 
   // --- Todo state ---
+  const [dailyStats, setDailyStats] = useState<PomodoroDailyStats>(() => ({
+    dateKey: getLocalDateKey(),
+    completedSessions: 0,
+    totalFocusMinutes: 0,
+  }));
   const [storedTodos, setTodos] = useState<TodoItem[]>([]);
   const todos = useMemo(
-    () => storedTodos.map((todo) => localizeStarterTodo(todo, settings.language)),
-    [storedTodos, settings.language]
+    () => storedTodos.map((todo) => arrivedSchedule(localizeStarterTodo(todo, settings.language), dailyStats.dateKey)),
+    [storedTodos, settings.language, dailyStats.dateKey]
   );
   const [todosLoading, setTodosLoading] = useState(true);
   const [todosReadFailed, setTodosReadFailed] = useState(false);
@@ -200,11 +206,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [displayClock]);
   const [cycleCount, setCycleCount] = useState(0);
   const [focusedTodoId, setFocusedTodo] = useState<string | null>(null);
-  const [dailyStats, setDailyStats] = useState<PomodoroDailyStats>(() => ({
-    dateKey: getLocalDateKey(),
-    completedSessions: 0,
-    totalFocusMinutes: 0,
-  }));
   const [totalPomodoroStats, setTotalPomodoroStats] = useState<TotalPomodoroStats>({
     totalSessions: 0,
     totalMinutes: 0,
@@ -488,6 +489,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       priority: payload.priority,
       subtasks: payload.subtasks,
       schedule: payload.schedule ?? 'today',
+      plannedOn: payload.schedule === 'tomorrow' ? getLocalDateKey() : undefined,
       completed: false,
       createdAt: Date.now(),
       pomodoroCount: 0,
@@ -508,6 +510,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         priority: payload.priority,
         subtasks: payload.subtasks,
         schedule: payload.schedule,
+        plannedOn: payload.schedule === 'tomorrow' ? getLocalDateKey() : undefined,
       });
     }, () => confirmTodoSaved(translateText(settings.language, 'Görev güncellendi', 'Task updated')));
   }, [commitTodos, confirmTodoSaved, settings.language]);

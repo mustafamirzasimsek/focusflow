@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  arrivedSchedule,
   computeMemoryStats,
   createStarterTodos,
   filterTodos,
@@ -176,4 +177,21 @@ test('keeps custom starter content and all tasks created by the user', () => {
   assert.equal(hasCustomizedStarterText(first, localizeStarterTodo(first, 'tr'), 'tr'), false);
   assert.equal(hasCustomizedStarterText(first, customTitle, 'tr'), true);
   assert.equal(hasCustomizedStarterText(added, customTitle, 'tr'), false);
+});
+
+test('a task planned for tomorrow is in Today once that day comes, without touching its record', () => {
+  const noon = new Date(2026, 11, 23, 12).getTime();
+  const task = { id: 'a', title: 'Ödev', category: 'genel', priority: 'orta', completed: false, createdAt: noon, schedule: 'tomorrow', plannedOn: '2026-12-23' };
+  assert.equal(arrivedSchedule(task, '2026-12-23'), task);
+  for (const day of ['2026-12-24', '2027-01-09']) {
+    const today = arrivedSchedule(task, day);
+    assert.equal(today.schedule, 'today');
+    assert.equal(arrivedSchedule(task, day), today, 'the same row object, so it is not drawn again');
+    assert.equal(filterTodos([today], { status: 'tumu', category: 'hepsi', query: '', schedule: 'today' }).length, 1);
+  }
+  assert.equal(task.schedule, 'tomorrow');
+  const { plannedOn: _, ...older } = task; // Saved before the day was kept: its creation day decides.
+  assert.equal(arrivedSchedule(older, '2026-12-23').schedule, 'tomorrow');
+  assert.equal(arrivedSchedule(older, '2026-12-24').schedule, 'today');
+  for (const schedule of ['someday', 'today', undefined]) { const other = { ...task, schedule }; assert.equal(arrivedSchedule(other, '2026-12-30'), other); }
 });

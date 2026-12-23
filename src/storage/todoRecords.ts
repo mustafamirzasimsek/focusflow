@@ -45,6 +45,7 @@ function repairTodo(row: Record<string, unknown>): TodoItem | null {
     ...(typeof todo.lastPomodoroReceiptId === 'string' ? { lastPomodoroReceiptId: todo.lastPomodoroReceiptId } : {}),
     ...(subtasks.length ? { subtasks } : {}),
     ...(SCHEDULE_LIST.some(({ id }) => id === todo.schedule) ? { schedule: todo.schedule as TodoItem['schedule'] } : {}),
+    ...(typeof todo.plannedOn === 'string' ? { plannedOn: todo.plannedOn } : {}),
   };
 }
 
