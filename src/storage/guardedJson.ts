@@ -84,23 +84,42 @@ export function salvageList<T extends { id: string }>(
   return items.length ? { items, damaged: true } : null;
 }
 
-/**
- * Null when the key was never written. A damaged original is copied aside before its list is used,
- * so a later save cannot erase what could not be read. `startOver` is the user's own way out of a
- * list that cannot be opened at all.
- */
-export async function openRecord<T>(
-  store: KeyValueStore,
-  key: string,
-  salvage: (raw: string) => Salvaged<T> | null,
-  { startOver = false } = {},
-): Promise<T[] | null> {
-  const raw = await store.getItem(key);
-  if (raw === null) return null;
-  const found = salvage(raw);
-  if (!found && !startOver) throw new Error('Unreadable record: ' + key);
-  if (!found || found.damaged) await store.setItem(key + CORRUPT_BACKUP_SUFFIX, raw);
-  if (found) return found.items;
-  await store.setItem(key, '[]');
-  return [];
+/** One stored list. On the web several tabs may have it open, so it can be asked what changed. */
+export function createStoredList<T>(store: KeyValueStore, key: string, salvage: (raw: string) => Salvaged<T> | null) {
+  let last: string | null = null;
+  return {
+    /**
+     * Null when the key was never written. A damaged original is copied aside before its list is
+     * used, so a later save cannot erase what could not be read. `startOver` is the user's own way
+     * out of a list that cannot be opened at all.
+     */
+    async open({ startOver = false } = {}): Promise<T[] | null> {
+      const raw = await store.getItem(key);
+      if (raw === null) return null;
+      const found = salvage(raw);
+      if (!found && !startOver) throw new Error('Unreadable record: ' + key);
+      if (!found || found.damaged) await store.setItem(key + CORRUPT_BACKUP_SUFFIX, raw);
+      if (found) {
+        last = raw;
+        return found.items;
+      }
+      await store.setItem(key, '[]');
+      last = '[]';
+      return [];
+    },
+    async save(items: readonly T[]): Promise<void> {
+      const raw = JSON.stringify(items);
+      await store.setItem(key, raw);
+      last = raw;
+    },
+    /** The list as another tab left it, or null when it is still what this one last saw. */
+    async changed(): Promise<T[] | null> {
+      const raw = await store.getItem(key);
+      if (raw === null || raw === last) return null;
+      const found = salvage(raw);
+      if (!found) return null;
+      last = raw;
+      return found.items;
+    },
+  };
 }

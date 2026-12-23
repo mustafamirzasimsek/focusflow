@@ -20,7 +20,7 @@ import { SelectChip } from '@/components/ui/SelectChip';
 import { SuccessSignal } from '@/components/ui/SuccessSignal';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useAppData } from '@/context/AppDataContext';
-import { openRecord } from '@/storage/guardedJson';
+import { createStoredList } from '@/storage/guardedJson';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
@@ -34,6 +34,7 @@ import {
 import { COUNTDOWN_EDITOR_KEY, type CountdownDraft, createCountdownEditorWriter, restoreCountdownEditor } from '@/utils/countdownDraft';
 
 const STORAGE_KEY = '@butino/countdowns_v1';
+const countdownList = createStoredList(AsyncStorage, STORAGE_KEY, salvageCountdowns);
 type TimeField = 'hour' | 'minute';
 const timeOrder: readonly TimeField[] = ['hour', 'minute'];
 const kindNames: Record<CountdownKind, [string, string]> = {
@@ -232,7 +233,7 @@ export default function CountdownScreen({
   useEffect(() => {
     let alive = true;
     void Promise.all([
-      openRecord(AsyncStorage, STORAGE_KEY, salvageCountdowns, attempt),
+      countdownList.open(attempt),
       AsyncStorage.getItem(COUNTDOWN_EDITOR_KEY).then((raw) => ({ raw, ok: true }), () => ({ raw: null, ok: false })),
     ]).then(([stored, editor]) => {
       const decoded = stored ?? [];
@@ -251,6 +252,15 @@ export default function CountdownScreen({
     });
     return () => { alive = false; };
   }, [attempt]);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !loaded || loadError) return;
+    const follow = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY || busy.current) return;
+      void countdownList.changed().then((next) => { if (next) setEvents(next); }, () => undefined);
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, [loaded, loadError]);
   useEffect(() => {
     if (!loaded || loadError || !draft || saving) return;
     let active = true;
@@ -325,14 +335,18 @@ export default function CountdownScreen({
     setIs12h(use12h);
   };
 
-  const persist = async (next: CountdownEvent[], after: () => void, pending?: CountdownEvent) => {
+  const persist = async (change: (saved: CountdownEvent[]) => CountdownEvent[], after: () => void, pending?: CountdownEvent) => {
     if (busy.current || loadError) return;
     busy.current = true;
     setSaving(true);
     setError(null);
     try {
       if (pending && draft) await writer({ draft, is12h, period, pending });
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      // Another tab may have saved since this one opened the list.
+      const elsewhere = await countdownList.changed();
+      if (elsewhere) setEvents(elsewhere);
+      const next = change(elsewhere ?? events);
+      await countdownList.save(next);
       setEvents(next);
       setSortTime(Date.now());
       after();
@@ -363,7 +377,7 @@ export default function CountdownScreen({
     const { targetMs } = result;
     const id = draft.id ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const item: CountdownEvent = { id, title, kind: draft.kind, targetMs };
-    void persist([...events.filter((it) => it.id !== id), item], () => {
+    void persist((saved) => [...saved.filter((it) => it.id !== id), item], () => {
       setSelectedId(id); setDraft(null); setDraftRestored(false); setDraftWriteError(false); setFeedback('saved');
       if (isActive) void playSoundEffect('countdownSaved', settings.soundEnabled);
     }, item);
@@ -541,7 +555,7 @@ export default function CountdownScreen({
                       onPress={() => {
                         // Sil'e çift dokunuş onay düğmesine denk gelebilir; onay ancak okunacak kadar bekleyince geçerlidir.
                         if (Date.now() - askedAt.current < CONFIRM_GUARD_MS) return;
-                        void persist(events.filter((it) => it.id !== deleteId), () => { setDeleteId(null); setSelectedId(null); setFeedback('deleted'); });
+                        void persist((saved) => saved.filter((it) => it.id !== deleteId), () => { setDeleteId(null); setSelectedId(null); setFeedback('deleted'); });
                       }} />
                   </View>
                   {showError && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}

@@ -1,5 +1,12 @@
-/** A serial queue over the last successfully persisted task list. Its scope is one running app. */
-export function createTodoWriteQueue<T>(write: (next: T[]) => Promise<void>, initial: T[] = []) {
+/**
+ * A serial queue over the last successfully persisted task list. Its scope is one running app;
+ * `changed` brings in what another tab of the same browser saved since.
+ */
+export function createTodoWriteQueue<T>(
+  write: (next: T[]) => Promise<void>,
+  initial: T[] = [],
+  changed?: () => Promise<T[] | null>,
+) {
   let current = initial;
   let ready = false;
   let tail: Promise<unknown> = Promise.resolve();
@@ -8,6 +15,7 @@ export function createTodoWriteQueue<T>(write: (next: T[]) => Promise<void>, ini
     isReady: () => ready,
     commit(update: (previous: T[]) => T[]) {
       const operation = tail.then(async () => {
+        current = await changed?.() ?? current;
         const previous = current;
         const next = update(previous);
         if (next !== previous) await write(next);

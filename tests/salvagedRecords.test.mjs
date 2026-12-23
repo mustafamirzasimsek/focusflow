@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openRecord } from '../src/storage/guardedJson.ts';
+import { createStoredList } from '../src/storage/guardedJson.ts';
+import { createTodoWriteQueue } from '../src/utils/todoWriteQueue.ts';
 import { salvageTodos } from '../src/storage/todoRecords.ts';
 import { salvageCountdowns } from '../src/utils/countdown.ts';
 
@@ -57,21 +58,68 @@ function memory(initial = {}) {
 test('the original text is set aside before a repaired list may replace it', async () => {
   const raw = JSON.stringify([todo('a'), null]);
   const store = memory({ list: raw });
-  assert.deepEqual((await openRecord(store, 'list', salvageTodos)).map(({ id }) => id), ['a']);
+  assert.deepEqual((await createStoredList(store, 'list', salvageTodos).open()).map(({ id }) => id), ['a']);
   assert.equal(store.data['list.corrupt-backup'], raw);
   assert.equal(store.data.list, raw);
   store.data.full = true;
-  await assert.rejects(openRecord(store, 'list', salvageTodos));
+  await assert.rejects(createStoredList(store, 'list', salvageTodos).open());
 });
 
 test('an unreadable list stays closed until the user starts over, and its text is kept', async () => {
   const store = memory({ list: '[{"id":' });
-  await assert.rejects(openRecord(store, 'list', salvageTodos));
+  await assert.rejects(createStoredList(store, 'list', salvageTodos).open());
   assert.equal(store.data.list, '[{"id":');
-  assert.deepEqual(await openRecord(store, 'list', salvageTodos, { startOver: true }), []);
+  assert.deepEqual(await createStoredList(store, 'list', salvageTodos).open({ startOver: true }), []);
   assert.deepEqual([store.data.list, store.data['list.corrupt-backup']], ['[]', '[{"id":']);
   const healthy = JSON.stringify([todo('a')]);
   const other = memory({ list: healthy });
-  assert.equal((await openRecord(other, 'list', salvageTodos, { startOver: true })).length, 1, 'starting over never empties a readable list');
+  assert.equal((await createStoredList(other, 'list', salvageTodos).open({ startOver: true })).length, 1, 'starting over never empties a readable list');
   assert.equal(other.data.list, healthy);
+});
+
+test('two tabs on one list both keep their tasks', async () => {
+  const store = memory({ list: JSON.stringify([todo('a')]) });
+  const tab = async () => {
+    const list = createStoredList(store, 'list', salvageTodos);
+    const queue = createTodoWriteQueue(list.save, await list.open(), list.changed);
+    return { list, queue };
+  };
+  const first = await tab(), second = await tab();
+  await first.queue.commit((items) => [todo('birinci'), ...items]);
+  const { next } = await second.queue.commit((items) => [todo('ikinci'), ...items]);
+  assert.deepEqual(next.map(({ id }) => id), ['ikinci', 'birinci', 'a']);
+  await first.queue.commit((items) => items.map((item) => item.id === 'a' ? { ...item, completed: true } : item));
+  assert.deepEqual(JSON.parse(store.data.list).map(({ id, completed }) => [id, completed]), [['ikinci', false], ['birinci', false], ['a', true]]);
+});
+
+test('a list nobody else touched keeps its own rows, so unchanged rows are not drawn again', async () => {
+  const store = memory({ list: JSON.stringify([todo('a'), todo('b')]) });
+  const list = createStoredList(store, 'list', salvageTodos);
+  const items = await list.open();
+  const queue = createTodoWriteQueue(list.save, items, list.changed);
+  const { next } = await queue.commit((all) => all.map((item) => item.id === 'b' ? { ...item, completed: true } : item));
+  assert.equal(next[0], items[0]);
+  assert.equal(await list.changed(), null);
+});
+
+test('when the other tab left nothing readable, this tab saves what it has', async () => {
+  const store = memory({ list: JSON.stringify([todo('a')]) });
+  const list = createStoredList(store, 'list', salvageTodos);
+  const queue = createTodoWriteQueue(list.save, await list.open(), list.changed);
+  for (const raw of ['{', undefined]) {
+    store.data.list = raw;
+    await queue.commit((items) => [...items]);
+    assert.equal(JSON.parse(store.data.list)[0].id, 'a');
+  }
+});
+
+test('a failed save does not forget what the other tab had added', async () => {
+  const store = memory({ list: JSON.stringify([todo('a')]) });
+  const list = createStoredList(store, 'list', salvageTodos);
+  const queue = createTodoWriteQueue(list.save, await list.open(), list.changed);
+  store.data.list = JSON.stringify([todo('b'), todo('a')]);
+  store.data.full = true;
+  await assert.rejects(queue.commit((items) => [todo('c'), ...items]));
+  store.data.full = false;
+  assert.deepEqual((await queue.commit((items) => [todo('c'), ...items])).next.map(({ id }) => id), ['c', 'b', 'a']);
 });

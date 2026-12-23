@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { openRecord } from './guardedJson.ts';
+import { createStoredList } from './guardedJson.ts';
 import { salvageTodos } from './todoRecords.ts';
 import { isValidLanguage, type AppLanguage } from '@/i18n/core';
 import {
@@ -15,7 +15,8 @@ import {
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 import { createStarterTodos } from '@/utils/todoHelpers';
 
-const TODOS_STORAGE_KEY = '@ps1_gorev_karti/todos_v1';
+export const TODOS_STORAGE_KEY = '@ps1_gorev_karti/todos_v1';
+const todoList = createStoredList(AsyncStorage, TODOS_STORAGE_KEY, salvageTodos);
 const SEEDED_STORAGE_KEY = '@ps1_gorev_karti/seeded_v1';
 const SETTINGS_STORAGE_KEY = '@ps1_gorev_karti/settings_v1';
 const POMODORO_STATS_KEY = '@ps1_gorev_karti/pomodoro_stats_v1';
@@ -32,7 +33,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
 
 async function readStoredTodos(lang?: AppLanguage): Promise<TodoItem[]> {
   // An existing snapshot is authoritative, including an intentionally empty list.
-  const stored = await openRecord(AsyncStorage, TODOS_STORAGE_KEY, salvageTodos);
+  const stored = await todoList.open();
   if (stored) return stored;
 
   const seeded = await AsyncStorage.getItem(SEEDED_STORAGE_KEY);
@@ -63,11 +64,14 @@ export function loadTodos(lang?: AppLanguage): Promise<TodoItem[]> {
 
 /** The user's way out of a list that cannot be opened. Its text stays on the device. */
 export async function startOverTodos(): Promise<TodoItem[]> {
-  return await openRecord(AsyncStorage, TODOS_STORAGE_KEY, salvageTodos, { startOver: true }) ?? loadTodos();
+  return await todoList.open({ startOver: true }) ?? loadTodos();
 }
 
+/** What another tab of the same browser saved since this one last looked, or null. */
+export const changedTodos = todoList.changed;
+
 export async function saveTodos(todos: TodoItem[]): Promise<void> {
-  await AsyncStorage.setItem(TODOS_STORAGE_KEY, JSON.stringify(todos));
+  await todoList.save(todos);
 }
 
 

@@ -20,7 +20,9 @@ import {
 } from '@/storage/focusHistoryStorage';
 import { CORRUPT_BACKUP_SUFFIX } from '@/storage/guardedJson';
 import { loadSessionLog, type FocusSessionLogEntry } from '@/storage/sessionLogStorage';
-import { loadPomodoroStats, loadTodos, saveTodos, startOverTodos } from '@/storage/todoStorage';
+import {
+  changedTodos, loadPomodoroStats, loadTodos, saveTodos, startOverTodos, TODOS_STORAGE_KEY,
+} from '@/storage/todoStorage';
 import { useAppTheme } from '@/theme/ThemeContext';
 import type { SyncStatus } from '@/types/auth';
 import {
@@ -176,7 +178,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [todosReadFailed, setTodosReadFailed] = useState(false);
   const todosReady = useRef(false);
   const todoRead = useRef<Promise<boolean> | null>(null);
-  const [todoWriter] = useState(() => createTodoWriteQueue<TodoItem>(saveTodos));
+  const [todoWriter] = useState(() => createTodoWriteQueue<TodoItem>(saveTodos, [], changedTodos));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const queuedPassiveToast = useRef<string | null>(null);
@@ -225,8 +227,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     countOnTask: async (receipt) => {
       // The session itself must not wait for a task list that cannot be opened.
       if (!todoWriter.isReady()) return;
-      const { previous, next } = await todoWriter.commit((items) => markPomodoroTodo(items, receipt));
-      if (previous !== next) setTodos(next);
+      const { next } = await todoWriter.commit((items) => markPomodoroTodo(items, receipt));
+      setTodos(next);
     },
   }));
   const showFocusRecords = useCallback(() => {
@@ -385,6 +387,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [retryTodoLoad]);
 
   useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    // Another tab of this browser saved the list: show it here too.
+    const follow = (event: StorageEvent) => {
+      if (event.key !== TODOS_STORAGE_KEY || !todosReady.current) return;
+      void todoWriter.commit((items) => items).then(({ next }) => setTodos(next), () => undefined);
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, [todoWriter]);
+
+  useEffect(() => {
     let active = true;
     Promise.all([loadPomodoroStats(), loadFocusHistory(), loadSessionLog()])
       .then(([loadedStats, loadedHistory, loadedSessionLog]) => {
@@ -449,10 +462,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       const { previous, next } = await todoWriter.commit(updater);
-      if (previous !== next) {
-        setTodos(next);
-        onSaved?.(previous, next);
-      }
+      setTodos(next);
+      if (previous !== next) onSaved?.(previous, next);
       return true;
     } catch {
       if (!inlineFeedback) showToast(translateText(settings.language, 'Görev kaydedilemedi. Tekrar dene.', 'Task could not be saved. Try again.'));
