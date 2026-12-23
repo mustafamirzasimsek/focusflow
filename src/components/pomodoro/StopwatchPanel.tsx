@@ -14,6 +14,7 @@ import { FocusDial } from '@/components/pomodoro/FocusDial';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { TactilePressable } from '@/components/ui/TactilePressable';
+import { timerStorage } from '@/storage/timerStorage';
 import { playSoundEffect } from '@/utils/soundEffects';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
@@ -28,11 +29,18 @@ import {
   triggerImpactHaptic,
   triggerSelectHaptic,
 } from '@/utils/haptics';
+import { followClock } from '@/utils/pomodoroHelpers';
 import {
   elapsedMsToFocusMinutes,
+  EMPTY_STOPWATCH,
   findExtremeLapIds,
   formatStopwatchMs,
-  type StopwatchLap,
+  markLap,
+  pauseStopwatch,
+  readStopwatch,
+  startStopwatch,
+  stopwatchElapsedMs,
+  type StopwatchState,
 } from '@/utils/stopwatchHelpers';
 
 export interface StopwatchPanelProps {
@@ -42,6 +50,7 @@ export interface StopwatchPanelProps {
   onSaveFocusMinutes: (minutes: number) => boolean;
 }
 
+const STOPWATCH_KEY = '@butino/stopwatch_v1';
 const STOPWATCH_TICK_MS = 50;
 const DIAL_SWEEP_MS = 60_000;
 
@@ -96,13 +105,35 @@ export function StopwatchPanel({
   const { t } = useI18n();
   const { isPro, openPaywall } = useSubscription();
 
-  const [isRunning, setIsRunning] = useState(false);
+  const [watch, setWatch] = useState<StopwatchState>(EMPTY_STOPWATCH);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [laps, setLaps] = useState<StopwatchLap[]>([]);
+  const watchRef = useRef<StopwatchState>(EMPTY_STOPWATCH);
+  const touched = useRef(false);
+  const { laps } = watch;
+  const isRunning = watch.startedAt !== null;
 
-  const startedAtRef = useRef<number | null>(null);
-  const accumulatedMsRef = useRef(0);
-  const lastLapTotalMsRef = useRef(0);
+  /** The device keeps the start moment and the laps, so closing the app does not lose them. */
+  const change = useCallback((next: StopwatchState, now: number) => {
+    touched.current = true;
+    if (next === watchRef.current) return;
+    watchRef.current = next;
+    setWatch(next);
+    setElapsedMs(stopwatchElapsedMs(next, now));
+    void timerStorage.setItem(STOPWATCH_KEY, JSON.stringify(next)).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void timerStorage.getItem(STOPWATCH_KEY).then((raw) => {
+      if (!active || touched.current) return;
+      const now = Date.now();
+      const stored = readStopwatch(raw, now);
+      watchRef.current = stored;
+      setWatch(stored);
+      setElapsedMs(stopwatchElapsedMs(stored, now));
+    }, () => undefined);
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!isRunning || !displayActive) return;
@@ -110,6 +141,7 @@ export function StopwatchPanel({
     const isWeb = Platform.OS === 'web' && typeof document !== 'undefined';
     let appState = AppState.currentState;
     let timer: ReturnType<typeof setInterval> | undefined;
+    let seenAt = Date.now();
     function stopDisplay() {
       if (timer === undefined) return;
       clearInterval(timer);
@@ -117,10 +149,13 @@ export function StopwatchPanel({
     }
 
     function tick() {
-      const startedAt = startedAtRef.current;
-      if (startedAt === null) return;
-      const nowTotal = accumulatedMsRef.current + (Date.now() - startedAt);
-      setElapsedMs(nowTotal);
+      const current = watchRef.current;
+      if (current.startedAt === null) return;
+      const now = Date.now();
+      const startedAt = followClock(current.startedAt, seenAt, now);
+      seenAt = now;
+      if (startedAt !== current.startedAt) change({ ...current, startedAt }, now);
+      else setElapsedMs(stopwatchElapsedMs(current, now));
     }
 
     function syncDisplay() {
@@ -156,79 +191,35 @@ export function StopwatchPanel({
         window.removeEventListener('pageshow', syncDisplay);
       }
     };
-  }, [displayActive, isRunning]);
-
-  const getCurrentElapsedMs = useCallback(() => {
-    if (isRunning && startedAtRef.current !== null) {
-      return accumulatedMsRef.current + (Date.now() - startedAtRef.current);
-    }
-    return accumulatedMsRef.current;
-  }, [isRunning]);
+  }, [change, displayActive, isRunning]);
 
   const handleToggleRun = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-
-    if (isRunning) {
-      const currentTotal = getCurrentElapsedMs();
-      accumulatedMsRef.current = currentTotal;
-      startedAtRef.current = null;
-      setElapsedMs(currentTotal);
-      setIsRunning(false);
-    } else {
-      startedAtRef.current = Date.now();
-      setIsRunning(true);
-    }
-  }, [getCurrentElapsedMs, isRunning, settings.hapticsEnabled]);
+    const now = Date.now();
+    change((isRunning ? pauseStopwatch : startStopwatch)(watchRef.current, now), now);
+  }, [change, isRunning, settings.hapticsEnabled]);
 
   const handleRecordLap = useCallback(() => {
     if (!isRunning) return;
     void triggerSelectHaptic(settings.hapticsEnabled);
     if (displayActive) void playSoundEffect('lapMarked', settings.soundEnabled);
-
-    const currentTotal = getCurrentElapsedMs();
-    const splitMs = Math.max(0, currentTotal - lastLapTotalMsRef.current);
-    lastLapTotalMsRef.current = currentTotal;
-
-    setElapsedMs(currentTotal);
-    setLaps((prev) => [
-      {
-        id: prev.length + 1,
-        totalMs: currentTotal,
-        splitMs,
-      },
-      ...prev,
-    ]);
-  }, [displayActive, getCurrentElapsedMs, isRunning, settings.hapticsEnabled, settings.soundEnabled]);
+    const now = Date.now();
+    change(markLap(watchRef.current, now), now);
+  }, [change, displayActive, isRunning, settings.hapticsEnabled, settings.soundEnabled]);
 
   const handleReset = useCallback(() => {
     void triggerImpactHaptic(settings.hapticsEnabled);
-    startedAtRef.current = null;
-    accumulatedMsRef.current = 0;
-    lastLapTotalMsRef.current = 0;
-    setIsRunning(false);
-    setElapsedMs(0);
-    setLaps([]);
-  }, [settings.hapticsEnabled]);
+    change(EMPTY_STOPWATCH, Date.now());
+  }, [change, settings.hapticsEnabled]);
 
   const saveableMinutes = elapsedMsToFocusMinutes(elapsedMs);
 
   const handleSaveSession = useCallback(() => {
-    const currentTotal = getCurrentElapsedMs();
-    const minutes = elapsedMsToFocusMinutes(currentTotal);
-    if (minutes <= 0) return;
-
-    if (!onSaveFocusMinutes(minutes)) return;
-
-    startedAtRef.current = null;
-    accumulatedMsRef.current = 0;
-    lastLapTotalMsRef.current = 0;
-    setIsRunning(false);
-    setElapsedMs(0);
-    setLaps([]);
-  }, [
-    getCurrentElapsedMs,
-    onSaveFocusMinutes,
-  ]);
+    const now = Date.now();
+    const minutes = elapsedMsToFocusMinutes(stopwatchElapsedMs(watchRef.current, now));
+    if (minutes <= 0 || !onSaveFocusMinutes(minutes)) return;
+    change(EMPTY_STOPWATCH, now);
+  }, [change, onSaveFocusMinutes]);
 
   const extremeLaps = useMemo(() => findExtremeLapIds(laps), [laps]);
 

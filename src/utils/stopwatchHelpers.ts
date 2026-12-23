@@ -79,3 +79,42 @@ export function findExtremeLapIds(laps: StopwatchLap[]): {
     slowestId: slowest.id,
   };
 }
+
+/** Everything the stopwatch needs to carry on after the app was closed. Laps are newest first. */
+export interface StopwatchState {
+  startedAt: number | null;
+  accumulatedMs: number;
+  laps: StopwatchLap[];
+}
+
+export const EMPTY_STOPWATCH: StopwatchState = { startedAt: null, accumulatedMs: 0, laps: [] };
+
+export function stopwatchElapsedMs({ startedAt, accumulatedMs }: StopwatchState, now: number): number {
+  return accumulatedMs + (startedAt === null ? 0 : Math.max(0, now - startedAt));
+}
+
+export function startStopwatch(state: StopwatchState, now: number): StopwatchState {
+  return state.startedAt === null ? { ...state, startedAt: now } : state;
+}
+
+export function pauseStopwatch(state: StopwatchState, now: number): StopwatchState {
+  return state.startedAt === null ? state : { ...state, startedAt: null, accumulatedMs: stopwatchElapsedMs(state, now) };
+}
+
+export function markLap(state: StopwatchState, now: number): StopwatchState {
+  if (state.startedAt === null) return state;
+  const totalMs = stopwatchElapsedMs(state, now);
+  const splitMs = Math.max(0, totalMs - (state.laps[0]?.totalMs ?? 0));
+  return { ...state, laps: [{ id: state.laps.length + 1, totalMs, splitMs }, ...state.laps] };
+}
+
+/** A start later than now means the clock was set back, so the run goes on from this moment. */
+export function readStopwatch(raw: string | null, now: number): StopwatchState {
+  let value: Partial<StopwatchState> | null = null;
+  try { value = raw ? JSON.parse(raw) as Partial<StopwatchState> | null : null; } catch { /* starts at zero */ }
+  const isMs = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+  if (!value || !isMs(value.accumulatedMs) || (value.startedAt !== null && !isMs(value.startedAt))) return EMPTY_STOPWATCH;
+  const laps = Array.isArray(value.laps) && value.laps.every((lap) => lap && isMs(lap.id) && isMs(lap.totalMs) && isMs(lap.splitMs))
+    ? value.laps : [];
+  return { startedAt: value.startedAt === null ? null : Math.min(value.startedAt, now), accumulatedMs: value.accumulatedMs, laps };
+}

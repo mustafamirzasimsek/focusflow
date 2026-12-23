@@ -20,6 +20,7 @@ import {
 } from '@/storage/focusHistoryStorage';
 import { CORRUPT_BACKUP_SUFFIX } from '@/storage/guardedJson';
 import { loadSessionLog, type FocusSessionLogEntry } from '@/storage/sessionLogStorage';
+import { timerStorage } from '@/storage/timerStorage';
 import {
   changedTodos, loadPomodoroStats, loadTodos, saveTodos, startOverTodos, TODOS_STORAGE_KEY,
 } from '@/storage/todoStorage';
@@ -147,16 +148,7 @@ interface AppDataContextValue {
   setFocusedTodoId: (id: string | null) => void;
 }
 
-// Web keeps its timer per tab; native uses one device-local key.
 const TIMER_STORAGE_KEY = Platform.OS === 'web' ? '@butino/pomodoro_timer_v1' : NATIVE_POMODORO_KEY;
-const timerStorage = {
-  read: async () => Platform.OS === 'web'
-    ? window.sessionStorage.getItem(TIMER_STORAGE_KEY) : AsyncStorage.getItem(TIMER_STORAGE_KEY),
-  write: async (raw: string, suffix = '') => {
-    if (Platform.OS === 'web') window.sessionStorage.setItem(TIMER_STORAGE_KEY + suffix, raw);
-    else await AsyncStorage.setItem(TIMER_STORAGE_KEY + suffix, raw);
-  },
-};
 // Account authentication does not grant permission to transfer app data.
 export const appDataSyncEnabled: boolean = false;
 const syncNow: () => Promise<void> = () => Promise.resolve();
@@ -228,7 +220,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [journal] = useState(() => createFocusJournal({
     todayKey: getLocalDateKey,
     storage: AsyncStorage,
-    writeTimer: (raw) => timerStorage.write(raw),
+    writeTimer: (raw) => timerStorage.setItem(TIMER_STORAGE_KEY, raw),
     countOnTask: async (receipt) => {
       // The session itself must not wait for a task list that cannot be opened.
       if (!todoWriter.isReady()) return;
@@ -289,13 +281,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     const restore = async () => {
       try {
-        const raw = await timerStorage.read();
+        const raw = await timerStorage.getItem(TIMER_STORAGE_KEY);
         if (!active) return;
         const timer = restorePomodoroTimer(raw, POMODORO_PRESETS);
         journal.restore(readPendingReceipts(raw));
         setSessionsWaiting(journal.waiting().length > 0);
         // A record this version cannot use is set aside; the next timer must still be saved.
-        if (raw && !timer) await timerStorage.write(raw, CORRUPT_BACKUP_SUFFIX).catch(() => undefined);
+        if (raw && !timer) await timerStorage.setItem(TIMER_STORAGE_KEY + CORRUPT_BACKUP_SUFFIX, raw).catch(() => undefined);
         if (!active) return;
         journal.allowTimerWrites();
         if (timer) {
