@@ -45,6 +45,8 @@ export interface TodoItem {
   lastPomodoroReceiptId?: string;
   subtasks?: TodoSubtask[];
   schedule?: TodoSchedule;
+  /** The day "tomorrow" was chosen on. */
+  plannedOn?: string;
 }
 
 export const SCHEDULE_LIST: { id: TodoSchedule; label: string }[] = [

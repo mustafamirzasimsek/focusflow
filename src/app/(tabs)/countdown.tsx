@@ -20,19 +20,19 @@ import { SelectChip } from '@/components/ui/SelectChip';
 import { SuccessSignal } from '@/components/ui/SuccessSignal';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useAppData } from '@/context/AppDataContext';
+import { countdownList, COUNTDOWNS_KEY } from '@/storage/countdownStorage';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, insetRadius, NUMERIC_TEXT_STYLE, RADIUS, type Palette } from '@/theme/tokens';
 import {
-  clockFieldsFor, countdownMinuteParts, COUNTDOWN_KINDS, dateShortcut, readCountdowns, sortCountdowns, to24Hour, validateCountdownSchedule,
+  clockFieldsFor, countdownMinuteParts, COUNTDOWN_KINDS, dateShortcut, sortCountdowns, to24Hour, validateCountdownSchedule,
   type CountdownEvent, type CountdownKind,
 } from '@/utils/countdown';
 
 import { COUNTDOWN_EDITOR_KEY, type CountdownDraft, createCountdownEditorWriter, restoreCountdownEditor } from '@/utils/countdownDraft';
 
-const STORAGE_KEY = '@butino/countdowns_v1';
 type TimeField = 'hour' | 'minute';
 const timeOrder: readonly TimeField[] = ['hour', 'minute'];
 const kindNames: Record<CountdownKind, [string, string]> = {
@@ -198,7 +198,7 @@ export default function CountdownScreen({
   const [events, setEvents] = useState<CountdownEvent[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [reload, setReload] = useState(0);
+  const [attempt, setAttempt] = useState({ startOver: false });
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<'saved' | 'deleted' | null>(null);
   const titleField = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -231,10 +231,10 @@ export default function CountdownScreen({
   useEffect(() => {
     let alive = true;
     void Promise.all([
-      AsyncStorage.getItem(STORAGE_KEY),
+      countdownList.open(attempt),
       AsyncStorage.getItem(COUNTDOWN_EDITOR_KEY).then((raw) => ({ raw, ok: true }), () => ({ raw: null, ok: false })),
-    ]).then(([raw, editor]) => {
-      const decoded = readCountdowns(raw);
+    ]).then(([stored, editor]) => {
+      const decoded = stored ?? [];
       if (!alive) return;
       const restored = restoreCountdownEditor(editor.raw, decoded);
       setEvents(decoded);
@@ -249,7 +249,16 @@ export default function CountdownScreen({
       if (alive) { setLoaded(true); setLoadError(true); }
     });
     return () => { alive = false; };
-  }, [reload]);
+  }, [attempt]);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !loaded || loadError) return;
+    const follow = (event: StorageEvent) => {
+      if (event.key !== COUNTDOWNS_KEY || busy.current) return;
+      void countdownList.changed().then((next) => { if (next) setEvents(next); }, () => undefined);
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, [loaded, loadError]);
   useEffect(() => {
     if (!loaded || loadError || !draft || saving) return;
     let active = true;
@@ -324,14 +333,18 @@ export default function CountdownScreen({
     setIs12h(use12h);
   };
 
-  const persist = async (next: CountdownEvent[], after: () => void, pending?: CountdownEvent) => {
+  const persist = async (change: (saved: CountdownEvent[]) => CountdownEvent[], after: () => void, pending?: CountdownEvent) => {
     if (busy.current || loadError) return;
     busy.current = true;
     setSaving(true);
     setError(null);
     try {
       if (pending && draft) await writer({ draft, is12h, period, pending });
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      // Another tab may have saved since this one opened the list.
+      const elsewhere = await countdownList.changed();
+      if (elsewhere) setEvents(elsewhere);
+      const next = change(elsewhere ?? events);
+      await countdownList.save(next);
       setEvents(next);
       setSortTime(Date.now());
       after();
@@ -362,7 +375,7 @@ export default function CountdownScreen({
     const { targetMs } = result;
     const id = draft.id ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const item: CountdownEvent = { id, title, kind: draft.kind, targetMs };
-    void persist([...events.filter((it) => it.id !== id), item], () => {
+    void persist((saved) => [...saved.filter((it) => it.id !== id), item], () => {
       setSelectedId(id); setDraft(null); setDraftRestored(false); setDraftWriteError(false); setFeedback('saved');
       if (isActive) feel('saved', settings);
     }, item);
@@ -433,7 +446,9 @@ export default function CountdownScreen({
         {!loaded ? <Text style={[styles.note, { color: p.inkMuted }]}>{t('Geri sayımlar açılıyor…', 'Loading countdowns…')}</Text>
           : loadError ? <View style={styles.state}>
             <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{t('Kayıtlar açılamadı. Var olan verilerine dokunulmadı.', 'Could not open countdowns. Your existing data was not changed.')}</Text>
-            <Action label={t('Tekrar dene', 'Try again')} onPress={() => setReload((n) => n + 1)} />
+            <Action label={t('Tekrar dene', 'Try again')} primary onPress={() => setAttempt({ startOver: false })} />
+            <Text style={[styles.note, { color: p.inkMuted }]}>{t('Tekrar denemek işe yaramazsa boş bir listeyle başlayabilirsin. Eski kayıt cihazda ayrıca saklanır.', 'If trying again does not help, you can start with an empty list. The old record is kept on this device.')}</Text>
+            <Action label={t('Boş listeyle başla', 'Start with an empty list')} onPress={() => setAttempt({ startOver: true })} />
           </View> : draft ? (
             <MotionReveal key={draft.id ?? 'new'} duration={180} travel={5} ultraRole="card" style={[styles.form, panel(p), material.card]}>
               <Text accessibilityRole="header" style={[styles.formTitle, { color: p.ink }]}>
@@ -537,7 +552,7 @@ export default function CountdownScreen({
                       onPress={() => {
                         // Sil'e çift dokunuş onay düğmesine denk gelebilir; onay ancak okunacak kadar bekleyince geçerlidir.
                         if (Date.now() - askedAt.current < CONFIRM_GUARD_MS) return;
-                        void persist(events.filter((it) => it.id !== deleteId), () => { setDeleteId(null); setSelectedId(null); setFeedback('deleted'); });
+                        void persist((saved) => saved.filter((it) => it.id !== deleteId), () => { setDeleteId(null); setSelectedId(null); setFeedback('deleted'); });
                       }} />
                   </View>
                   {showError && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}

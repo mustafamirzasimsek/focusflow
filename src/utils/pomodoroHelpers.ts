@@ -42,6 +42,24 @@ export function computeRemainingSeconds(endTimestamp: number, now: number = Date
 }
 
 /**
+ * Saat geri alınırsa bitiş anı da o kadar geri gelir; yoksa kalan süre uzar.
+ * İleri sıçrama uyuyan telefon da olabilir, o yüzden dokunulmaz. Bir saniyeden küçük düzeltmeler sayılmaz.
+ */
+export function followClock(deadline: number, seenAt: number, now: number): number {
+  return now < seenAt - 1000 ? deadline - (seenAt - now) : deadline;
+}
+
+/** Duraklatınca ekrandaki saniye yukarı yuvarlanır; gerçek kalan süre `spare` içinde saklanır. */
+export function pauseDeadline(deadline: number, now: number): { seconds: number; spare: number } {
+  return { seconds: computeRemainingSeconds(deadline, now), spare: deadline - now };
+}
+
+/** Devam ederken yuvarlanan kısmı geri vermez. Süre bu arada değiştiyse yeni süre tam başlar. */
+export function resumeDeadline(seconds: number, spare: number | null, now: number): number {
+  return now + (spare !== null && Math.ceil(spare / 1000) === seconds ? spare : seconds * 1000);
+}
+
+/**
  * Seçili faz, önayar ve varsa özel dakikaya göre toplam saniye süresini döndürür.
  */
 export function getPhaseDurationSeconds(
@@ -56,6 +74,32 @@ export function getPhaseDurationSeconds(
   if (phase === 'odak') return preset.focusMinutes * 60;
   if (phase === 'kisa_mola') return preset.shortBreakMinutes * 60;
   return preset.longBreakMinutes * 60;
+}
+
+/**
+ * Odak süresi seçmek hazır ayarın tamamını seçer. Mola süresi seçmek yalnız o molayı değiştirir:
+ * 50 dakikalık odakla 5 dakika mola isteyen biri odağını kaybetmesin.
+ */
+export function presetForMinutes(
+  phase: PomodoroPhase,
+  minutes: number,
+  current: PomodoroPreset,
+  presets: readonly PomodoroPreset[]
+): PomodoroPreset | null {
+  if (phase !== 'odak') return null;
+  return [current, ...presets].find((item) => item.focusMinutes === minutes) ?? null;
+}
+
+/** Bir evrenin süresini kurar; hazır ayarın kendi süresi özel süre sayılmaz. */
+export function withPhaseMinutes(
+  durations: Partial<Record<PomodoroPhase, number>>,
+  phase: PomodoroPhase,
+  minutes: number,
+  preset: PomodoroPreset
+): Partial<Record<PomodoroPhase, number>> {
+  const next = { ...durations, [phase]: minutes };
+  if (getPhaseDurationSeconds(phase, preset) === minutes * 60) delete next[phase];
+  return next;
 }
 
 /**
@@ -157,13 +201,14 @@ export function restorePomodoroTimer(
       }
     }
     const total = getPhaseDurationSeconds(phase, preset, customDurations[phase]);
-    if (endTimestamp !== null && endTimestamp > now + total * 1000) return null;
     if (endTimestamp === null && (typeof pausedSeconds !== 'number' ||
       !Number.isInteger(pausedSeconds) || pausedSeconds < 0 || pausedSeconds > total)) return null;
-    const remainingSeconds = endTimestamp === null
+    // Kalan süre toplamdan uzunsa saat geri alınmıştır; tur en fazla kurulduğu kadar sürer.
+    const deadline = endTimestamp === null ? null : Math.min(endTimestamp, now + total * 1000);
+    const remainingSeconds = deadline === null
       ? (pausedSeconds ?? total)
-      : computeRemainingSeconds(endTimestamp, now);
-    return { phase, preset, customDurations, cycleCount, focusedTodoId, endTimestamp, remainingSeconds };
+      : computeRemainingSeconds(deadline, now);
+    return { phase, preset, customDurations, cycleCount, focusedTodoId, endTimestamp: deadline, remainingSeconds };
   } catch {
     return null;
   }

@@ -4,16 +4,21 @@ import {
   clampCustomMinutes,
   computePhaseProgressBlocks,
   computeRemainingSeconds,
+  followClock,
   formatCountdown,
   getLocalDateKey,
   getNextPomodoroPhase,
   getPhaseDurationSeconds,
   MAX_CUSTOM_MINUTES,
   MIN_CUSTOM_MINUTES,
+  pauseDeadline,
+  presetForMinutes,
   POMODORO_CYCLE_LENGTH,
+  resumeDeadline,
   restorePomodoroTimer,
   msUntilNextLocalMidnight,
   rollDailyStatsToToday,
+  withPhaseMinutes,
 } from '../src/utils/pomodoroHelpers.ts';
 
 test('formatCountdown formats seconds cleanly into MM:SS', () => {
@@ -139,8 +144,44 @@ test('a paused Pomodoro keeps its remaining time and an elapsed timer reaches ze
 test('invalid timer snapshots fall back to the normal initial state', () => {
   assert.equal(restorePomodoroTimer('{bad', [timerPreset], timerNow), null);
   assert.equal(restore({ ...timerSnapshot, presetId: 'unknown' }), null);
-  assert.equal(restore({ ...timerSnapshot, endTimestamp: timerNow + 421_000 }), null);
   assert.equal(restore({ ...timerSnapshot, endTimestamp: null, pausedSeconds: 421 }), null);
+});
+
+test('a running session is kept when the clock was set back while the app was closed', () => {
+  const reopened = restore(timerSnapshot, timerNow - 3_600_000);
+  assert.equal(reopened.remainingSeconds, 420, 'never more than the session was set to');
+  assert.equal(reopened.endTimestamp, timerNow - 3_600_000 + 420_000);
+  assert.equal(reopened.focusedTodoId, 'task-id');
+});
+
+test('setting the clock back while the timer runs does not add time to it', () => {
+  const deadline = timerNow + 360_000;
+  assert.equal(followClock(deadline, timerNow, timerNow + 250), deadline);
+  assert.equal(followClock(deadline, timerNow, timerNow - 400), deadline, 'small corrections are left alone');
+  assert.equal(followClock(deadline, timerNow, timerNow - 3_600_000), deadline - 3_600_000);
+  assert.equal(followClock(deadline, timerNow, timerNow + 7_200_000), deadline, 'a phone that slept is not a changed clock');
+});
+
+test('pausing again and again gives no time back', () => {
+  let now = timerNow, seconds = 1500, spare = null, ran = 0;
+  for (let i = 0; i < 20; i += 1) {
+    const deadline = resumeDeadline(seconds, spare, now);
+    now += 550; ran += 550;
+    ({ seconds, spare } = pauseDeadline(deadline, now));
+    now += 5_000;
+  }
+  assert.equal(seconds, Math.ceil(1500 - ran / 1000));
+  assert.equal(resumeDeadline(300, spare, now), now + 300_000, 'another duration starts in full');
+});
+
+test('choosing a break length changes that break and nothing else', () => {
+  const deep = { id: 'derin', label: '50 / 10', focusMinutes: 50, shortBreakMinutes: 10, longBreakMinutes: 20 };
+  assert.equal(presetForMinutes('odak', 25, deep, [timerPreset, deep]), timerPreset, 'a focus length is a whole preset');
+  assert.equal(presetForMinutes('odak', 33, deep, [timerPreset, deep]), null);
+  assert.equal(presetForMinutes('kisa_mola', 5, deep, [timerPreset, deep]), null, 'the 50 minute focus must survive a 5 minute break');
+  const own = { odak: 45, uzun_mola: 30 };
+  assert.deepEqual(withPhaseMinutes(own, 'kisa_mola', 5, deep), { ...own, kisa_mola: 5 });
+  assert.deepEqual(withPhaseMinutes({ ...own, kisa_mola: 5 }, 'kisa_mola', 10, deep), own, 'back to the preset length');
 });
 
 test('rollDailyStatsToToday keeps today and resets a stale day', () => {

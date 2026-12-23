@@ -303,7 +303,7 @@ export function SettingsModal({
 
     try {
       // Throws while the task list is unreadable; that must end in the failure toast, not a crash.
-      const json = exportBackupJson();
+      const json = await exportBackupJson();
       if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined') {
         const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -824,8 +824,8 @@ export function SettingsModal({
                         ]}
                       >
                         {t(
-                          'Görevler, odak geçmişi ve oturum günlüğü',
-                          'Tasks, focus history, and session log'
+                          'Görevler, geri sayımlar, odak geçmişi ve oturum günlüğü',
+                          'Tasks, countdowns, focus history, and session log'
                         )}
                       </Text>
                     </View>

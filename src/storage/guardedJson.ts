@@ -55,3 +55,71 @@ export function createGuardedJsonStore(store: KeyValueStore) {
 
   return { read, write, isBlocked: (key: string) => blocked.has(key) };
 }
+
+export type Salvaged<T> = { items: T[]; damaged: boolean };
+type Entry = Record<string, unknown>;
+
+/**
+ * Open a stored list even when some of it is damaged: healthy rows stay as they are, `repair` fixes
+ * or drops the rest. Null when nothing in it can be read, which is not the same as an empty list.
+ */
+export function salvageList<T extends { id: string }>(
+  raw: string,
+  isIntact: (rows: unknown[]) => boolean,
+  repair: (row: Entry) => T | null,
+): Salvaged<T> | null {
+  let rows: unknown;
+  try { rows = JSON.parse(raw); } catch { return null; }
+  if (!Array.isArray(rows)) return null;
+  if (isIntact(rows)) return { items: rows as T[], damaged: false };
+  const ids = new Set<string>();
+  const items = rows.flatMap((row: unknown) => {
+    const item = row !== null && typeof row === 'object' && !Array.isArray(row) ? repair(row as Entry) : null;
+    if (!item) return [];
+    let { id } = item;
+    for (let copy = 2; ids.has(id); copy += 1) id = `${item.id}-${copy}`;
+    ids.add(id);
+    return id === item.id ? item : { ...item, id };
+  });
+  return items.length ? { items, damaged: true } : null;
+}
+
+/** One stored list. On the web several tabs may have it open, so it can be asked what changed. */
+export function createStoredList<T>(store: KeyValueStore, key: string, salvage: (raw: string) => Salvaged<T> | null) {
+  let last: string | null = null;
+  return {
+    /**
+     * Null when the key was never written. A damaged original is copied aside before its list is
+     * used, so a later save cannot erase what could not be read. `startOver` is the user's own way
+     * out of a list that cannot be opened at all.
+     */
+    async open({ startOver = false } = {}): Promise<T[] | null> {
+      const raw = await store.getItem(key);
+      if (raw === null) return null;
+      const found = salvage(raw);
+      if (!found && !startOver) throw new Error('Unreadable record: ' + key);
+      if (!found || found.damaged) await store.setItem(key + CORRUPT_BACKUP_SUFFIX, raw);
+      if (found) {
+        last = raw;
+        return found.items;
+      }
+      await store.setItem(key, '[]');
+      last = '[]';
+      return [];
+    },
+    async save(items: readonly T[]): Promise<void> {
+      const raw = JSON.stringify(items);
+      await store.setItem(key, raw);
+      last = raw;
+    },
+    /** The list as another tab left it, or null when it is still what this one last saw. */
+    async changed(): Promise<T[] | null> {
+      const raw = await store.getItem(key);
+      if (raw === null || raw === last) return null;
+      const found = salvage(raw);
+      if (!found) return null;
+      last = raw;
+      return found.items;
+    },
+  };
+}

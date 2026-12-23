@@ -2,7 +2,8 @@ import { localJson } from './localJson.ts';
 import type { AppLanguage } from '../i18n/core';
 
 export const FOCUS_HISTORY_STORAGE_KEY = '@ps1_gorev_karti/focus_history_v1';
-const MAX_HISTORY_DAYS = 14;
+/** Seri geçmişten sayılır; bir yıldan uzun bir seri de kesilmesin. Grafikler kendi aralığını seçer. */
+export const MAX_HISTORY_DAYS = 400;
 
 export interface FocusHistoryEntry {
   lastPomodoroReceiptId?: string;
@@ -95,7 +96,7 @@ export function computeStreakDays(history: FocusHistoryMap, todayKey: string): n
 }
 
 /**
- * Belirli bir güne odak dakikası ve oturum ekler; son 14 günden eski kayıtları budar.
+ * Belirli bir güne odak dakikası ve oturum ekler; saklama süresinden eski kayıtları budar.
  */
 export function recordFocusHistoryEntry(
   history: FocusHistoryMap,
@@ -119,7 +120,6 @@ export function recordFocusHistoryEntry(
     },
   };
 
-  // Son 14 günden eski anahtarları temizle
   const cutoffKey = shiftDateKey(dateKey, -(MAX_HISTORY_DAYS - 1));
   const pruned: FocusHistoryMap = {};
   for (const [key, val] of Object.entries(next)) {
@@ -153,9 +153,4 @@ export function sanitizeFocusHistory(parsed: unknown): FocusHistoryMap {
 export async function loadFocusHistory(): Promise<FocusHistoryMap> {
   const result = await localJson.read(FOCUS_HISTORY_STORAGE_KEY);
   return result.status === 'ok' ? sanitizeFocusHistory(result.value) : {};
-}
-
-/** Never overwrites history that could not be read in this session. */
-export async function saveFocusHistory(history: FocusHistoryMap): Promise<void> {
-  await localJson.write(FOCUS_HISTORY_STORAGE_KEY, history);
 }

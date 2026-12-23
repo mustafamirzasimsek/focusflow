@@ -1,3 +1,5 @@
+import { salvageList, type Salvaged } from '../storage/guardedJson.ts';
+
 export const COUNTDOWN_KINDS = ['exam', 'deadline', 'event', 'special_day', 'other'] as const;
 export type CountdownKind = (typeof COUNTDOWN_KINDS)[number];
 export type CountdownEvent = { id: string; title: string; kind: CountdownKind; targetMs: number };
@@ -62,6 +64,17 @@ export function readCountdowns(raw: string | null): CountdownEvent[] {
     events.push({ id: entry.id, title: entry.title, kind: entry.kind, targetMs: entry.targetMs });
   }
   return events;
+}
+
+/** Like readCountdowns, but one damaged entry does not hide the others. Null when none can be read. */
+export function salvageCountdowns(raw: string | null): Salvaged<CountdownEvent> | null {
+  if (!raw) return { items: [], damaged: false };
+  const intact = () => { try { readCountdowns(raw); return true; } catch { return false; } };
+  return salvageList(raw, intact, ({ id, title, kind, targetMs }) => {
+    if (typeof id !== 'string' || typeof title !== 'string' || !title.trim() ||
+        typeof targetMs !== 'number' || !Number.isFinite(new Date(targetMs).getTime())) return null;
+    return { id, title: title.slice(0, 64), kind: COUNTDOWN_KINDS.find((item) => item === kind) ?? 'other', targetMs };
+  });
 }
 
 export function calendarMonth(year: number, month: number) {

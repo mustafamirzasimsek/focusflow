@@ -16,21 +16,14 @@ import { translateText } from '@/i18n/core';
 import {
   computeStreakDays,
   loadFocusHistory,
-  recordFocusHistoryEntry,
-  saveFocusHistory,
   type FocusHistoryMap,
 } from '@/storage/focusHistoryStorage';
+import { COUNTDOWNS_KEY } from '@/storage/countdownStorage';
+import { CORRUPT_BACKUP_SUFFIX } from '@/storage/guardedJson';
+import { loadSessionLog, type FocusSessionLogEntry } from '@/storage/sessionLogStorage';
+import { timerStorage } from '@/storage/timerStorage';
 import {
-  appendSessionLogEntry,
-  loadSessionLog,
-  saveSessionLog,
-  type FocusSessionLogEntry,
-} from '@/storage/sessionLogStorage';
-import {
-  loadPomodoroStats,
-  loadTodos,
-  savePomodoroStats,
-  saveTodos,
+  changedTodos, loadPomodoroStats, loadTodos, saveTodos, startOverTodos, TODOS_STORAGE_KEY,
 } from '@/storage/todoStorage';
 import { useAppTheme } from '@/theme/ThemeContext';
 import type { SyncStatus } from '@/types/auth';
@@ -46,6 +39,8 @@ import {
   type TodoSubtask,
   isUltraTheme,
 } from '@/types/todo';
+import { createBackup } from '@/utils/backup';
+import { salvageCountdowns } from '@/utils/countdown';
 import {
   triggerSelectHaptic,
   triggerSuccessHaptic,
@@ -54,12 +49,16 @@ import {
   advancePomodoroCheckpoint,
   clampCustomMinutes,
   computeRemainingSeconds,
+  followClock,
   getLocalDateKey,
   msUntilNextLocalMidnight,
+  pauseDeadline,
+  resumeDeadline,
   rollDailyStatsToToday,
   getNextPomodoroPhase,
   getPhaseDurationSeconds,
   restorePomodoroTimer,
+  withPhaseMinutes,
   type PomodoroTimerSnapshot,
 } from '@/utils/pomodoroHelpers';
 import { announceArrival, type Arrival } from '@/utils/arrivals';
@@ -70,19 +69,18 @@ import {
 } from '@/utils/webPomodoroAlert';
 import { formatPomodoroTabTitle, isRecentPomodoroDeadline } from '@/utils/pomodoroAlarmPolicy';
 import { createPomodoroDisplayClock } from '@/utils/pomodoroDisplayClock';
-import { createPomodoroCheckpointQueue, pomodoroCompletionId, NATIVE_POMODORO_KEY } from '@/utils/pomodoroCheckpoint';
+import { pomodoroCompletionId, NATIVE_POMODORO_KEY } from '@/utils/pomodoroCheckpoint';
+import { createFocusJournal } from '@/utils/focusJournal';
+import { markPomodoroTodo, readPendingReceipts, type NativePomodoroReceipt } from '@/utils/pomodoroReceipt';
 import {
-  markPomodoroTodo, persistNativePomodoroReceipt, readPendingPomodoro,
-  type NativeCompletionCheckpoint, type NativePomodoroRecords,
-} from '@/utils/pomodoroReceipt';
-import {
+  arrivedSchedule,
   computeMemoryStats,
   hasCustomizedStarterText,
   localizeStarterTodo,
   toggleSubtaskInList,
   type MemoryStats,
 } from '@/utils/todoHelpers';
-import { createTodoWriteQueue, restoreMissingById } from '@/utils/todoWriteQueue';
+import { createTodoWriteQueue, createUndoLog } from '@/utils/todoWriteQueue';
 import { generateUuid } from '@/utils/uuid';
 
 interface TaskPayload {
@@ -105,6 +103,8 @@ interface AppDataContextValue {
   todosLoading: boolean;
   todosReadFailed: boolean;
   retryTodoLoad: () => Promise<boolean>;
+  /** Set an unreadable list aside and begin a new one. A readable list simply opens. */
+  startOverTodoList: () => Promise<boolean>;
   stats: MemoryStats;
   appDataSyncEnabled: boolean;
   syncStatus: SyncStatus;
@@ -116,7 +116,7 @@ interface AppDataContextValue {
   deleteTodo: (id: string) => Promise<boolean>;
   clearCompleted: () => Promise<boolean>;
   undoLastDelete: () => void;
-  exportBackupJson: () => string;
+  exportBackupJson: () => Promise<string>;
 
   // Toast & Settings modal (the toast itself lives in ToastStateContext)
   showToast: (message: string, canUndo?: boolean) => void;
@@ -155,7 +155,7 @@ interface AppDataContextValue {
   setFocusedTodoId: (id: string | null) => void;
 }
 
-const WEB_TIMER_STORAGE_KEY = '@butino/pomodoro_timer_v1';
+const TIMER_STORAGE_KEY = Platform.OS === 'web' ? '@butino/pomodoro_timer_v1' : NATIVE_POMODORO_KEY;
 // Account authentication does not grant permission to transfer app data.
 export const appDataSyncEnabled: boolean = false;
 const syncNow: () => Promise<void> = () => Promise.resolve();
@@ -171,20 +171,25 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const { settings } = useAppTheme();
 
   // --- Todo state ---
+  const [dailyStats, setDailyStats] = useState<PomodoroDailyStats>(() => ({
+    dateKey: getLocalDateKey(),
+    completedSessions: 0,
+    totalFocusMinutes: 0,
+  }));
   const [storedTodos, setTodos] = useState<TodoItem[]>([]);
   const todos = useMemo(
-    () => storedTodos.map((todo) => localizeStarterTodo(todo, settings.language)),
-    [storedTodos, settings.language]
+    () => storedTodos.map((todo) => arrivedSchedule(localizeStarterTodo(todo, settings.language), dailyStats.dateKey)),
+    [storedTodos, settings.language, dailyStats.dateKey]
   );
   const [todosLoading, setTodosLoading] = useState(true);
   const [todosReadFailed, setTodosReadFailed] = useState(false);
   const todosReady = useRef(false);
   const todoRead = useRef<Promise<boolean> | null>(null);
-  const [todoWriter] = useState(() => createTodoWriteQueue<TodoItem>(saveTodos));
+  const [todoWriter] = useState(() => createTodoWriteQueue<TodoItem>(saveTodos, [], changedTodos));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const queuedPassiveToast = useRef<string | null>(null);
-  const undoSnapshotRef = useRef<{ item: TodoItem; index: number }[] | null>(null);
+  const [undoLog] = useState(() => createUndoLog<TodoItem>());
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // --- Pomodoro state ---
@@ -203,11 +208,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [displayClock]);
   const [cycleCount, setCycleCount] = useState(0);
   const [focusedTodoId, setFocusedTodo] = useState<string | null>(null);
-  const [dailyStats, setDailyStats] = useState<PomodoroDailyStats>(() => ({
-    dateKey: getLocalDateKey(),
-    completedSessions: 0,
-    totalFocusMinutes: 0,
-  }));
   const [totalPomodoroStats, setTotalPomodoroStats] = useState<TotalPomodoroStats>({
     totalSessions: 0,
     totalMinutes: 0,
@@ -218,24 +218,32 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     useState<CompletedSessionSummary | null>(null);
 
   const endTimestampRef = useRef<number | null>(null);
+  const spareMs = useRef<number | null>(null);
+  const [clockMoves, setClockMoves] = useState(0);
   const [timerReady, setTimerReady] = useState(false);
   const [focusRecordsReady, setFocusRecordsReady] = useState(false);
-  const [timerStorageWarning, setTimerStorageWarning] = useState(false);
-  const timerCheckpointWritable = useRef(false);
-  const deadlineWritePending = useRef<number | null>(null);
-  const [timerJournal, setTimerJournal] =
-    useState<{ checkpoint: NativeCompletionCheckpoint; resumed: boolean } | null>(null);
-  const journalInFlight = useRef(false);
-  const loggedCompletions = useRef(new Set<string>());
-  const retryDeadlineAfter = useRef(0);
-  const [timerCheckpoint] = useState(() => createPomodoroCheckpointQueue(
-    async (raw) => {
-      if (Platform.OS === 'web') window.sessionStorage.setItem(WEB_TIMER_STORAGE_KEY, raw);
-      else await AsyncStorage.setItem(NATIVE_POMODORO_KEY, raw);
-    }
-  ));
+  const [timerUnsaved, setTimerUnsaved] = useState(false);
+  const [sessionsWaiting, setSessionsWaiting] = useState(false);
+  const [journal] = useState(() => createFocusJournal({
+    todayKey: getLocalDateKey,
+    storage: AsyncStorage,
+    writeTimer: (raw) => timerStorage.setItem(TIMER_STORAGE_KEY, raw),
+    countOnTask: async (receipt) => {
+      // The session itself must not wait for a task list that cannot be opened.
+      if (!todoWriter.isReady()) return;
+      const { next } = await todoWriter.commit((items) => markPomodoroTodo(items, receipt));
+      setTodos(next);
+    },
+  }));
+  const showFocusRecords = useCallback(() => {
+    const { history, daily, log } = journal.view();
+    setFocusHistory(history);
+    setDailyStats(daily);
+    setSessionLog(log);
+    return history;
+  }, [journal]);
   const setFocusedTodoId = useCallback((id: string | null) => {
-    if (timerReady && deadlineWritePending.current === null) setFocusedTodo(id);
+    if (timerReady) setFocusedTodo(id);
   }, [timerReady]);
 
   const customDurationMinutes = customPhaseDurations[phase] ?? null;
@@ -247,7 +255,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     customPhaseDurations,
     cycleCount,
     focusedTodoId,
-    focusHistory,
     language: settings.language,
     hapticsEnabled: settings.hapticsEnabled,
     soundEnabled: settings.soundEnabled,
@@ -261,7 +268,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       customPhaseDurations,
       cycleCount,
       focusedTodoId,
-      focusHistory,
       language: settings.language,
       hapticsEnabled: settings.hapticsEnabled,
       soundEnabled: settings.soundEnabled,
@@ -273,31 +279,24 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     customPhaseDurations,
     cycleCount,
     focusedTodoId,
-    focusHistory,
     settings.language,
     settings.hapticsEnabled,
     settings.soundEnabled,
   ]);
 
-  // Web keeps its existing tab-scoped checkpoint; native uses a device-local key.
   useEffect(() => {
     let active = true;
     const restore = async () => {
-      const web = Platform.OS === 'web';
       try {
-        const raw = web
-          ? window.sessionStorage.getItem(WEB_TIMER_STORAGE_KEY)
-          : await AsyncStorage.getItem(NATIVE_POMODORO_KEY);
+        const raw = await timerStorage.getItem(TIMER_STORAGE_KEY);
         if (!active) return;
         const timer = restorePomodoroTimer(raw, POMODORO_PRESETS);
-        // Distinguish first use from a failed or unreadable checkpoint. Don’t overwrite it.
-        timerCheckpointWritable.current = raw === null || timer !== null;
-        setTimerStorageWarning(!timerCheckpointWritable.current);
-        const journal = timer ? readPendingPomodoro(raw) : null;
-        if (journal) {
-          deadlineWritePending.current = journal.pendingCompletion.completedAt;
-          setTimerJournal({ checkpoint: journal, resumed: true });
-        }
+        journal.restore(readPendingReceipts(raw));
+        setSessionsWaiting(journal.waiting().length > 0);
+        // A record this version cannot use is set aside; the next timer must still be saved.
+        if (raw && !timer) await timerStorage.setItem(TIMER_STORAGE_KEY + CORRUPT_BACKUP_SUFFIX, raw).catch(() => undefined);
+        if (!active) return;
+        journal.allowTimerWrites();
         if (timer) {
           setPhase(timer.phase);
           setPreset(timer.preset);
@@ -309,10 +308,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           setIsRunning(timer.endTimestamp !== null);
         }
       } catch {
-        if (active) {
-          timerCheckpointWritable.current = false;
-          setTimerStorageWarning(true);
-        }
+        // A record that could not be read might still hold a session, so it is not overwritten.
+        if (active) setTimerUnsaved(true);
       } finally {
         if (active) setTimerReady(true);
       }
@@ -320,12 +317,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     // Start after mount so the first web render still matches its exported markup.
     queueMicrotask(() => { if (active) void restore(); });
     return () => { active = false; };
-  }, [setRemainingSeconds]);
+  }, [journal, setRemainingSeconds]);
 
   // While running, only the deadline is persistent; there is no write per tick.
   const pausedSeconds = isRunning ? null : remainingSeconds;
   useEffect(() => {
-    if (!timerReady || deadlineWritePending.current !== null) return;
+    if (!timerReady) return;
     const snapshot: PomodoroTimerSnapshot = {
       phase,
       presetId: preset.id,
@@ -335,20 +332,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       endTimestamp: isRunning ? endTimestampRef.current : null,
       pausedSeconds,
     };
-    if (!timerCheckpointWritable.current) return;
-    if (Platform.OS === 'web') {
-      try {
-        window.sessionStorage.setItem(WEB_TIMER_STORAGE_KEY, JSON.stringify(snapshot));
-        setTimerStorageWarning(false);
-      } catch { setTimerStorageWarning(true); }
-      return;
-    }
     let active = true;
     const persist = () => {
-      if (deadlineWritePending.current !== null) return;
-      void timerCheckpoint.checkpoint(snapshot).then(
-        () => { if (active) setTimerStorageWarning(false); },
-        () => { if (active) setTimerStorageWarning(true); }
+      void journal.saveTimer(snapshot).then(
+        (saved) => { if (active) setTimerUnsaved(!saved); },
+        () => { if (active) setTimerUnsaved(true); }
       );
     };
     persist();
@@ -356,7 +344,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (state === 'active' || state === 'background') persist();
     });
     return () => { active = false; listener.remove(); };
-  }, [timerReady, phase, preset.id, customPhaseDurations, cycleCount, focusedTodoId, isRunning, pausedSeconds, timerCheckpoint]);
+  }, [timerReady, phase, preset.id, customPhaseDurations, cycleCount, focusedTodoId, isRunning, pausedSeconds, clockMoves, journal]);
 
   useEffect(() => {
     // Gece yarısı uygulama açıkken "bugün" sayaçları dünden kalmasın.
@@ -375,11 +363,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return () => { if (timer) clearTimeout(timer); listener.remove(); };
   }, []);
 
-  const retryTodoLoad = useCallback((): Promise<boolean> => {
+  const openTodoList = useCallback((load: () => Promise<TodoItem[]>): Promise<boolean> => {
     if (todosReady.current) return Promise.resolve(true);
     if (todoRead.current) return todoRead.current;
     setTodosLoading(true);
-    const attempt = loadTodos().then((loaded) => {
+    const attempt = load().then((loaded) => {
       todoWriter.hydrate(loaded);
       todosReady.current = true;
       setTodos(loaded);
@@ -395,31 +383,42 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     todoRead.current = attempt;
     return attempt;
   }, [todoWriter]);
+  const retryTodoLoad = useCallback(() => openTodoList(loadTodos), [openTodoList]);
+  const startOverTodoList = useCallback(() => openTodoList(startOverTodos), [openTodoList]);
 
   useEffect(() => {
     void retryTodoLoad();
   }, [retryTodoLoad]);
 
   useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    // Another tab of this browser saved the list: show it here too.
+    const follow = (event: StorageEvent) => {
+      if (event.key !== TODOS_STORAGE_KEY || !todosReady.current) return;
+      void todoWriter.commit((items) => items).then(({ next }) => setTodos(next), () => undefined);
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, [todoWriter]);
+
+  useEffect(() => {
     let active = true;
     Promise.all([loadPomodoroStats(), loadFocusHistory(), loadSessionLog()])
       .then(([loadedStats, loadedHistory, loadedSessionLog]) => {
         if (!active) return;
-        setDailyStats(loadedStats);
+        journal.hydrate({ history: loadedHistory, daily: loadedStats, log: loadedSessionLog });
+        showFocusRecords();
         setTotalPomodoroStats({
           totalSessions: loadedStats.completedSessions,
           totalMinutes: loadedStats.totalFocusMinutes,
         });
-        setFocusHistory(loadedHistory);
-        setSessionLog(loadedSessionLog);
-        loggedCompletions.current = new Set(loadedSessionLog.map(({ id }) => id));
         setFocusRecordsReady(true);
       });
     return () => {
       active = false;
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, []);
+  }, [journal, showFocusRecords]);
 
   const openSettings = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
@@ -433,7 +432,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const finishToast = useCallback(function advanceToast() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = null;
-    undoSnapshotRef.current = null;
+    undoLog.clear();
     const pending = queuedPassiveToast.current;
     queuedPassiveToast.current = null;
     if (!pending) {
@@ -442,13 +441,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
     setToast({ id: Date.now(), message: pending });
     toastTimerRef.current = setTimeout(advanceToast, 3200);
-  }, []);
+  }, [undoLog]);
 
   const showToast = useCallback((message: string, canUndo = false) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    if (!canUndo) undoLog.clear(); // Its button is gone from the screen.
     setToast({ id: Date.now(), message, canUndo });
     toastTimerRef.current = setTimeout(finishToast, 3200);
-  }, [finishToast]);
+  }, [finishToast, undoLog]);
 
   const showPassiveToast = useCallback((message: string) => {
     // A completed countdown must not replace a task’s actionable Undo.
@@ -467,10 +467,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       const { previous, next } = await todoWriter.commit(updater);
-      if (previous !== next) {
-        setTodos(next);
-        onSaved?.(previous, next);
-      }
+      setTodos(next);
+      if (previous !== next) onSaved?.(previous, next);
       return true;
     } catch {
       if (!inlineFeedback) showToast(translateText(settings.language, 'Görev kaydedilemedi. Tekrar dene.', 'Task could not be saved. Try again.'));
@@ -494,6 +492,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       priority: payload.priority,
       subtasks: payload.subtasks,
       schedule: payload.schedule ?? 'today',
+      plannedOn: payload.schedule === 'tomorrow' ? getLocalDateKey() : undefined,
       completed: false,
       createdAt: Date.now(),
       pomodoroCount: 0,
@@ -516,6 +515,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         priority: payload.priority,
         subtasks: payload.subtasks,
         schedule: payload.schedule,
+        plannedOn: payload.schedule === 'tomorrow' ? getLocalDateKey() : undefined,
       });
     }, () => confirmTodoSaved(translateText(settings.language, 'Görev güncellendi', 'Task updated')));
   }, [commitTodos, confirmTodoSaved, settings.language]);
@@ -558,17 +558,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     });
   }, [commitTodos, settings]);
 
-  const announceDeletion = useCallback((previous: TodoItem[], next: TodoItem[], message: string) => {
-    const ids = new Set(next.map((item) => item.id));
-    undoSnapshotRef.current = previous.map((item, index) => ({ item, index })).filter(({ item }) => !ids.has(item.id));
-    showToast(message, true);
-  }, [showToast]);
+  const announceDeletion = useCallback((previous: TodoItem[], next: TodoItem[], message: string, linked: string | null = null) => {
+    const more = undoLog.count() > 0;
+    undoLog.add(previous, next, linked);
+    const count = undoLog.count();
+    showToast(more ? translateText(settings.language, `${count} görev silindi`, `${count} tasks deleted`) : message, true);
+  }, [settings.language, showToast, undoLog]);
 
   const deleteTodo = useCallback((id: string) => {
     return commitTodos((prev) => prev.some((item) => item.id === id) ? prev.filter((item) => item.id !== id) : prev,
       (previous, next) => {
+        const linked = latestRef.current.focusedTodoId === id ? id : null;
         setFocusedTodo((prevId) => prevId === id ? null : prevId);
-        announceDeletion(previous, next, translateText(settings.language, 'Görev silindi', 'Task deleted'));
+        announceDeletion(previous, next, translateText(settings.language, 'Görev silindi', 'Task deleted'), linked);
       });
   }, [announceDeletion, commitTodos, settings.language]);
 
@@ -582,24 +584,24 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [announceDeletion, commitTodos, settings]);
 
   const undoLastDelete = useCallback(() => {
-    const deleted = undoSnapshotRef.current;
-    if (!deleted) return;
-    announceArrival(deleted.map(({ item }) => item.id), { from: 'left' });
-    void commitTodos((prev) => restoreMissingById(prev, deleted), () => {
-      if (undoSnapshotRef.current === deleted) {
-        finishToast();
-      }
+    const count = undoLog.count();
+    if (!count) return;
+    const linked = undoLog.linked();
+    announceArrival(undoLog.restore([]).map(({ id }) => id), { from: 'left' });
+    void commitTodos(undoLog.restore, () => {
+      if (linked) setFocusedTodo((current) => current ?? linked);
+      if (undoLog.count() === count) finishToast();
       feel('restore', settings);
-    }).then((saved) => {
-      if (!saved && undoSnapshotRef.current === deleted) {
+    }, true).then((saved) => {
+      if (!saved && undoLog.count() === count) {
         showToast(translateText(settings.language, 'Geri alma kaydedilemedi.', 'Undo could not be saved.'), true);
       }
     });
-  }, [commitTodos, finishToast, settings, showToast]);
+  }, [commitTodos, finishToast, settings, showToast, undoLog]);
 
   // --- Pomodoro Completion & Tick ---
   const applyPhaseCompletion = useCallback(
-    (awardProgress: boolean, expectedDeadline?: number, recovered?: NativePomodoroRecords) => {
+    (awardProgress: boolean, expectedDeadline?: number, receipt?: NativePomodoroReceipt | null) => {
       // A foreground event and the timer tick can observe the same deadline.
       // Claim this active run before writing any of its completion records.
       if (awardProgress && (expectedDeadline === undefined || endTimestampRef.current !== expectedDeadline)) {
@@ -611,8 +613,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         preset: curPreset,
         customPhaseDurations: curCustomDurations,
         cycleCount: curCycle,
-        focusedTodoId: curFocusedId,
-        focusHistory: curHistory,
         language: curLang,
         hapticsEnabled,
         soundEnabled,
@@ -628,105 +628,28 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         curCustomDurations[nextPhase] ?? null
       );
 
-      const completionLogId = expectedDeadline !== undefined
-        ? pomodoroCompletionId(expectedDeadline, Platform.OS === 'web' ? 'web' : 'native') : null;
-      const alreadyLogged = completionLogId !== null && loggedCompletions.current.has(completionLogId);
-      if (awardProgress && (!alreadyLogged || recovered)) {
+      if (awardProgress && (curPhase !== 'odak' || receipt)) {
         void triggerSuccessHaptic(hapticsEnabled);
         if (Platform.OS !== 'web' && expectedDeadline !== undefined && Date.now() - expectedDeadline < 2000) {
           void playSoundEffect(curPhase === 'odak' ? 'pomodoroDone' : 'breakDone', soundEnabled);
         }
 
-        if (curPhase === 'odak') {
-          if (completionLogId !== null) loggedCompletions.current.add(completionLogId);
-          const completedFocusMinutes = curCustomDurations.odak ?? curPreset.focusMinutes;
-          const todayKey = getLocalDateKey();
-          const completedAt = expectedDeadline ?? Date.now();
-          const completedDateKey = getLocalDateKey(new Date(completedAt));
-          const linkedTodo = curFocusedId
-            ? curTodos.find((t) => t.id === curFocusedId) ?? null
-            : null;
-
-          let nextHistory: FocusHistoryMap;
-          if (recovered) {
-            nextHistory = recovered.history;
-            setDailyStats(recovered.daily);
-            setFocusHistory(recovered.history);
-            setSessionLog(recovered.log);
-            setTotalPomodoroStats((prev) => ({
-              totalSessions: prev.totalSessions + 1,
-              totalMinutes: prev.totalMinutes + completedFocusMinutes,
-            }));
-          } else {
-            setDailyStats((prev) => {
-              const base =
-                prev.dateKey === todayKey
-                  ? prev
-                  : { dateKey: todayKey, completedSessions: 0, totalFocusMinutes: 0 };
-              const nextStats: PomodoroDailyStats = completedDateKey === todayKey
-                ? {
-                    dateKey: todayKey,
-                    completedSessions: base.completedSessions + 1,
-                    totalFocusMinutes: base.totalFocusMinutes + completedFocusMinutes,
-                  }
-                : base;
-              if (nextStats !== prev) void savePomodoroStats(nextStats);
-              return nextStats;
-            });
-
-            setTotalPomodoroStats((prev) => ({
-              totalSessions: prev.totalSessions + 1,
-              totalMinutes: prev.totalMinutes + completedFocusMinutes,
-            }));
-
-            nextHistory = recordFocusHistoryEntry(
-              curHistory,
-              completedDateKey,
-              completedFocusMinutes,
-              1
-            );
-            setFocusHistory(nextHistory);
-            void saveFocusHistory(nextHistory);
-
-            const logEntry: FocusSessionLogEntry = {
-              id: completionLogId ?? generateUuid(),
-              mode: 'pomodoro',
-              minutes: completedFocusMinutes,
-              todoTitle: linkedTodo?.title ?? null,
-              completedAt,
-            };
-            setSessionLog((prev) => {
-              const nextLog = appendSessionLogEntry(prev, logEntry);
-              void saveSessionLog(nextLog);
-              return nextLog;
-            });
-
-            if (curFocusedId) {
-              void commitTodos((prev) =>
-                prev.map((item) => {
-                  if (item.id !== curFocusedId) return item;
-                  return {
-                    ...item,
-                    pomodoroCount: (item.pomodoroCount ?? 0) + 1,
-                  };
-                })
-              );
-            }
-
-          }
-
-          const nextBreakPhase: 'kisa_mola' | 'uzun_mola' =
-            nextPhase === 'uzun_mola' ? 'uzun_mola' : 'kisa_mola';
-
+        if (receipt) {
+          const history = showFocusRecords();
+          setTotalPomodoroStats((prev) => ({
+            totalSessions: prev.totalSessions + 1,
+            totalMinutes: prev.totalMinutes + receipt.minutes,
+          }));
+          const linkedTodo = curTodos.find((t) => t.id === receipt.taskId);
           setCompletedSessionPrompt({
-            minutes: completedFocusMinutes,
+            minutes: receipt.minutes,
             completedPhase: 'odak',
-            nextPhase: nextBreakPhase,
+            nextPhase: nextPhase === 'uzun_mola' ? 'uzun_mola' : 'kisa_mola',
             nextBreakMinutes: Math.max(1, Math.round(nextPhaseSeconds / 60)),
-            todoId: curFocusedId,
-            todoTitle: linkedTodo?.title ?? null,
+            todoId: receipt.taskId,
+            todoTitle: receipt.todoTitle,
             todoAlreadyCompleted: Boolean(linkedTodo?.completed),
-            streakDays: computeStreakDays(nextHistory, todayKey),
+            streakDays: computeStreakDays(history, getLocalDateKey()),
           });
         }
       } else if (!awardProgress) {
@@ -743,19 +666,37 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         showToast(translateText(curLang, 'Mola bitti', 'Break finished'));
       }
     },
-    [commitTodos, showToast, setRemainingSeconds]
+    [showFocusRecords, showToast, setRemainingSeconds]
   );
 
+  /** Finished sessions show at once; the device catches up here, now or on a later try. */
+  const settleSessions = useCallback((attempt: Promise<unknown>) => {
+    void attempt.then((problem) => {
+      showFocusRecords();
+      setSessionsWaiting(problem !== null);
+    });
+  }, [showFocusRecords]);
+
   const completeCurrentPhase = useCallback((awardProgress: boolean, deadline?: number) => {
-    if (!timerReady || deadlineWritePending.current !== null) return;
-    if (awardProgress && (!focusRecordsReady || todosLoading)) return;
-    if (!awardProgress || !timerCheckpointWritable.current) {
-      applyPhaseCompletion(awardProgress, deadline);
+    if (!timerReady) return;
+    if (!awardProgress) {
+      applyPhaseCompletion(false);
       return;
     }
-    if (deadline === undefined || endTimestampRef.current !== deadline || Date.now() < retryDeadlineAfter.current) return;
+    if (!focusRecordsReady || todosLoading || deadline === undefined || endTimestampRef.current !== deadline) return;
     const { phase: currentPhase, cycleCount: cycle, preset: currentPreset, customPhaseDurations: durations, focusedTodoId: task } = latestRef.current;
-    const advanced = advancePomodoroCheckpoint({
+    const id = pomodoroCompletionId(deadline, Platform.OS === 'web' ? 'web' : 'native');
+    if (currentPhase !== 'odak' || journal.knows(id)) {
+      applyPhaseCompletion(true, deadline);
+      return;
+    }
+    const receipt: NativePomodoroReceipt = {
+      id, completedAt: deadline, dateKey: getLocalDateKey(new Date(deadline)),
+      minutes: durations.odak ?? currentPreset.focusMinutes,
+      taskId: task,
+      todoTitle: latestRef.current.todos.find((item) => item.id === task)?.title ?? null,
+    };
+    settleSessions(journal.record(receipt, advancePomodoroCheckpoint({
       phase: currentPhase,
       presetId: currentPreset.id,
       customDurations: durations,
@@ -763,85 +704,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       focusedTodoId: task,
       endTimestamp: deadline,
       pausedSeconds: null,
-    }, currentPreset);
-    const id = pomodoroCompletionId(deadline, Platform.OS === 'web' ? 'web' : 'native');
-    const linked = task ? latestRef.current.todos.find((item) => item.id === task) : undefined;
-    const completion: NativeCompletionCheckpoint | null = currentPhase === 'odak' && !loggedCompletions.current.has(id)
-      ? {
-          ...advanced,
-          pendingCompletion: {
-            id, completedAt: deadline, dateKey: getLocalDateKey(new Date(deadline)),
-            minutes: durations.odak ?? currentPreset.focusMinutes,
-            taskId: task, todoTitle: linked?.title ?? null,
-          },
-        }
-      : null;
-
-    deadlineWritePending.current = deadline;
-    // Advance the timer AND record the pending focus receipt in one durable write.
-    void timerCheckpoint.checkpoint(completion ?? advanced).then(() => {
-      setTimerStorageWarning(false);
-      retryDeadlineAfter.current = 0;
-      if (completion) {
-        setTimerJournal({ checkpoint: completion, resumed: false });
-      } else {
-        applyPhaseCompletion(true, deadline);
-        deadlineWritePending.current = null;
-      }
-    }, () => {
-      retryDeadlineAfter.current = Date.now() + 2000;
-      setTimerStorageWarning(true);
-      deadlineWritePending.current = null;
-    });
-  }, [applyPhaseCompletion, focusRecordsReady, timerCheckpoint, timerReady, todosLoading]);
+    }, currentPreset)));
+    applyPhaseCompletion(true, deadline, receipt);
+  }, [applyPhaseCompletion, focusRecordsReady, journal, settleSessions, timerReady, todosLoading]);
 
   useEffect(() => {
-    if (!timerJournal || !timerReady || !focusRecordsReady || todosLoading) return;
-    const { checkpoint, resumed } = timerJournal;
-    const { pendingCompletion: receipt, ...idleCheckpoint } = checkpoint;
-    let active = true;
-
-    const attempt = async () => {
-      if (journalInFlight.current || !active) return;
-      journalInFlight.current = true;
-      try {
-        const records = await persistNativePomodoroReceipt(receipt, getLocalDateKey(), AsyncStorage, async (candidate) => {
-          if (!todosReady.current) throw new Error('Task storage has not loaded');
-          const result = await todoWriter.commit((items) => markPomodoroTodo(items, candidate));
-          if (active && result.previous !== result.next) setTodos(result.next);
-        });
-        // Unlink the journal only after all destination records are durable.
-        await timerCheckpoint.checkpoint(idleCheckpoint);
-        if (!active) return;
-
-        if (resumed) {
-          // The timer already restored its next phase. Don't play stale end sounds.
-          setDailyStats(records.daily);
-          setFocusHistory(records.history);
-          setSessionLog(records.log);
-          setTotalPomodoroStats({
-            totalSessions: records.daily.completedSessions, totalMinutes: records.daily.totalFocusMinutes,
-          });
-          loggedCompletions.current.add(receipt.id);
-        } else {
-          applyPhaseCompletion(true, receipt.completedAt, records);
-        }
-        deadlineWritePending.current = null;
-        setTimerStorageWarning(false);
-        setTimerJournal(null);
-      } catch {
-        // Leave the durable receipt intact for a retry or for the next process.
-        if (active) setTimerStorageWarning(true);
-      } finally {
-        journalInFlight.current = false;
-      }
-    };
-    const retry = () => { void attempt(); };
+    if (!sessionsWaiting || !timerReady || !focusRecordsReady || todosLoading) return;
+    const retry = () => settleSessions(journal.flush());
     retry();
     const interval = setInterval(retry, 2000);
     const listener = AppState.addEventListener('change', (state) => { if (state === 'active') retry(); });
-    return () => { active = false; clearInterval(interval); listener.remove(); };
-  }, [applyPhaseCompletion, focusRecordsReady, timerCheckpoint, timerJournal, timerReady, todoWriter, todosLoading]);
+    return () => { clearInterval(interval); listener.remove(); };
+  }, [focusRecordsReady, journal, sessionsWaiting, settleSessions, timerReady, todosLoading]);
 
   const webAlertDeadline = useRef<number | null>(null);
 
@@ -867,10 +741,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isRunning || !timerReady || !focusRecordsReady || todosLoading) return;
 
+    let seenAt = Date.now();
     const syncTick = () => {
-      const target = endTimestampRef.current;
-      if (!target) return;
-      const nextRemaining = computeRemainingSeconds(target);
+      if (!endTimestampRef.current) return;
+      const now = Date.now();
+      const target = followClock(endTimestampRef.current, seenAt, now);
+      seenAt = now;
+      if (target !== endTimestampRef.current) {
+        endTimestampRef.current = target;
+        setClockMoves((n) => n + 1); // The device must keep the moved deadline too.
+      }
+      const nextRemaining = computeRemainingSeconds(target, now);
       if (nextRemaining <= 0) {
         displayClock.publish(0);
         if (Platform.OS === 'web' && typeof document !== 'undefined' &&
@@ -926,20 +807,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [isRunning, timerReady, focusRecordsReady, todosLoading, completeCurrentPhase, displayClock]);
 
   const startOrPause = useCallback(() => {
-    if (!timerReady || deadlineWritePending.current !== null) return;
+    if (!timerReady) return;
     const deadline = endTimestampRef.current;
     // If the timeout elapsed before this press, count the work rather than
     // replacing the deadline with a paused 00:00.
     if (isRunning && deadline === null) return;
-    const pausedRemaining = deadline === null ? null : computeRemainingSeconds(deadline);
-    if (isRunning && deadline !== null && pausedRemaining === 0) {
+    const now = Date.now();
+    if (isRunning && deadline !== null && computeRemainingSeconds(deadline, now) === 0) {
       completeCurrentPhase(true, deadline);
       return;
     }
 
-    if (isRunning && pausedRemaining !== null) {
+    if (isRunning && deadline !== null) {
       feel('pause', settings);
-      setRemainingSeconds(pausedRemaining);
+      const { seconds, spare } = pauseDeadline(deadline, now);
+      spareMs.current = spare;
+      setRemainingSeconds(seconds);
       endTimestampRef.current = null;
       setIsRunning(false);
     } else {
@@ -949,7 +832,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           : getPhaseDurationSeconds(phase, preset, customDurationMinutes);
       const fresh = safeRemaining >= getPhaseDurationSeconds(phase, preset, customDurationMinutes);
       feel(!fresh ? 'resume' : isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
-      endTimestampRef.current = Date.now() + safeRemaining * 1000;
+      endTimestampRef.current = resumeDeadline(safeRemaining, spareMs.current, now);
+      spareMs.current = null;
       setRemainingSeconds(safeRemaining);
       setIsRunning(true);
     }
@@ -966,7 +850,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   ]);
 
   const resetTimer = useCallback(() => {
-    if (!timerReady || deadlineWritePending.current !== null) return;
+    if (!timerReady) return;
     // Geri sarılacak bir şey varsa kadran, rakamlar ve ses birlikte geri kurulur.
     const full = getPhaseDurationSeconds(phase, preset, customDurationMinutes);
     if (isRunning || remainingSeconds < full) feel('rewind', settings);
@@ -982,7 +866,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const selectPhase = useCallback(
     (nextPhase: PomodoroPhase) => {
-      if (!timerReady || deadlineWritePending.current !== null) return;
+      if (!timerReady) return;
       void triggerSelectHaptic(settings.hapticsEnabled);
       endTimestampRef.current = null;
       setIsRunning(false);
@@ -996,7 +880,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const selectPreset = useCallback(
     (nextPreset: PomodoroPreset, quiet = false) => {
-      if (!timerReady || deadlineWritePending.current !== null) return;
+      if (!timerReady) return;
       if (!quiet) void triggerSelectHaptic(settings.hapticsEnabled);
       endTimestampRef.current = null;
       setIsRunning(false);
@@ -1009,30 +893,21 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const setCustomPhaseDuration = useCallback(
     (minutes: number, quiet = false) => {
-      if (!timerReady || deadlineWritePending.current !== null) return;
+      if (!timerReady) return;
       const validMinutes = clampCustomMinutes(minutes);
       if (validMinutes === null) return;
       if (!quiet) void triggerSelectHaptic(settings.hapticsEnabled);
       endTimestampRef.current = null;
       setIsRunning(false);
-      setCustomPhaseDurations((prev) => ({
-        ...prev,
-        [phase]: validMinutes,
-      }));
+      setCustomPhaseDurations((prev) => withPhaseMinutes(prev, phase, validMinutes, preset));
       setRemainingSeconds(validMinutes * 60);
     },
-    [phase, settings.hapticsEnabled, timerReady, setRemainingSeconds]
+    [phase, preset, settings.hapticsEnabled, timerReady, setRemainingSeconds]
   );
 
   const logManualFocusMinutes = useCallback(
     (minutes: number) => {
       if (!focusRecordsReady || !Number.isFinite(minutes) || minutes <= 0) return false;
-      if (deadlineWritePending.current !== null) {
-        showPassiveToast(translateText(settings.language,
-          'Önce biten Pomodoro kaydediliyor. Kronometreyi tekrar kaydetmeyi dene.',
-          'The finished Pomodoro is being saved. Try saving the stopwatch again.'));
-        return false;
-      }
       const safeMinutes = Math.max(1, Math.round(minutes));
       const {
         focusedTodoId: curFocusedId,
@@ -1043,60 +918,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
       feel('stamp', { hapticsEnabled, soundEnabled });
 
-      const todayKey = getLocalDateKey();
-      setDailyStats((prev) => {
-        const base =
-          prev.dateKey === todayKey
-            ? prev
-            : { dateKey: todayKey, completedSessions: 0, totalFocusMinutes: 0 };
-        const nextStats: PomodoroDailyStats = {
-          ...base,
-          dateKey: todayKey,
-          completedSessions: base.completedSessions + 1,
-          totalFocusMinutes: base.totalFocusMinutes + safeMinutes,
-        };
-        void savePomodoroStats(nextStats);
-        return nextStats;
-      });
-
+      settleSessions(journal.record({
+        id: `stopwatch-${generateUuid()}`,
+        mode: 'stopwatch',
+        completedAt: Date.now(),
+        dateKey: getLocalDateKey(),
+        minutes: safeMinutes,
+        taskId: curFocusedId,
+        todoTitle: latestRef.current.todos.find((item) => item.id === curFocusedId)?.title ?? null,
+      }));
+      showFocusRecords();
       setTotalPomodoroStats((prev) => ({
         totalSessions: prev.totalSessions + 1,
         totalMinutes: prev.totalMinutes + safeMinutes,
       }));
-
-      setFocusHistory((prev) => {
-        const next = recordFocusHistoryEntry(prev, todayKey, safeMinutes, 1);
-        void saveFocusHistory(next);
-        return next;
-      });
-
-      const linkedTodo = curFocusedId
-        ? latestRef.current.todos.find((t) => t.id === curFocusedId) ?? null
-        : null;
-      const logEntry: FocusSessionLogEntry = {
-        id: generateUuid(),
-        mode: 'stopwatch',
-        minutes: safeMinutes,
-        todoTitle: linkedTodo?.title ?? null,
-        completedAt: Date.now(),
-      };
-      setSessionLog((prev) => {
-        const nextLog = appendSessionLogEntry(prev, logEntry);
-        void saveSessionLog(nextLog);
-        return nextLog;
-      });
-
-      if (curFocusedId) {
-        void commitTodos((prev) =>
-          prev.map((item) => {
-            if (item.id !== curFocusedId) return item;
-            return {
-              ...item,
-              pomodoroCount: (item.pomodoroCount ?? 0) + 1,
-            };
-          })
-        );
-      }
 
       showToast(
         translateText(
@@ -1107,7 +942,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       );
       return true;
     },
-    [commitTodos, focusRecordsReady, settings.language, showPassiveToast, showToast]
+    [focusRecordsReady, journal, settleSessions, showFocusRecords, showToast]
   );
 
   const dismissCompletedSessionPrompt = useCallback(() => {
@@ -1115,7 +950,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const startBreakFromPrompt = useCallback(() => {
-    if (!timerReady || !completedSessionPrompt || endTimestampRef.current !== null || deadlineWritePending.current !== null) return;
+    if (!timerReady || !completedSessionPrompt || endTimestampRef.current !== null) return;
     const {
       phase: curPhase,
       preset: curPreset,
@@ -1136,21 +971,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     feel(isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
   }, [completedSessionPrompt, settings, timerReady, setRemainingSeconds]);
 
-  const exportBackupJson = useCallback(() => {
+  const exportBackupJson = useCallback(async () => {
     if (!todosReady.current) throw new Error('Task storage is not available');
-    return JSON.stringify(
-      {
-        app: 'Butino',
-        version: '1.0',
-        exportedAt: new Date().toISOString(),
-        todos,
-        dailyStats,
-        focusHistory,
-        sessionLog,
-      },
-      null,
-      2
-    );
+    const countdowns = salvageCountdowns(await AsyncStorage.getItem(COUNTDOWNS_KEY))?.items ?? [];
+    return createBackup({ todos, countdowns, dailyStats, focusHistory, sessionLog });
   }, [todos, dailyStats, focusHistory, sessionLog]);
 
   const stats = useMemo(() => computeMemoryStats(todos), [todos]);
@@ -1170,6 +994,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       todosLoading,
       todosReadFailed,
       retryTodoLoad,
+      startOverTodoList,
       stats,
       appDataSyncEnabled,
       syncStatus: 'local',
@@ -1188,7 +1013,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       openSettings,
       closeSettings,
       timerReady,
-      timerStorageWarning,
+      timerStorageWarning: timerUnsaved || sessionsWaiting,
       preset,
       phase,
       customDurationMinutes,
@@ -1219,6 +1044,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       todosLoading,
       todosReadFailed,
       retryTodoLoad,
+      startOverTodoList,
       stats,
       addTodo,
       updateTodo,
@@ -1234,7 +1060,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       openSettings,
       closeSettings,
       timerReady,
-      timerStorageWarning,
+      timerUnsaved,
+      sessionsWaiting,
       preset,
       phase,
       customDurationMinutes,

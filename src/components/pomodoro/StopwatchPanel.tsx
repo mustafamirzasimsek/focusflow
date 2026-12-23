@@ -16,6 +16,7 @@ import { Collapsible } from '@/components/ui/Collapsible';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { PlayPauseIcon } from '@/components/icons/PlayPauseIcon';
 import { RollLabel } from '@/components/ui/RollLabel';
+import { timerStorage } from '@/storage/timerStorage';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
@@ -29,11 +30,18 @@ import { useMotionPreference } from '@/theme/motion';
 import { isUltraTheme } from '@/types/todo';
 import { moveEase, REWIND_MS } from '@/utils/dialTurn';
 import { feel } from '@/utils/feel';
+import { followClock } from '@/utils/pomodoroHelpers';
 import {
   elapsedMsToFocusMinutes,
+  EMPTY_STOPWATCH,
   findExtremeLapIds,
   formatStopwatchMs,
-  type StopwatchLap,
+  markLap,
+  pauseStopwatch,
+  readStopwatch,
+  startStopwatch,
+  stopwatchElapsedMs,
+  type StopwatchState,
 } from '@/utils/stopwatchHelpers';
 
 export interface StopwatchPanelProps {
@@ -47,6 +55,7 @@ export interface StopwatchPanelProps {
   aroundStyle?: React.ComponentProps<typeof Animated.View>['style'];
 }
 
+const STOPWATCH_KEY = '@butino/stopwatch_v1';
 const STOPWATCH_TICK_MS = 50;
 const DIAL_SWEEP_MS = 60_000;
 
@@ -104,13 +113,36 @@ export function StopwatchPanel({
   const { t } = useI18n();
   const { isPro, openPaywall } = useSubscription();
 
-  const [isRunning, setIsRunning] = useState(false);
+  const [watch, setWatch] = useState<StopwatchState>(EMPTY_STOPWATCH);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [laps, setLaps] = useState<StopwatchLap[]>([]);
+  const watchRef = useRef<StopwatchState>(EMPTY_STOPWATCH);
+  const touched = useRef(false);
+  const { laps } = watch;
+  const isRunning = watch.startedAt !== null;
 
-  const startedAtRef = useRef<number | null>(null);
-  const accumulatedMsRef = useRef(0);
-  const lastLapTotalMsRef = useRef(0);
+  /** The device keeps the start moment and the laps, so closing the app does not lose them. */
+  const change = useCallback((next: StopwatchState, now: number) => {
+    touched.current = true;
+    if (next === watchRef.current) return;
+    watchRef.current = next;
+    setWatch(next);
+    setElapsedMs(stopwatchElapsedMs(next, now));
+    void timerStorage.setItem(STOPWATCH_KEY, JSON.stringify(next)).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void timerStorage.getItem(STOPWATCH_KEY).then((raw) => {
+      if (!active || touched.current) return;
+      const now = Date.now();
+      const stored = readStopwatch(raw, now);
+      watchRef.current = stored;
+      setWatch(stored);
+      setElapsedMs(stopwatchElapsedMs(stored, now));
+    }, () => undefined);
+    return () => { active = false; };
+  }, []);
+
   const { reducedMotion } = useMotionPreference();
 
   // Sıfırlayınca süre bir anda silinmez: rakamlar ve ışık 420 ms'de sıfıra akar.
@@ -130,14 +162,12 @@ export function StopwatchPanel({
     return () => cancelAnimationFrame(frame);
   }, [rewindingFrom]);
   const clear = useCallback((from: number) => {
-    startedAtRef.current = null;
-    accumulatedMsRef.current = 0;
-    lastLapTotalMsRef.current = 0;
-    setIsRunning(false);
-    setLaps([]);
-    if (from > 0 && !reducedMotion) setRewindingFrom(from);
-    else setElapsedMs(0);
-  }, [reducedMotion]);
+    change(EMPTY_STOPWATCH, Date.now());
+    if (from <= 0 || reducedMotion) return;
+    // İlk karede sıfır görünmez; geri sarma kalınan yerden başlar.
+    setElapsedMs(from);
+    setRewindingFrom(from);
+  }, [change, reducedMotion]);
 
   useEffect(() => {
     if (!isRunning || !displayActive) return;
@@ -145,6 +175,7 @@ export function StopwatchPanel({
     const isWeb = Platform.OS === 'web' && typeof document !== 'undefined';
     let appState = AppState.currentState;
     let timer: ReturnType<typeof setInterval> | undefined;
+    let seenAt = Date.now();
     function stopDisplay() {
       if (timer === undefined) return;
       clearInterval(timer);
@@ -152,10 +183,13 @@ export function StopwatchPanel({
     }
 
     function tick() {
-      const startedAt = startedAtRef.current;
-      if (startedAt === null) return;
-      const nowTotal = accumulatedMsRef.current + (Date.now() - startedAt);
-      setElapsedMs(nowTotal);
+      const current = watchRef.current;
+      if (current.startedAt === null) return;
+      const now = Date.now();
+      const startedAt = followClock(current.startedAt, seenAt, now);
+      seenAt = now;
+      if (startedAt !== current.startedAt) change({ ...current, startedAt }, now);
+      else setElapsedMs(stopwatchElapsedMs(current, now));
     }
 
     function syncDisplay() {
@@ -191,71 +225,38 @@ export function StopwatchPanel({
         window.removeEventListener('pageshow', syncDisplay);
       }
     };
-  }, [displayActive, isRunning]);
-
-  const getCurrentElapsedMs = useCallback(() => {
-    if (isRunning && startedAtRef.current !== null) {
-      return accumulatedMsRef.current + (Date.now() - startedAtRef.current);
-    }
-    return accumulatedMsRef.current;
-  }, [isRunning]);
+  }, [change, displayActive, isRunning]);
 
   const handleToggleRun = useCallback(() => {
     // Geri sarılırken yeniden başlatılırsa sıfırdan başlar.
     setRewindingFrom(null);
-    feel(isRunning ? 'pause' : accumulatedMsRef.current > 0 ? 'resume' : isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
-
-    if (isRunning) {
-      const currentTotal = getCurrentElapsedMs();
-      accumulatedMsRef.current = currentTotal;
-      startedAtRef.current = null;
-      setElapsedMs(currentTotal);
-      setIsRunning(false);
-    } else {
-      startedAtRef.current = Date.now();
-      setIsRunning(true);
-    }
-  }, [getCurrentElapsedMs, isRunning, settings]);
+    const now = Date.now();
+    const begun = stopwatchElapsedMs(watchRef.current, now) > 0;
+    feel(isRunning ? 'pause' : begun ? 'resume' : isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
+    change((isRunning ? pauseStopwatch : startStopwatch)(watchRef.current, now), now);
+  }, [change, isRunning, settings]);
 
   const handleRecordLap = useCallback(() => {
     if (!isRunning) return;
     feel('lap', displayActive ? settings : { ...settings, soundEnabled: false });
-
-    const currentTotal = getCurrentElapsedMs();
-    const splitMs = Math.max(0, currentTotal - lastLapTotalMsRef.current);
-    lastLapTotalMsRef.current = currentTotal;
-
-    setElapsedMs(currentTotal);
-    setLaps((prev) => [
-      {
-        id: prev.length + 1,
-        totalMs: currentTotal,
-        splitMs,
-      },
-      ...prev,
-    ]);
-  }, [displayActive, getCurrentElapsedMs, isRunning, settings]);
+    const now = Date.now();
+    change(markLap(watchRef.current, now), now);
+  }, [change, displayActive, isRunning, settings]);
 
   const handleReset = useCallback(() => {
-    if (accumulatedMsRef.current > 0) feel('rewind', settings);
-    clear(accumulatedMsRef.current);
+    const from = stopwatchElapsedMs(watchRef.current, Date.now());
+    if (from > 0) feel('rewind', settings);
+    clear(from);
   }, [clear, settings]);
 
   const saveableMinutes = elapsedMsToFocusMinutes(elapsedMs);
 
   const handleSaveSession = useCallback(() => {
-    const currentTotal = getCurrentElapsedMs();
-    const minutes = elapsedMsToFocusMinutes(currentTotal);
-    if (minutes <= 0) return;
-
-    if (!onSaveFocusMinutes(minutes)) return;
-
-    clear(currentTotal);
-  }, [
-    clear,
-    getCurrentElapsedMs,
-    onSaveFocusMinutes,
-  ]);
+    const total = stopwatchElapsedMs(watchRef.current, Date.now());
+    const minutes = elapsedMsToFocusMinutes(total);
+    if (minutes <= 0 || !onSaveFocusMinutes(minutes)) return;
+    clear(total);
+  }, [clear, onSaveFocusMinutes]);
 
   // Tablo kapanırken satırları yerinde kalsın diye son turlar tutulur.
   const [shownLaps, setShownLaps] = useState(laps);

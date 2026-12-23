@@ -1,8 +1,10 @@
-import type { FocusHistoryMap } from '../storage/focusHistoryStorage.ts';
-import type { FocusSessionLogEntry } from '../storage/sessionLogStorage.ts';
+import { MAX_HISTORY_DAYS, recordFocusHistoryEntry, sanitizeFocusHistory, type FocusHistoryMap } from '../storage/focusHistoryStorage.ts';
+import { CORRUPT_BACKUP_SUFFIX } from '../storage/guardedJson.ts';
+import { appendSessionLogEntry, sanitizeSessionLog, type FocusSessionLogEntry } from '../storage/sessionLogStorage.ts';
 import type { PomodoroDailyStats, TodoItem } from '../types/todo.ts';
-import type { PomodoroTimerSnapshot } from './pomodoroHelpers.ts';
+import { rollDailyStatsToToday } from './pomodoroHelpers.ts';
 
+/** One finished focus session. A stopwatch session says so; everything else is a Pomodoro. */
 export type NativePomodoroReceipt = {
   id: string;
   completedAt: number;
@@ -10,27 +12,28 @@ export type NativePomodoroReceipt = {
   minutes: number;
   taskId: string | null;
   todoTitle: string | null;
+  mode?: 'stopwatch';
 };
 
-export type NativeCompletionCheckpoint = PomodoroTimerSnapshot & { pendingCompletion: NativePomodoroReceipt };
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const validCount = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const validDateKey = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));
 const nullableString = (value: unknown) => value === null || typeof value === 'string';
 
-export function readPendingPomodoro(raw: string | null): NativeCompletionCheckpoint | null {
-  if (raw === null) return null;
-  const value: unknown = JSON.parse(raw);
-  if (!isObject(value) || !('pendingCompletion' in value)) return null; // Older checkpoints.
-  const r = value.pendingCompletion;
-  if (!isObject(r) || !validCount(r.completedAt) || r.completedAt === 0 ||
-      (r.id !== `native-pomodoro-${r.completedAt}` && r.id !== `web-pomodoro-${r.completedAt}`) ||
-      !validDateKey(r.dateKey) || !validCount(r.minutes) || r.minutes < 1 || r.minutes > 180 ||
-      !nullableString(r.taskId) || !nullableString(r.todoTitle) || value.endTimestamp !== null ||
-      (value.phase !== 'kisa_mola' && value.phase !== 'uzun_mola')) {
-    throw new Error('Invalid pending Pomodoro receipt');
-  }
-  return value as unknown as NativeCompletionCheckpoint;
+function isReceipt(r: unknown): r is NativePomodoroReceipt {
+  if (!isObject(r) || !validCount(r.completedAt) || r.completedAt === 0 || !validCount(r.minutes) || r.minutes < 1 ||
+      !validDateKey(r.dateKey) || !nullableString(r.taskId) || !nullableString(r.todoTitle)) return false;
+  return r.mode === 'stopwatch'
+    ? typeof r.id === 'string' && r.id.startsWith('stopwatch-')
+    : r.minutes <= 180 && (r.id === `native-pomodoro-${r.completedAt}` || r.id === `web-pomodoro-${r.completedAt}`);
+}
+
+/** Sessions that were still waiting to be written when the timer record was saved, oldest first. */
+export function readPendingReceipts(raw: string | null): NativePomodoroReceipt[] {
+  const value = parsed(raw, null);
+  if (!isObject(value)) return [];
+  // Version 2.0 kept at most one, under another name.
+  return [value.pendingCompletion, ...(Array.isArray(value.pendingCompletions) ? value.pendingCompletions : [])].filter(isReceipt);
 }
 
 export function markPomodoroTodo(todos: TodoItem[], receipt: NativePomodoroReceipt): TodoItem[] {
@@ -49,7 +52,7 @@ export const POMODORO_RECEIPT_KEYS = {
   log: '@ps1_gorev_karti/session_log_v1',
 } as const;
 
-type ReceiptStorage = {
+export type ReceiptStorage = {
   getItem: (key: string) => Promise<string | null>;
   setItem: (key: string, raw: string) => Promise<void>;
 };
@@ -60,12 +63,59 @@ export interface NativePomodoroRecords {
   log: FocusSessionLogEntry[];
 }
 
-function rawJson(raw: string | null, fallback: unknown): unknown {
-  return raw === null ? fallback : JSON.parse(raw);
+function parsed(raw: string | null, fallback: unknown): unknown {
+  if (raw === null) return fallback;
+  try { return JSON.parse(raw); } catch { return undefined; }
 }
 
-/** Restore one journal receipt without overwriting unreadable user data.
+const intactHistory = (value: unknown) => isObject(value) && Object.entries(value).every(([day, row]) =>
+  validDateKey(day) && isObject(row) && validCount(row.minutes) && validCount(row.sessions));
+const intactDaily = (value: unknown) => isObject(value) && validDateKey(value.dateKey) &&
+  validCount(value.completedSessions) && validCount(value.totalFocusMinutes);
+const intactLog = (value: unknown) => Array.isArray(value) && value.every((row: unknown) => isObject(row) &&
+  typeof row.id === 'string' && (row.mode === 'pomodoro' || row.mode === 'stopwatch') &&
+  validCount(row.minutes) && validCount(row.completedAt));
+
+function addToHistory(history: FocusHistoryMap, receipt: NativePomodoroReceipt, todayKey: string): FocusHistoryMap {
+  const { dateKey, minutes, id } = receipt;
+  const cutoff = new Date(Date.parse(todayKey) - (MAX_HISTORY_DAYS - 1) * 86400000).toISOString().slice(0, 10);
+  // A session from before the kept days can still be in the session log.
+  if (dateKey < cutoff || history[dateKey]?.lastPomodoroReceiptId === id) return history;
+  const next = recordFocusHistoryEntry(history, dateKey, minutes);
+  return { ...next, [dateKey]: { ...next[dateKey], lastPomodoroReceiptId: id } };
+}
+
+function addToDaily(daily: PomodoroDailyStats, receipt: NativePomodoroReceipt, todayKey: string): PomodoroDailyStats {
+  const today = rollDailyStatsToToday(daily, todayKey);
+  if (receipt.dateKey !== todayKey || today.lastPomodoroReceiptId === receipt.id) return today;
+  return {
+    ...today,
+    completedSessions: today.completedSessions + 1,
+    totalFocusMinutes: today.totalFocusMinutes + receipt.minutes,
+    lastPomodoroReceiptId: receipt.id,
+  };
+}
+
+function addToLog(log: FocusSessionLogEntry[], { id, minutes, todoTitle, completedAt, mode }: NativePomodoroReceipt): FocusSessionLogEntry[] {
+  return appendSessionLogEntry(log, { id, mode: mode ?? 'pomodoro', minutes, todoTitle, completedAt }, log.length + 1)
+    .sort((a, b) => b.completedAt - a.completedAt).slice(0, 30);
+}
+
+/** The records as they read once this session is in them. */
+export function addFocusReceipt(records: NativePomodoroRecords, receipt: NativePomodoroReceipt, todayKey: string): NativePomodoroRecords {
+  // The log is written last, so a session found there is already in the other records.
+  if (records.log.some(({ id }) => id === receipt.id)) return records;
+  return {
+    history: addToHistory(records.history, receipt, todayKey),
+    daily: addToDaily(records.daily, receipt, todayKey),
+    log: addToLog(records.log, receipt),
+  };
+}
+
+/** Write one finished session to every record that counts it. Safe to repeat after any interruption.
  * Every counter is written with its own marker in the same storage value.
+ * A damaged record is first copied aside, then rebuilt from its readable rows: one bad row must
+ * never keep the session, or the timer waiting for it, from moving on.
  * The caller clears the timer's journal only after all four writes succeed.
  */
 export async function persistNativePomodoroReceipt(
@@ -79,54 +129,28 @@ export async function persistNativePomodoroReceipt(
     storage.getItem(key.history), storage.getItem(key.daily), storage.getItem(key.log),
   ]);
   const empty = { dateKey: todayKey, completedSessions: 0, totalFocusMinutes: 0 };
-  const h = rawJson(rawHistory, {});
-  const d = rawJson(rawDaily, empty);
-  const l = rawJson(rawLog, []);
-  if (!isObject(h) || !Object.entries(h).every(([day, row]) =>
-        validDateKey(day) && isObject(row) && validCount(row.minutes) && validCount(row.sessions)) ||
-      !isObject(d) || !validDateKey(d.dateKey) || !validCount(d.completedSessions) || !validCount(d.totalFocusMinutes) ||
-      !Array.isArray(l) || !l.every((v: unknown) => isObject(v) && typeof v.id === 'string' &&
-        (v.mode === 'pomodoro' || v.mode === 'stopwatch') && validCount(v.minutes) && validCount(v.completedAt))) {
-    throw new Error('Unreadable focus records');
+  const h = parsed(rawHistory, {});
+  const d = parsed(rawDaily, empty);
+  const l = parsed(rawLog, []);
+  const dailyIntact = intactDaily(d);
+  for (const [name, raw, intact] of [
+    [key.history, rawHistory, intactHistory(h)], [key.daily, rawDaily, dailyIntact], [key.log, rawLog, intactLog(l)],
+  ] as const) {
+    if (raw !== null && !intact) await storage.setItem(name + CORRUPT_BACKUP_SUFFIX, raw);
   }
-  const history = h as FocusHistoryMap;
-  const day = history[receipt.dateKey] ?? { minutes: 0, sessions: 0 };
-  const cutoff = new Date(Date.parse(todayKey) - 13 * 86400000).toISOString().slice(0, 10);
-  let nextHistory = history;
-  // The graph shows the last 14 days; an old record can still be kept in the session log.
-  if (receipt.dateKey >= cutoff && day.lastPomodoroReceiptId !== receipt.id) {
-    nextHistory = Object.fromEntries(Object.entries(history).filter(([date]) => date >= cutoff));
-    nextHistory[receipt.dateKey] = {
-      ...day,
-      minutes: day.minutes + receipt.minutes,
-      sessions: day.sessions + 1,
-      lastPomodoroReceiptId: receipt.id,
-    };
-    await storage.setItem(key.history, JSON.stringify(nextHistory));
-  }
+  const history: FocusHistoryMap = Object.fromEntries(
+    Object.entries(sanitizeFocusHistory(h)).filter(([day]) => validDateKey(day)));
+  const log = sanitizeSessionLog(l);
+  // The history counts the same sessions, so a damaged total for today can be rebuilt from it.
+  const { minutes = 0, sessions = 0, lastPomodoroReceiptId } = history[todayKey] ?? {};
+  const daily = dailyIntact ? rollDailyStatsToToday(d as unknown as PomodoroDailyStats, todayKey)
+    : { dateKey: todayKey, completedSessions: sessions, totalFocusMinutes: minutes, lastPomodoroReceiptId };
 
-  let nextDaily: PomodoroDailyStats = d.dateKey === todayKey ? d as unknown as PomodoroDailyStats : empty;
-  if (receipt.dateKey === todayKey && nextDaily.lastPomodoroReceiptId !== receipt.id) {
-    nextDaily = {
-      ...nextDaily,
-      completedSessions: nextDaily.completedSessions + 1,
-      totalFocusMinutes: nextDaily.totalFocusMinutes + receipt.minutes,
-      lastPomodoroReceiptId: receipt.id,
-    };
-    await storage.setItem(key.daily, JSON.stringify(nextDaily));
-  }
-
+  const next = addFocusReceipt({ history, daily, log }, receipt, todayKey);
+  if (next.history !== history) await storage.setItem(key.history, JSON.stringify(next.history));
+  if (next.daily !== daily || !dailyIntact) await storage.setItem(key.daily, JSON.stringify(next.daily));
+  if (next.log === log) return next;
   if (receipt.taskId !== null) await saveTask(receipt);
-
-  const log = l as FocusSessionLogEntry[];
-  let nextLog = log;
-  if (!log.some(({ id }) => id === receipt.id)) {
-    const entry: FocusSessionLogEntry = {
-      id: receipt.id, mode: 'pomodoro', minutes: receipt.minutes, todoTitle: receipt.todoTitle,
-      completedAt: receipt.completedAt,
-    };
-    nextLog = [entry, ...log].sort((a, b) => b.completedAt - a.completedAt).slice(0, 30);
-    await storage.setItem(key.log, JSON.stringify(nextLog));
-  }
-  return { history: nextHistory, daily: nextDaily, log: nextLog };
+  await storage.setItem(key.log, JSON.stringify(next.log));
+  return next;
 }
