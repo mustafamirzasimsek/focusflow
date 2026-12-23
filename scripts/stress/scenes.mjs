@@ -39,8 +39,8 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   });
   scene('damaged-start-over', { local: { [KEYS.todos]: '[{"id":"a"', [KEYS.countdowns]: '{' } }, async (p) => {
     await p.shot('tasks'); await p.tap('Tekrar dene', { wait: 500 }); p.check('trying again changes nothing', (await p.raw(KEYS.todos)) === '[{"id":"a"');
-    await p.tap('Boş listeyle başla', { wait: 700 }); p.check('the text is kept', (await p.raw(KEYS.todos + '.corrupt-backup')) === '[{"id":"a"'); await p.tap(await p.find('Yeni görev ekle') ? 'Yeni görev ekle' : 'İlk görevi ekle', { wait: 500 }).catch(() => {}); await p.shot('after');
-    await p.fill('Görev başlığı', 'Yeniden').catch((e) => p.note('form', e.message)); await p.tap('Görevi kaydet', { wait: 700 }).catch(() => {}); p.check('new tasks can be saved', (await titles(p)).includes('Yeniden'), await p.raw(KEYS.todos));
+    await p.tap('Boş listeyle başla', { wait: 700 }); p.check('the text is kept', (await p.raw(KEYS.todos + '.corrupt-backup')) === '[{"id":"a"'); await p.shot('after'); await p.tap('İlk Görevi Ekle', { wait: 600 });
+    await p.fill('Görev başlığı', 'Yeniden'); await p.tap('Görevi kaydet', { wait: 700 }); p.check('new tasks can be saved', (await titles(p)).includes('Yeniden'), await p.raw(KEYS.todos));
     await p.tap('Geri Sayım sekmesi', { wait: 700 }); await p.shot('countdown'); await p.tap('Boş listeyle başla', { wait: 700 }); p.check('countdowns can start over too', (await p.raw(KEYS.countdowns)) === '[]' && (await p.raw(KEYS.countdowns + '.corrupt-backup')) === '{');
   });
   scene('old-v1-data', { local: { [KEYS.todos]: [{ id: 'starter-1', title: 'Bellek kartı görev yuvalarını keşfet', category: 'genel', priority: 'orta', completed: false, createdAt: 1764200000000 }, { id: 'x', title: 'Eski görev', note: '', category: 'acil', priority: 'yuksek', completed: true, createdAt: 1764200000001, completedAt: 1764200000002, pomodoroCount: 4 }],
@@ -59,7 +59,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   });
   scene('tabs-countdowns', { path: '/countdown' }, async (p) => {
     const q = await p.another(); const add = async (x, name, first) => { await x.cdp('Page.bringToFront'); await x.tap(first ? 'İlk geri sayımı ekle' : 'Yeni geri sayım ekle', { wait: 400 }).catch(() => x.tap('İlk geri sayımı ekle')); await x.fill('Etkinliğin adı', name); await x.tap('Kaydet', { wait: 600 }); };
-    await add(p, 'Final A', true); await add(q, 'Final B', true);
+    await add(p, 'Final A', true); await sleep(300); await add(q, 'Final B', false);
     const all = (await p.read(KEYS.countdowns)).map((x) => x.title); p.check('both countdowns survive', all.includes('Final A') && all.includes('Final B'), all);
   });
   scene('tabs-focus-records', { path: '/pomodoro' }, async (p) => {
@@ -141,7 +141,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     const all = await titles(p); p.check('a double tap while editing makes no copy', all.length === 3, all);
   });
   scene('double-capture', { path: '/pomodoro' }, async (p) => {
-    for (const gap of [90, 200, 320]) { let tries = 0; for (; tries < 3; tries++) { await p.tap('Aklına gelen fikri', { wait: 200 }); if (await p.until(() => p.find('Hızlı yakala metin'), 900)) break; } if (tries) p.note('taps that did not open the sheet, gap ' + gap, tries); await p.fill('Hızlı yakala metin', 'Fikir ' + gap); const b = await p.find('Listeye Ekle'); await p.tapAt(b.x, b.y, 15); await sleep(gap); await p.tapAt(b.x, b.y, 15); await sleep(1200); }
+    for (const gap of [90, 200, 320]) { let tries = 0; for (; tries < 3; tries++) { await p.tap('Aklına gelen fikri', { wait: 200 }); if (await p.until(() => p.find('Hızlı yakala metin'), 900)) break; } await sleep(550); if (tries) p.note('taps that did not open the sheet, gap ' + gap, tries); await p.fill('Hızlı yakala metin', 'Fikir ' + gap); const b = await p.find('Listeye Ekle'); await p.tapAt(b.x, b.y, 15); await sleep(gap); await p.tapAt(b.x, b.y, 15); await sleep(1200); }
     const all = (await titles(p)).filter((x) => x.startsWith('Fikir')); p.check('quick capture adds each idea once', all.length === 3, all);
   });
   scene('start-hammer', { path: '/pomodoro' }, async (p) => {
@@ -178,11 +178,29 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     const pane = await p.js(`(()=>{const e=[...document.querySelectorAll('[data-testid^=tab-pane-]')].find(e=>e.getAttribute('aria-hidden')!=='true');return{id:e.dataset.testid,left:Math.round(e.getBoundingClientRect().left),path:location.pathname}})()`); p.check('the browser back button and the screen agree', Math.abs(pane.left) <= 1 && pane.id === { '/': 'tab-pane-0', '/pomodoro': 'tab-pane-1', '/countdown': 'tab-pane-2', '/profile': 'tab-pane-3' }[pane.path], pane);
   });
 
+  scene('undo-after-failed-save', { local: { [KEYS.todos]: Array.from({ length: 5 }, (_, i) => task('t' + i, { createdAt: Date.now() - i * 1000 })) } }, async (p) => {
+    const b = await p.find('Görevi sil', 0); await p.tapAt(b.x, b.y, 8); await sleep(500); await p.js(`__faults({set:'.'})`); await p.tap('Son silme işlemini geri al', { wait: 500 }); await p.js('__faults(null)');
+    p.check('a failed undo can be tried again', Boolean(await p.find('Son silme işlemini geri al'))); await p.tap('Son silme işlemini geri al', { wait: 700 }); p.check('and brings the task back', (await titles(p)).length === 5, await titles(p));
+  });
+  scene('backup-has-everything', { path: '/profile', local: { '@butino/subscription_v1': undefined, [KEYS.countdowns]: [{ id: '1', title: 'Final', kind: 'exam', targetMs: Date.now() + 9e8 }] }, before: `(()=>{const c=URL.createObjectURL;URL.createObjectURL=(b)=>{b.text().then(t=>window.__backup=t);return c.call(URL,b)}})();` }, async (p) => {
+    await p.tap('Ayarları aç', { wait: 700 }).catch(() => p.tap('Ayarlar', { wait: 700 })); await p.tap('Verileri', { wait: 900 }).catch((e) => p.note('button', e.message)); await p.shot(); const raw = await p.js('window.__backup??null'); const d = raw && JSON.parse(raw); p.check('tasks and countdowns are in the file', d?.todos?.length === 3 && d?.countdowns?.length === 1, raw?.slice(0, 300) ?? (await p.allText()).slice(-400));
+  });
+  scene('long-streak', { path: '/profile', local: { [KEYS.history]: Object.fromEntries(Array.from({ length: 30 }, (_, n) => [day(-n), { minutes: 25, sessions: 1 }])) } }, async (p) => { const t = await p.text(); p.check('a thirty day streak reads thirty', /30\s*gün/i.test(t), t.match(/.{0,20}\d+\s*gün.{0,20}/gi)); });
+  scene('clock-back-stopwatch', { path: '/pomodoro' }, async (p) => {
+    await p.tap('Kronometre', { wait: 500 }); await p.tap('Başlat', { wait: 400, exact: true }); await p.js('__shift(20*60000)'); await sleep(200); await p.js('__shift(-3600000)'); await sleep(300); const s = await p.read('@butino/stopwatch_v1', true); const t = (await p.text()).match(/\d+:\d\d(:\d\d)?\.\d\d/g); p.check('the measurement goes on', t?.some((x) => x.startsWith('20:')), { t, s });
+  });
+  scene('queue-two-sessions', { path: '/pomodoro', limit: 60000, timer: running(3500, { focusedTodoId: 'a' }) }, async (p) => {
+    // Records are refused for two sessions in a row, the page is closed in between, then space returns.
+    await p.js(`__faults({set:'ps1_gorev'})`); await sleep(5200); p.check('the first one is on screen', (await p.text()).includes('25 dk')); const one = await starts(p); p.check('the break can start', one.ok, one.after);
+    const poke = `(()=>{const t=JSON.parse(__peek('${KEYS.timer}',1));t.phase='odak';t.endTimestamp=Date.now()+2500;t.pausedSeconds=null;__poke('${KEYS.timer}',JSON.stringify(t),1)})()`; await p.js(poke); await p.reload(); await sleep(3200); const waiting = (await timer(p)).pendingCompletions?.length; p.check('both wait in the timer record', waiting === 2, await timer(p)); await p.reload(); await p.js('__faults(null)'); await sleep(3000);
+    const h = (await p.read(KEYS.history))[day(0)], l = await p.read(KEYS.log), c = (await p.read(KEYS.todos))[0].pomodoroCount; p.check('both are written once', h.sessions === 2 && h.minutes === 50 && l.length === 2 && c === 2, { h, l: l.length, c }); p.check('nothing waits any more', !(await timer(p)).pendingCompletions, await timer(p)); p.check('the warning is gone', !(await p.text()).includes('Sayaç cihazda kaydedilemiyor'));
+  });
+
   // --- Dial and durations --------------------------------------------------------------------------
   scene('dial-break-keeps-focus', { path: '/pomodoro' }, async (p) => {
     await p.tap('50 dakika', { wait: 500 }); await p.tap('Kısa', { wait: 500 }); await p.js(`document.querySelector('[data-testid=dial-crown]').focus()`); for (let i = 0; i < 5; i++) { await p.key('ArrowLeft', 'ArrowLeft', 37); await sleep(120); } await sleep(400);
     const mid = await timer(p); await p.tap('Odak', { nth: -1, wait: 500 }).catch(() => {}); const t = await timer(p);
-    p.check('a break of 5 minutes is set', mid.phase === 'kisa_mola' && mid.pausedSeconds === 300, mid); p.check('changing the break leaves the 50 minute focus alone', t.presetId === 'derin' , t);
+    p.check('a break of 5 minutes is set', mid.phase === 'kisa_mola' && mid.pausedSeconds === 300, mid); p.check('changing the break leaves the 50 minute focus alone', t.presetId === 'derin' , t); await p.shot('focus');
   });
   scene('custom-duration-edges', { path: '/pomodoro' }, async (p) => {
     const seen = {}; for (const v of ['0', '1', '180', '999', '007']) { await p.tap('Özel süre gir', { wait: 400 }).catch(() => {}); await p.fill('Özel süre dakika', v).catch(() => {}); await p.tap('Özel süreyi uygula', { wait: 500 }).catch(() => {}); seen[v] = (await timer(p)).pausedSeconds; const c = await p.find('Özel süre girişini kapat'); if (c) await p.tapAt(c.x, c.y); await sleep(300); }
@@ -210,7 +228,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     await p.js(`__faults({set:'.'})`); await sleep(9000); const t = await p.text(); const s = await starts(p); p.check('the timer is not stuck at 00:00', !/\b00:00\b/.test(t) || s.ok, t.match(/\d\d:\d\d/)?.[0]);
   });
   scene('blocked-storage', { path: '/', fault: { get: 'gorev|butino', set: 'gorev|butino' } }, async (p) => {
-    const t = await p.allText(); p.check('the app opens and says what is wrong', t.length > 40, t.slice(0, 200)); await p.tap('Odak sekmesi', { wait: 700 }).catch(() => {}); await p.tap('Focus tab', { wait: 700 }).catch(() => {}); const b = await p.find('Start'); if (b) { await p.tapAt(b.x, b.y); await sleep(700); } p.check('the timer still works in memory', Boolean(await p.find('Pause')), (await p.text()).slice(0, 200));
+    const t = await p.allText(); p.check('the app opens and says what is wrong', t.length > 40, t.slice(0, 200)); await p.tap('Odak sekmesi', { wait: 700 }).catch(() => {}); await p.tap('Buti', { wait: 300 }).catch(() => {}); await p.tap('Continue', { wait: 900 }).catch(() => {}); await p.shot('after-pick'); await p.tap('Focus tab', { wait: 700 }).catch(() => {}); const b = await p.find('Start'); if (b) { await p.tapAt(b.x, b.y); await sleep(700); } p.check('the timer still works in memory', Boolean(await p.find('Pause')), (await p.text()).slice(0, 200));
   });
 
   // --- A lot of data -------------------------------------------------------------------------------
