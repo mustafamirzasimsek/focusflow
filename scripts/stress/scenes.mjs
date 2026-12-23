@@ -292,6 +292,13 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     await p.cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }); await addTask(p, 'Çevrimdışı görev'); await p.tap('Odak sekmesi', { wait: 500 }); await p.tap(START, { wait: 500 }); await p.tap('Geri Sayım sekmesi', { wait: 500 }); await p.tap('Profil sekmesi', { wait: 700 }); const t = await p.text(); p.check('every screen works offline', t.length > 80); p.check('the task is saved', (await titles(p)).includes('Çevrimdışı görev'));
   });
 
+  scene('web-shell-offline', { build: 'pages', path: '/focusflow/', limit: 80000 }, async (p) => {
+    const cached = await p.js(`(async()=>{if(!('serviceWorker' in navigator))return 'none';await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(r,20000))]);const names=await caches.keys();return names.length?(await(await caches.open(names[0])).keys()).length:0})()`); p.note('files kept for offline use', cached);
+    await addTask(p, 'İnternet varken'); p.network(false);
+    for (const path of ['/focusflow/', '/focusflow/pomodoro', '/focusflow/countdown/', '/focusflow/profile']) { await p.go(path); p.check(`${path} opens without a connection`, Boolean(await p.find('Liste sekmesi')), (await p.allText()).slice(0, 120)); }
+    await p.go('/focusflow/'); p.check('tasks are there', (await p.text()).includes('İnternet varken')); await addTask(p, 'İnternet yokken'); await p.go('/focusflow/'); p.check('a task added without a connection stays', (await titles(p)).includes('İnternet yokken')); p.network(true);
+  });
+
   // --- Long life -----------------------------------------------------------------------------------
   scene('long-life', { alone: true, limit: 170000, path: '/', local: { [KEYS.todos]: many(60), [KEYS.countdowns]: [{ id: '1', title: 'Final', kind: 'exam', targetMs: Date.now() + 9e8 }] } }, async (p) => {
     const round = async (n) => { for (let i = 0; i < n; i++) { for (const t of ['Odak sekmesi', 'Geri Sayım sekmesi', 'Profil sekmesi', 'Liste sekmesi']) await p.tap(t, { wait: 90 }); await sleep(420); const b = await p.find('Yeni görev ekle'); await p.tapAt(b.x, b.y); await sleep(330); await p.tap('Kapat', { wait: 330 }); const c = await p.js(`[...document.querySelectorAll('[role=checkbox]')][1].getAttribute('aria-label')`); await p.tap(c, { exact: true, wait: 120 }); } };

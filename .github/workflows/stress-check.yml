@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [damaged|old-|tabs-|first-run|undo|dial|custom|backup|queue|streak, stopwatch|clock|pause|midnight|long-gone|freeze|reload-storm|double|hammer|capture|^delete|back-, search|storage|small|odd-text|reduced|offline|account, many|long-life|idle, monkey]
+        part: [damaged|old-|tabs-|first-run|undo|dial|custom|backup|queue|streak, stopwatch|clock|pause|midnight|long-gone|freeze|reload-storm|double|hammer|capture|^delete|back-, search|storage|small|odd-text|reduced|offline|account, many|long-life|idle, monkey|web-shell]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,11 +60,16 @@ jobs:
           if [[ "${{ matrix.part }}" == *account* ]]; then
             EXPO_PUBLIC_BUTINO_EMAIL_AUTH=true EXPO_PUBLIC_SUPABASE_URL=https://cxfccpmgdxycfsgsolti.supabase.co EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_placeholder npx expo export --clear --platform web --output-dir /tmp/account > /tmp/e2.txt 2>&1 || tail -30 /tmp/e2.txt
           fi
+          if [[ "${{ matrix.part }}" == *web-shell* ]]; then
+            GITHUB_PAGES=true EXPO_PUBLIC_BUTINO_EMAIL_AUTH=false npx expo export --clear --platform web --output-dir /tmp/pages > /tmp/e3.txt 2>&1 || tail -30 /tmp/e3.txt
+            node scripts/add-home-screen-icon.mjs /tmp/pages; node scripts/prepare-public-offline.mjs local /tmp/pages && ls -la /tmp/pages || true
+          fi
       - name: Stress
         timeout-minutes: 14
         env:
           GUEST: /tmp/guest
           ACCOUNT: /tmp/account
+          PAGES: /tmp/pages
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           export FILTER=$(printf '%s' "$MESSAGE" | grep -oP '(?<=\[only ).*?(?=\])' | head -1)

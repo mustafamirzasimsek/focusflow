@@ -7,15 +7,17 @@ import { extname, join, normalize } from 'node:path';
 import { fakeAccounts } from './accounts.mjs';
 
 const [out, sceneFile, only = ''] = process.argv.slice(2);
-const DISTS = { guest: process.env.GUEST, account: process.env.ACCOUNT };
-const PORTS = { guest: 8137, account: 8138 };
+const DISTS = { guest: process.env.GUEST, account: process.env.ACCOUNT, pages: process.env.PAGES };
+const PORTS = { guest: 8137, account: 8138, pages: 8139 };
+const down = new Set();
 const LANES = Number(process.env.LANES ?? 4);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await mkdir(out, { recursive: true });
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.wav': 'audio/wav', '.ico': 'image/x-icon', '.svg': 'image/svg+xml' };
 for (const [name, dist] of Object.entries(DISTS)) if (dist) createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (down.has(name)) return req.socket.destroy();
+  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^\/focusflow/, '') || '/';
   for (const file of [join(dist, path), join(dist, 'index.html')]) {
     try {
       const body = await readFile(file);
@@ -96,7 +98,7 @@ async function openPage(name, options, browserContextId, record, existingTarget)
       (m.params.type === 'error' ? record.errors : record.warnings).push(line);
     } else if (m.method === 'Inspector.targetCrashed') record.errors.push('PAGE CRASHED');
     else if (m.method === 'Fetch.requestPaused') void backend.handle(m.params, cdp).catch((e) => record.errors.push('backend ' + e.message));
-    else if (m.method === 'Network.requestWillBeSent' && !/^(http:\/\/butino\.test|data:|blob:)/.test(m.params.request.url)) record.outside.push(m.params.request.url.slice(0, 120));
+    else if (m.method === 'Network.requestWillBeSent' && !/^(http:\/\/(butino\.test|127\.0\.0\.1)|data:|blob:)/.test(m.params.request.url)) record.outside.push(m.params.request.url.slice(0, 120));
     else if (m.method === 'Page.javascriptDialogOpening') void cdp('Page.handleJavaScriptDialog', { accept: true });
   });
   await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Network.enable');
@@ -153,7 +155,8 @@ async function openPage(name, options, browserContextId, record, existingTarget)
     async another(extra = {}) { const p = await openPage(name, { ...options, ...extra }, browserContextId, record); await p.go(); return p; },
     async adopt(id) { return openPage(name, options, browserContextId, record, id); },
     targets: () => send('Target.getTargets').then((r) => r.targetInfos.filter((t) => t.browserContextId === browserContextId && t.type === 'page')),
-    async go(path = options.path ?? '/') { await cdp('Page.navigate', { url: `http://butino.test:${PORTS[options.build ?? 'guest']}${path}` }); if (options.boot !== false) await api.ready(); },
+    async go(path = options.path ?? '/') { await cdp('Page.navigate', { url: `http://${options.build === 'pages' ? '127.0.0.1' : 'butino.test'}:${PORTS[options.build ?? 'guest']}${path}` }); if (options.boot !== false) await api.ready(); },
+    network(on) { on ? down.delete(options.build) : down.add(options.build); },
     async memory() { await cdp('HeapProfiler.enable'); await cdp('HeapProfiler.collectGarbage'); await cdp('HeapProfiler.collectGarbage'); const { usedSize } = await cdp('Runtime.getHeapUsage'); const { nodes, jsEventListeners } = await cdp('Memory.getDOMCounters'); return { mb: Math.round(usedSize / 1e5) / 10, nodes, jsEventListeners }; },
   };
   return api;
