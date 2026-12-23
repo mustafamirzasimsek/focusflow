@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import {
   CheckPixelIcon,
   Ps2SegmentDial,
@@ -40,6 +41,10 @@ export interface StopwatchPanelProps {
   focusedTodoTitle?: string | null;
   onOpenTaskPicker: () => void;
   onSaveFocusMinutes: (minutes: number) => boolean;
+  dialRef?: React.Ref<React.ComponentRef<typeof View>>;
+  /** Pomodoro'dan geçerken kadranın gövdesi kayar, çevresi sonra belirir. */
+  heroStyle?: React.ComponentProps<typeof Animated.View>['style'];
+  aroundStyle?: React.ComponentProps<typeof Animated.View>['style'];
 }
 
 const STOPWATCH_TICK_MS = 50;
@@ -90,6 +95,9 @@ export function StopwatchPanel({
   focusedTodoTitle,
   onOpenTaskPicker,
   onSaveFocusMinutes,
+  dialRef,
+  heroStyle,
+  aroundStyle,
 }: StopwatchPanelProps) {
   const { palette, settings } = useAppTheme();
   const material = useMaterial();
@@ -373,6 +381,7 @@ export function StopwatchPanel({
   return (
     <View style={styles.root}>
       {/* Ana Kronometre Kasası */}
+      <Animated.View style={heroStyle}>
       <BevelBox
         variant="raised"
         backgroundColor={palette.surface}
@@ -384,7 +393,7 @@ export function StopwatchPanel({
           innerStyle={styles.dialWell}
         >
           {settings.crtEnabled && <ScreenTexture display={palette.display} radius={RADIUS.md} />}
-          <View style={styles.dialContainer}>
+          <View ref={dialRef} collapsable={false} style={styles.dialContainer}>
             <FocusDial
               size={216}
               progressRatio={sweepRatio}
@@ -425,7 +434,7 @@ export function StopwatchPanel({
         </BevelBox>
 
         {/* Kontroller: Tur/Sıfırla + Başlat/Duraklat */}
-        <View style={styles.controlsRow}>
+        <Animated.View style={[styles.controlsRow, aroundStyle]}>
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={
@@ -463,7 +472,7 @@ export function StopwatchPanel({
             <RollLabel fit height={20} text={isRunning ? t('Duraklat', 'Pause') : held ? t('Devam et', 'Resume') : t('Başlat', 'Start')}
               textStyle={[styles.primaryBtnText, { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }]} />
           </BevelButton>
-        </View>
+        </Animated.View>
 
         {/* Odak Süresine Kaydet */}
         <Collapsible open={saveableMinutes > 0}>
@@ -495,9 +504,10 @@ export function StopwatchPanel({
           </BevelButton>
         </Collapsible>
       </BevelBox>
+      </Animated.View>
 
       {/* Görev Bağlantı Kartı */}
-      <View>
+      <Animated.View style={aroundStyle}>
       <BevelBox
         variant="raised"
         backgroundColor={palette.surface}
@@ -588,7 +598,7 @@ export function StopwatchPanel({
           ))}
         </BevelBox>
       </Collapsible>
-      </View>
+      </Animated.View>
     </View>
   );
 }

@@ -4,7 +4,7 @@ import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { usePathname } from 'expo-router';
 import { Game2048Modal } from '@/components/games/Game2048Modal';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Keyboard,
@@ -21,6 +21,7 @@ import Animated, {
   cancelAnimation,
   Extrapolation,
   interpolate,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -47,7 +48,7 @@ import { fitDial, windedSegments } from '@/utils/dialSteps';
 import { WIND_UP_MS } from '@/utils/dialTurn';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
-import type { FlightNode } from '@/components/nav/FocusTaskFlight';
+import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
 import type { FlightRect } from '@/components/nav/focusFlightGeometry';
 import { TaskPickerModal } from '@/components/pomodoro/TaskPickerModal';
 import { ProBadge } from '@/components/pro/ProBadge';
@@ -297,19 +298,32 @@ export default function PomodoroScreen({
     dialSeat.set(reducedMotion ? 1 : withTiming(1, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.enter }));
   }, [completedSessionPrompt, dialSeat, reducedMotion]);
 
-  const instrumentArrival = useSharedValue(1);
+  // İki sayaç, tek kadran: gelen kadran öbürünün durduğu yerden kendi yerine kayar, çevresi sonra belirir.
+  const watchDial = useRef<React.ComponentRef<typeof View> | null>(null);
+  const leavingTop = useRef<number | null>(null);
+  const [glide, setGlide] = useState({ turn: 0, from: 0 });
+  const glided = useSharedValue(0);
   const modeRef = useRef<FocusInstrumentMode>('pomodoro');
   const selectInstrument = useCallback((next: FocusInstrumentMode, feedback = true) => {
     if (modeRef.current === next) return;
+    readFlightRect(modeRef.current === 'pomodoro' ? dialNode.current : watchDial.current, (rect) => { leavingTop.current = rect?.y ?? null; });
     modeRef.current = next;
-    cancelAnimation(instrumentArrival);
-    instrumentArrival.set(reducedMotion ? 1 : 0);
-    if (!reducedMotion) instrumentArrival.set(withTiming(1, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.enter }));
     if (feedback) {
       void triggerSelectHaptic(settings.hapticsEnabled);
     }
     setInstrumentMode(next);
-  }, [instrumentArrival, reducedMotion, settings.hapticsEnabled]);
+  }, [settings.hapticsEnabled]);
+  useLayoutEffect(() => {
+    const from = leavingTop.current;
+    leavingTop.current = null;
+    if (from === null || reducedMotion) return;
+    readFlightRect(instrumentMode === 'pomodoro' ? dialNode.current : watchDial.current, (rect) => {
+      if (rect && rect.h > 0) setGlide((last) => ({ turn: last.turn + 1, from: from - rect.y }));
+    });
+  }, [instrumentMode, reducedMotion]);
+  useEffect(() => {
+    glided.set(withTiming(glide.turn, { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }));
+  }, [glide.turn, glided]);
 
   useEffect(() => {
     if (!isFocusTabActive || countdownFocusRequest === null || lastCountdownFocus.current === countdownFocusRequest) {
@@ -329,14 +343,12 @@ export default function PomodoroScreen({
     []
   );
 
-  const pomodoroPanelMotion = useAnimatedStyle(() => {
-    const progress = reducedMotion ? 1 : instrumentArrival.get();
-    return { opacity: 0.2 + progress * 0.8, transform: [{ translateX: (1 - progress) * -22 }] };
-  });
-  const stopwatchPanelMotion = useAnimatedStyle(() => {
-    const progress = reducedMotion ? 1 : instrumentArrival.get();
-    return { opacity: 0.2 + progress * 0.8, transform: [{ translateX: (1 - progress) * 22 }] };
-  });
+  const heroGlide = useAnimatedStyle(() => ({
+    transform: [{ translateY: glide.from * Math.max(0, Math.min(1, glide.turn - glided.get())) }],
+  }), [glide]);
+  const aroundHero = useAnimatedStyle(() => ({
+    opacity: interpolate(glide.turn - glided.get(), [0, 0.6, 1], [1, 0, 0], Extrapolation.CLAMP),
+  }), [glide]);
 
   useEffect(() => {
     cancelAnimation(dialBreath);
@@ -646,30 +658,32 @@ export default function PomodoroScreen({
             />
           </Animated.View>
 
-          <Animated.View
+          <View
             testID="stopwatch-motion-panel"
             style={[
               styles.modePanel,
               instrumentMode === 'stopwatch' ? styles.modePanelVisible : styles.modePanelHidden,
-              stopwatchPanelMotion,
             ]}
           >
             <StopwatchPanel
+              dialRef={watchDial}
+              heroStyle={heroGlide}
+              aroundStyle={aroundHero}
               displayActive={isFocusTabActive && instrumentMode === 'stopwatch'}
               focusedTodoTitle={focusedTodo?.title ?? null}
               onOpenTaskPicker={openManualPicker}
               onSaveFocusMinutes={logManualFocusMinutes}
             />
-          </Animated.View>
+          </View>
 
-          <Animated.View
+          <View
             testID="pomodoro-motion-panel"
             style={[
               styles.modePanel,
               instrumentMode === 'pomodoro' ? styles.modePanelVisible : styles.modePanelHidden,
-              pomodoroPanelMotion,
             ]}
           >
+          <Animated.View style={[styles.modePanel, aroundHero]}>
           {/* Faz Seçici (Odak · Kısa · Uzun) */}
           <Animated.View style={quietStyle}>
             <SegmentedControl
@@ -742,10 +756,13 @@ export default function PomodoroScreen({
             )}
           </View>
 
+          </Animated.View>
+
           {/* Mat Grafit / Fildişi Donanım Kadran Gövdesi */}
-          <View {...ultraSurface(palette.mode, 'hero')}
+          <Animated.View {...ultraSurface(palette.mode, 'hero')}
             style={[
               styles.heroChassis,
+              heroGlide,
               material.card,
               {
                 backgroundColor: palette.surface,
@@ -1017,14 +1034,14 @@ export default function PomodoroScreen({
                 />
               </View>
             </View>
-          </View>
+          </Animated.View>
 
           {timerStorageWarning ? (
             <Text accessibilityLiveRegion="polite" style={{ color: palette.inkMuted, fontFamily: FONTS.ui, paddingVertical: 6 }}>
               {t('Sayaç cihazda kaydedilemiyor. Uygulamayı kapatırsan süre kaybolabilir.', 'The timer can’t be saved on this device. Closing the app may lose your progress.')}
             </Text>
           ) : null}
-          </Animated.View>
+          </View>
 
           {/* Dikkat Dağıtmayan Hızlı Fikir Yakalama Çipi */}
           <TactilePressable
