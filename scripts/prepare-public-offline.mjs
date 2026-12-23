@@ -29,15 +29,6 @@ export async function preparePublicOffline(dir, mode) {
   const guard = mode === 'github-pages'
     ? `url.origin === ${JSON.stringify(publicOrigin)}`
     : `${JSON.stringify(localOrigins)}.includes(url.protocol + '//' + url.hostname)`;
-  const installSource = `<script data-butino-public-offline>(() => {
-    const url = new URL(location.href);
-    if (${guard} && url.pathname.startsWith(${JSON.stringify(scope)})
-      && !url.search && !url.hash && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register(${JSON.stringify(scope + 'butino-sw.js')}, {
-        scope: ${JSON.stringify(scope)}, updateViaCache: 'none'
-      }).catch(() => {});
-    }
-  })();</script>`;
   const htmlFiles = [];
   for (const name of htmlPaths) {
     try {
@@ -61,8 +52,30 @@ export async function preparePublicOffline(dir, mode) {
     scope + name,
     digest(await readFile(join(dir, name))),
   ]));
+  const takeOver = 'butino-take-over:' + digest(JSON.stringify(entries)).slice(0, 24);
+  // A file of its own, since the page's security policy runs no inline script.
+  const installSource = `(() => {
+  const url = new URL(location.href);
+  if (!(${guard}) || !url.pathname.startsWith(${JSON.stringify(scope)})
+    || url.search || url.hash || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register(${JSON.stringify(scope + 'butino-sw.js')}, {
+    scope: ${JSON.stringify(scope)}, updateViaCache: 'none'
+  }).then((registration) => {
+    // This page came from the new release, so its worker need not wait for the window to close.
+    const takeOver = () => registration.waiting?.postMessage(${JSON.stringify(takeOver)});
+    const watch = () => registration.installing?.addEventListener('statechange', takeOver);
+    registration.addEventListener('updatefound', watch);
+    watch();
+    takeOver();
+  }).catch(() => {});
+})();
+`;
+  const installName = `butino-offline-${digest(installSource).slice(0, 24)}.js`;
+  await writeFile(join(dir, installName), installSource);
+  entries.push([scope + installName, digest(installSource)]);
   for (const [path, content] of htmlFiles) {
-    const output = content.replace('</body>', installSource + '</body>');
+    const output = content.replace('</body>',
+      `<script src="${scope + installName}" data-butino-public-offline defer></script></body>`);
     await writeFile(join(dir, path), output);
     entries.push([scope + path.replace(/index\.html$/, ''), digest(output)]);
   }
@@ -122,6 +135,15 @@ if (enabled) {
       await self.clients.claim();
     })());
   });
+  self.addEventListener('message', (event) => {
+    // Another window may still run the previous release and need its files.
+    if (event.data !== ${JSON.stringify(takeOver)}) return;
+    event.waitUntil((async () => {
+      const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+        .filter((client) => new URL(client.url).pathname.startsWith(${JSON.stringify(scope)}));
+      if (open.length < 2) await self.skipWaiting();
+    })());
+  });
   self.addEventListener('fetch', (event) => {
     const request = event.request;
     const url = new URL(request.url);
@@ -133,10 +155,11 @@ if (enabled) {
     // Expo's single-output mode uses the same static shell for all four known tabs.
     const cachePath = urls.has(path) ? path : ${JSON.stringify(scope)};
     const saved = async () => (await caches.open(cacheName)).match(new URL(cachePath, origin).href);
-    // HTML first uses the network, so public updates and server errors are visible.
+    // HTML first asks the server, so public updates and server errors are visible. A page the
+    // browser stored earlier could point to files that the new release has removed.
     // Hashed static assets can use cache-first. No network response is added here.
     event.respondWith(isNavigation
-      ? fetch(request).catch(async (error) => (await saved()) || Promise.reject(error))
+      ? fetch(request, { cache: 'no-cache' }).catch(async (error) => (await saved()) || Promise.reject(error))
       : saved().then((cached) => cached || fetch(request)));
   });
 }
