@@ -16,12 +16,14 @@ import { useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
-import { triggerSelectHaptic } from '@/utils/haptics';
+import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
+import type { FlightRect } from '@/components/nav/focusFlightGeometry';
 
 export interface QuickCaptureSheetProps {
   visible: boolean;
   onClose: () => void;
-  onCapture: (title: string) => Promise<boolean>;
+  /** `spot`, yazının ekrandaki yeri: yakalanan fikir oradan Liste sekmesine düşer. */
+  onCapture: (title: string, spot: FlightRect | null) => Promise<boolean>;
 }
 
 function QuickCaptureForm({
@@ -29,7 +31,7 @@ function QuickCaptureForm({
   onClose,
   onCapture,
 }: QuickCaptureSheetProps) {
-  const { palette, settings } = useAppTheme();
+  const { palette } = useAppTheme();
   const material = useMaterial();
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
@@ -73,13 +75,14 @@ function QuickCaptureForm({
       return;
     }
 
-    void triggerSelectHaptic(settings.hapticsEnabled);
+    let spot: FlightRect | null = null;
+    readFlightRect(inputRef.current as unknown as FlightNode | null, (rect) => { spot = rect; });
     writing.current = true;
     setSaving(true);
     setError(null);
     let saved = false;
     try {
-      saved = await onCapture(trimmed);
+      saved = await onCapture(trimmed, spot);
     } finally {
       writing.current = false;
       if (active.current) {

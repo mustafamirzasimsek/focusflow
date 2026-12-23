@@ -1,7 +1,7 @@
 import { isUltraTheme } from '@/types/todo';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedScrollHandler,
@@ -13,8 +13,9 @@ import { ConsoleHeader } from '@/components/hud/ConsoleHeader';
 import type { FlightNode } from '@/components/nav/FocusTaskFlight';
 import { SlotFilterBar } from '@/components/hud/SlotFilterBar';
 import { PlusPixelIcon } from '@/components/icons/RetroIcons';
-import { TaskModal } from '@/components/todo/TaskModal';
-import { ListMotion } from '@/components/todo/ListMotion';
+import { TaskModal, type TaskPayload } from '@/components/todo/TaskModal';
+import { COMPLETE_HOLD_MS, ListMotion } from '@/components/todo/ListMotion';
+import { useCompletionHold } from '@/components/todo/useCompletionHold';
 import { TodoItemCard } from '@/components/todo/TodoItemCard';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
@@ -25,6 +26,8 @@ import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
 import type { CategoryId, SortOrder, StatusFilter, TodoItem } from '@/types/todo';
+import { FLIGHT_CONTACT_MS } from '@/utils/arrivals';
+import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { filterTodos, sortTodos } from '@/utils/todoHelpers';
 
@@ -87,6 +90,27 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
     });
     return sortTodos(filtered, sortOrder);
   }, [todos, selectedStatus, selectedCategory, selectedSchedule, query, sortOrder]);
+
+  // Web'de bu bekleyişi ListMotion yapar; yerelde satırlar yeni sıraya damga görüldükten sonra geçer.
+  const shownTodos = useCompletionHold(visibleTodos, COMPLETE_HOLD_MS, !isWeb && isActive && !reducedMotion);
+
+  const unseen = useRef(false);
+  const handleUnseen = useCallback(() => { unseen.current = true; }, []);
+  // Yeni görev kutusundan satırına iner. Süzgeç onu gizliyorsa ya da satır ekranın dışındaysa bildirim çıkar.
+  const handleAdd = useCallback(async (payload: TaskPayload, fromY: number | null) => {
+    const draft: TodoItem = { ...payload, id: 'yeni', completed: false, createdAt: 0, schedule: payload.schedule ?? 'today' };
+    const listed = filterTodos([draft], { status: selectedStatus, category: selectedCategory, schedule: selectedSchedule, query }).length > 0;
+    const flies = listed && fromY !== null && isActive && !reducedMotion && (isWeb || todos.length < 7);
+    unseen.current = false;
+    const saved = await addTodo(payload, flies ? { from: 'sheet', y: fromY } : undefined);
+    if (!saved) return false;
+    if (!flies) feel('land', settings);
+    else setTimeout(() => {
+      feel('land', settings);
+      if (unseen.current) showToast(t('Görev kaydedildi', 'Task saved'));
+    }, FLIGHT_CONTACT_MS);
+    return true;
+  }, [addTodo, isActive, query, reducedMotion, selectedCategory, selectedSchedule, selectedStatus, settings, showToast, t, todos.length]);
 
   useEffect(() => {
     if (visibleTodos.length === 0) {
@@ -220,10 +244,10 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
               </View>
             </View>
           ) : (
-            <ListMotion items={visibleTodos} enabled={isActive && !reducedMotion}>
+            <ListMotion items={visibleTodos} enabled={isActive && !reducedMotion} onUnseen={handleUnseen}>
             <Animated.FlatList
               testID="todo-list"
-              data={visibleTodos}
+              data={shownTodos}
               keyExtractor={(item) => item.id}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
@@ -310,7 +334,7 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
               setTaskModalOpen(false);
               setEditingTodo(null);
             }}
-            onSave={(payload) => editingTodo ? updateTodo(editingTodo.id, payload) : addTodo(payload)}
+            onSave={(payload, fromY) => editingTodo ? updateTodo(editingTodo.id, payload) : handleAdd(payload, fromY)}
           />
         </View>
       </SafeAreaView>

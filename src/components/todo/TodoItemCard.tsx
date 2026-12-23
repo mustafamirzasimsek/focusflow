@@ -1,17 +1,25 @@
 import { ultraSurface } from '@/theme/ultraMaterial';
 import React, { useCallback, useEffect, useMemo, memo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { RollingText } from '@/components/ui/RollingText';
+import { STRIKE_DELAY_MS, StrikeText } from '@/components/ui/StrikeText';
+import { arrivalOf, FLIGHT_MS } from '@/utils/arrivals';
+import { contactMs, feel } from '@/utils/feel';
+import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   Extrapolation,
   FadeInDown,
   FadeOut,
+  type EntryExitAnimationFunction,
+  SlideInLeft,
   LinearTransition,
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withSequence,
   withSpring,
   withTiming,
@@ -54,6 +62,8 @@ import { resolveTodoSwipe } from '@/utils/todoSwipe';
 
 /** Üstü çizili yazı ve onay işareti zaten "bitti" der; yazı okunur kalsın. */
 const DONE_OPACITY = 0.86;
+/** Damgadan ve çizgiden sonra kart zemine iner. */
+const SINK_MS = 160;
 const SOFT_SWIPE_LIMIT = 116;
 const MAX_SWIPE_OFFSET = 164;
 const DELETE_EXIT_OFFSET = -440;
@@ -106,6 +116,11 @@ export const TodoItemCard = memo(function TodoItemCard({
 
   const contentOpacity = useSharedValue(item.completed ? DONE_OPACITY : 1);
   const completionFrame = useSharedValue(0);
+  const sink = useSharedValue(item.completed ? 1 : 0);
+  // Kart zemine indikten sonra gerçekten zemindir; inerken yüzeyi, gölgesi ve oynat tuşu birlikte söner.
+  const [sunk, setSunk] = useState(item.completed);
+  const [railDone, setRailDone] = useState(item.completed);
+  const [arrival] = useState(() => arrivalOf(item.id));
   const previousCompletion = useRef({ id: item.id, completed: item.completed });
 
   const translateX = useSharedValue(0);
@@ -124,22 +139,32 @@ export const TodoItemCard = memo(function TodoItemCard({
     cancelAnimation(completionFrame);
     const animate = changed && motionActive && !reducedMotion;
     const bodyTarget = item.completed ? DONE_OPACITY : 1;
-    contentOpacity.set(animate ? withTiming(bodyTarget, { duration: MOTION_DURATIONS.fast + 20 }) : bodyTarget);
+    const settle = (target: number) => (item.completed
+      ? withDelay(STRIKE_DELAY_MS, withTiming(target, { duration: SINK_MS, easing: MOTION_CURVES.move }))
+      : withTiming(target, { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES.enter }));
+    contentOpacity.set(animate ? settle(bodyTarget) : bodyTarget);
+    sink.set(animate ? settle(item.completed ? 1 : 0) : item.completed ? 1 : 0);
     completionFrame.set(0);
+    const grounded = setTimeout(() => setSunk(item.completed), animate && item.completed ? STRIKE_DELAY_MS + SINK_MS + 20 : 0);
+    // Kaydırma etiketi kart kapanana kadar değişmez.
+    const relabel = setTimeout(() => setRailDone(item.completed), changed ? 360 : 0);
 
     if (animate && item.completed) {
       // The item arrives here only after local storage confirms completion.
-      completionFrame.set(withSequence(
-        withTiming(0.76, { duration: 95, easing: Easing.out(Easing.quad) }),
+      completionFrame.set(withDelay(contactMs('stamp'), withSequence(
+        withTiming(0.76, { duration: 60, easing: Easing.out(Easing.quad) }),
         withTiming(0, { duration: 235, easing: Easing.inOut(Easing.quad) })
-      ));
+      )));
     }
 
     return () => {
+      clearTimeout(grounded);
+      clearTimeout(relabel);
+      cancelAnimation(sink);
       cancelAnimation(contentOpacity);
       cancelAnimation(completionFrame);
     };
-  }, [item.id, item.completed, contentOpacity, completionFrame, motionActive, reducedMotion]);
+  }, [item.id, item.completed, contentOpacity, completionFrame, motionActive, reducedMotion, sink]);
 
   const fireThresholdHaptic = useCallback(
     (direction: 'left' | 'right') => {
@@ -170,9 +195,10 @@ export const TodoItemCard = memo(function TodoItemCard({
   useEffect(() => () => { pendingDelete.current?.(); }, []);
 
   // Düğmeyle silme, kaydırarak silmeyle aynı yoldan çıkar: kart sola kayar, altından "Sil" görünür.
+  const soundDelete = useCallback(() => feel('remove', settings), [settings]);
   const handleDeletePress = useCallback(() => {
     if (isCommittingDelete.get() === 1) return;
-    void triggerImpactHaptic(settings.hapticsEnabled);
+    soundDelete();
     isCommittingDelete.set(1);
     if (reducedMotion) {
       commitSwipeDelete();
@@ -187,7 +213,7 @@ export const TodoItemCard = memo(function TodoItemCard({
         if (finished) scheduleOnRN(commitSwipeDelete);
       }
     ));
-  }, [commitSwipeDelete, isCommittingDelete, item.id, onDelete, reducedMotion, settings.hapticsEnabled, settleDirection, translateX]);
+  }, [commitSwipeDelete, isCommittingDelete, item.id, onDelete, reducedMotion, settleDirection, soundDelete, translateX]);
 
   const panGesture = useMemo(
     () =>
@@ -243,6 +269,7 @@ export const TodoItemCard = memo(function TodoItemCard({
           if (shouldDelete) {
             settleDirection.set(-1);
             isCommittingDelete.set(1);
+            scheduleOnRN(soundDelete);
             if (reducedMotion) {
               translateX.set(
                 withTiming(
@@ -319,6 +346,7 @@ export const TodoItemCard = memo(function TodoItemCard({
       isCommittingDelete,
       reducedMotion,
       settleDirection,
+      soundDelete,
       translateX,
     ]
   );
@@ -395,6 +423,8 @@ export const TodoItemCard = memo(function TodoItemCard({
 
   const completionFrameStyle = useAnimatedStyle(() => ({ opacity: completionFrame.get() }));
 
+  const washStyle = useAnimatedStyle(() => ({ opacity: sink.get() }));
+  const liftStyle = useAnimatedStyle(() => ({ opacity: 1 - sink.get() }));
   const bodyPressStyle = useAnimatedStyle(() => ({ opacity: bodyPress.get() }));
   const bodyAnimStyle = useAnimatedStyle(() => ({
     opacity: contentOpacity.get(),
@@ -420,7 +450,10 @@ export const TodoItemCard = memo(function TodoItemCard({
 
   return (
     <Animated.View
-      entering={animateCellLifecycle ? FadeInDown.duration(MOTION_DURATIONS.fast + 20) : undefined}
+      entering={!animateCellLifecycle ? undefined
+        : arrival?.from === 'left' ? SlideInLeft.springify().damping(MOTION_SPRINGS.cardReturn.damping).stiffness(MOTION_SPRINGS.cardReturn.stiffness).mass(MOTION_SPRINGS.cardReturn.mass)
+        : arrival?.from === 'sheet' ? flyFrom(arrival.y)
+        : FadeInDown.duration(MOTION_DURATIONS.fast + 20)}
       exiting={animateCellLifecycle ? FadeOut.duration(MOTION_DURATIONS.instant) : undefined}
       layout={
         animateCellLifecycle
@@ -447,7 +480,7 @@ export const TodoItemCard = memo(function TodoItemCard({
             ]}
           >
             <Animated.View style={[styles.railBadge, rightActionBadgeStyle]}>
-              {item.completed ? (
+              {railDone ? (
                 <UndoPixelIcon size={15} color={palette.success} />
               ) : (
                 <CheckPixelIcon size={16} color={palette.success} />
@@ -458,7 +491,7 @@ export const TodoItemCard = memo(function TodoItemCard({
                   { color: palette.success, fontFamily: FONTS.uiBold },
                 ]}
               >
-                {item.completed ? t('Geri Al', 'Undo') : t('Tamamla', 'Done')}
+                {railDone ? t('Geri Al', 'Undo') : t('Tamamla', 'Done')}
               </Text>
             </Animated.View>
           </Animated.View>
@@ -493,19 +526,21 @@ export const TodoItemCard = memo(function TodoItemCard({
         {/* 1:1 parmak takipli rafine editöryal kart yüzeyi */}
         <GestureDetector gesture={panGesture} touchAction="pan-y">
           <Animated.View style={[styles.cardShadowWrap, cardSwipeStyle]}>
+            {sunk ? null : <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, styles.lift, material.rowLift, liftStyle]} />}
             <View
               ref={flightSource}
-              {...ultraSurface(palette.mode, item.completed ? 'row-rest' : 'row')} testID={raisedLinked ? 'task-linked-material' : 'task-normal-material'}
+              {...ultraSurface(palette.mode, sunk ? 'row-rest' : 'row')} testID={raisedLinked ? 'task-linked-material' : 'task-normal-material'}
               collapsable={false}
               style={[
                 styles.cardSurface,
-                item.completed ? null : material.row,
+                sunk ? null : material.rowFace,
                 {
-                  backgroundColor: item.completed ? palette.bgSecondary : raisedLinked ? palette.surfaceElevated : palette.surface,
-                  borderColor: item.completed ? palette.divider : raisedLinked ? palette.brand.primaryBorder : palette.borderSubtle,
+                  backgroundColor: sunk ? palette.bgSecondary : raisedLinked ? palette.surfaceElevated : palette.surface,
+                  borderColor: sunk ? palette.divider : raisedLinked ? palette.brand.primaryBorder : palette.borderSubtle,
                 },
               ]}
             >
+              {sunk ? null : <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, { backgroundColor: palette.bgSecondary }, washStyle]} />}
               {/* Dokunuş bütün satırı aydınlatır; vurgu kartın köşelerini izler. */}
               <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, { backgroundColor: palette.surfaceInteractive }, bodyPressStyle]} />
               <Animated.View
@@ -527,13 +562,11 @@ export const TodoItemCard = memo(function TodoItemCard({
                 <View style={styles.rowBody}>
                   {/* Ergonomik onay kutusu */}
                   <Pressable
+                    {...OWN_SOUND}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: item.completed }} aria-checked={item.completed}
                     accessibilityLabel={item.title}
-                    onPress={() => {
-                      void triggerSelectHaptic(settings.hapticsEnabled);
-                      onToggle(item.id);
-                    }}
+                    onPress={() => onToggle(item.id)}
                     style={({ pressed }) => [styles.checkboxHit, pressed && { backgroundColor: palette.successSoft }]}
                   >
                     <StampCheck checked={item.completed} motionActive={motionActive} />
@@ -549,18 +582,10 @@ export const TodoItemCard = memo(function TodoItemCard({
                     style={styles.textPressable}
                   >
                     <Animated.View style={[styles.textBlock, bodyAnimStyle]}>
-                      <Text
-                        style={[
-                          styles.title,
-                          {
-                            color: item.completed ? palette.inkMuted : palette.ink,
-                            fontFamily: FONTS.uiSemiBold,
-                            textDecorationLine: item.completed ? 'line-through' : 'none',
-                          },
-                        ]}
-                      >
+                      <StrikeText done={item.completed} motionActive={motionActive} color={item.completed ? palette.inkMuted : palette.ink}
+                        style={[styles.title, { fontFamily: FONTS.uiSemiBold }]}>
                         {item.title}
-                      </Text>
+                      </StrikeText>
 
                       {item.note ? (
                         <Text
@@ -628,9 +653,8 @@ export const TodoItemCard = memo(function TodoItemCard({
                                 },
                               ]}
                             >
-                              <Text style={[styles.subtaskPillText, NUMERIC_TEXT_STYLE, { color: subtaskInk, fontFamily: FONTS.numeric }]}>
-                                {`${subtaskProgress.done}/${subtaskProgress.total}`}
-                              </Text>
+                              <RollingText silent height={16} still={!motionActive} value={`${subtaskProgress.done}/${subtaskProgress.total}`}
+                                textStyle={[styles.subtaskPillText, NUMERIC_TEXT_STYLE, { color: subtaskInk, fontFamily: FONTS.numeric }]} />
                               <DisclosureGlyph open={subtasksExpanded} color={subtaskInk} />
                             </View>
                           </Pressable>
@@ -663,8 +687,12 @@ export const TodoItemCard = memo(function TodoItemCard({
 
                   {/* Sakin sağ eylemler: Odaklan + Sil (aksan yalnızca birincil CTA'da) */}
                   <View style={styles.rightActions}>
-                    {!item.completed && onFocus ? (
+                    {/* Yeri hep durur: görev bitince yazı yeniden satırlara bölünmez. */}
+                    {onFocus ? (
+                      <Animated.View style={liftStyle} pointerEvents={item.completed ? 'none' : 'auto'} aria-hidden={item.completed || undefined}
+                        importantForAccessibility={item.completed ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={item.completed}>
                       <TactilePressable
+                        disabled={item.completed}
                         accessibilityRole="button"
                         accessibilityLabel={t(
                           'Bu görevde Pomodoro başlat',
@@ -678,11 +706,13 @@ export const TodoItemCard = memo(function TodoItemCard({
                           <PlayPixelIcon size={13} color={palette.inkMuted} />
                         </View>
                       </TactilePressable>
+                      </Animated.View>
                     ) : null}
 
                     <TactilePressable
                       accessibilityRole="button"
                       accessibilityLabel={t('Görevi sil', 'Delete task')}
+                      {...OWN_SOUND}
                       onPress={handleDeletePress}
                       sink={0.14}
                       style={styles.deleteHit}
@@ -701,28 +731,18 @@ export const TodoItemCard = memo(function TodoItemCard({
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: sub.done }} aria-checked={sub.done}
                         accessibilityLabel={t(`Alt adım: ${sub.title}`, `Subtask: ${sub.title}`)}
-                        onPress={() => {
-                          void triggerSelectHaptic(settings.hapticsEnabled);
-                          onToggleSubtask?.(item.id, sub.id);
-                        }}
+                        {...OWN_SOUND}
+                        onPress={() => onToggleSubtask?.(item.id, sub.id)}
                         sink={0.012}
                         backgroundColor={palette.bgSecondary}
                         pressedBackgroundColor={palette.surfaceInteractive}
                         style={styles.subtaskCheckRow}
                       >
-                        <StampCheck checked={sub.done} size={18} motionActive={motionActive} restBackground={palette.surface} />
-                        <Text
-                          style={[
-                            styles.subtaskTitle,
-                            {
-                              color: sub.done ? palette.inkMuted : palette.ink,
-                              fontFamily: FONTS.uiMedium,
-                              textDecorationLine: sub.done ? 'line-through' : 'none',
-                            },
-                          ]}
-                        >
+                        <StampCheck checked={sub.done} size={18} contact={SUBTASK_CONTACT_MS} motionActive={motionActive} restBackground={palette.surface} />
+                        <StrikeText done={sub.done} motionActive={motionActive} color={sub.done ? palette.inkMuted : palette.ink}
+                          style={[styles.subtaskTitle, { fontFamily: FONTS.uiMedium }]}>
                           {sub.title}
-                        </Text>
+                        </StrikeText>
                       </TactilePressable>
                     ))}
                   </Collapsible>
@@ -736,7 +756,23 @@ export const TodoItemCard = memo(function TodoItemCard({
   );
 });
 
+/** Alt adımın sesi dosyasının başında; işaret de hemen iner. */
+const SUBTASK_CONTACT_MS = 30;
+
+/** Yerel uygulamada yeni görev, yazıldığı kutunun yüksekliğinden satırına iner. */
+function flyFrom(y: number): EntryExitAnimationFunction {
+  return (values) => {
+    'worklet';
+    const timing = { duration: FLIGHT_MS, easing: MOTION_CURVES.move };
+    return {
+      initialValues: { opacity: 0, transform: [{ translateY: y - values.targetGlobalOriginY }] },
+      animations: { opacity: withTiming(1, { duration: 110 }), transform: [{ translateY: withTiming(0, timing) }] },
+    };
+  };
+}
+
 const styles = StyleSheet.create({
+  lift: { borderRadius: RADIUS.md },
   completionFrame: {
     position: 'absolute',
     top: 0, right: 0, bottom: 0, left: 0,
@@ -894,7 +930,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
     lineHeight: 19,
-    flex: 1,
+    flexShrink: 1,
   },
   catDot: {
     width: 6,

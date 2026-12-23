@@ -7,6 +7,7 @@ import Animated, {
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withSequence,
   withSpring,
   withTiming,
@@ -14,16 +15,19 @@ import Animated, {
 import { CheckPixelIcon } from '@/components/icons/RetroIcons';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { contactMs } from '@/utils/feel';
 
 /**
  * Görev, alt adım ve odak görevinin ortak onay kutusu: zemin ortadan dolar, işaret damga gibi basılır.
  * Ekran ilk açıldığında veya satır yeniden kurulduğunda oynamaz; yalnızca durum değişince oynar.
  */
-export function StampCheck({ checked, size = 22, motionActive = true, restBackground }: {
+export function StampCheck({ checked, size = 22, motionActive = true, restBackground, contact = contactMs('stamp') }: {
   checked: boolean;
   size?: number;
   motionActive?: boolean;
   restBackground?: string;
+  /** İşaretin kutuya değdiği an; ses ve titreşim de o anda gelir. */
+  contact?: number;
 }) {
   const { palette } = useAppTheme();
   const { reducedMotion } = useMotionPreference();
@@ -43,21 +47,20 @@ export function StampCheck({ checked, size = 22, motionActive = true, restBackgr
       stamp.set(target);
       return;
     }
-    fill.set(withTiming(target, {
-      duration: checked ? MOTION_DURATIONS.fast : MOTION_DURATIONS.pressOut,
-      easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
-    }));
+    // İşaret yukarıdan hızlanarak iner; kutu değdiği anda dolar ve darbeyi alır.
+    fill.set(checked
+      ? withDelay(Math.max(0, contact - 20), withTiming(1, { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }))
+      : withTiming(0, { duration: MOTION_DURATIONS.pressOut, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }));
     stamp.set(checked
-      ? withSpring(1, MOTION_SPRINGS.tactile)
+      ? withTiming(1, { duration: Math.max(30, contact), easing: MOTION_CURVES.exit, reduceMotion: ReduceMotion.Never })
       : withTiming(0, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.exit }));
-    // İşaret yukarıdan iner, kutu darbeyi alıp yerine döner.
     if (checked) {
-      give.set(withSequence(
-        withTiming(1, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.exit }),
+      give.set(withDelay(contact, withSequence(
+        withTiming(1, { duration: 50, easing: MOTION_CURVES.enter }),
         withSpring(0, MOTION_SPRINGS.tactile),
-      ));
+      )));
     }
-  }, [checked, fill, give, motionActive, reducedMotion, stamp]);
+  }, [checked, contact, fill, give, motionActive, reducedMotion, stamp]);
 
   const restEdge = palette.inkSubtle;
   const restFill = restBackground ?? palette.bgSecondary;

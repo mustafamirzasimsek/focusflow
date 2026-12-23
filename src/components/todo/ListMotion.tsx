@@ -1,8 +1,9 @@
 import React, { type ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { MOTION_CURVES_CSS, MOTION_DURATIONS } from '@/theme/motion';
+import { MOTION_CURVES_CSS, MOTION_DURATIONS, MOTION_SPRINGS } from '@/theme/motion';
 import type { TodoItem } from '@/types/todo';
-import { planListMotion, sameOrder } from '@/utils/listMotion';
+import { arrivalOf, FLIGHT_MS } from '@/utils/arrivals';
+import { planListMotion, sameOrder, springCss } from '@/utils/listMotion';
 
 /** Satırın dış kutusuna verilir; web tarafında satırı kimliğiyle bulmaya yarar. */
 export function listRowMarker(id: string): object {
@@ -18,12 +19,15 @@ interface ListMotionProps {
   items: readonly TodoItem[];
   enabled: boolean;
   children: ReactNode;
+  /** Yeni görevin satırı ekranda değil: nereye gittiği başka yolla söylenir. */
+  onUnseen?: (id: string) => void;
 }
 
 const HOST = '[data-testid="todo-list"]';
 /** Tamamlanan görev yerinden ayrılmadan önce damgası görünsün. */
-const COMPLETE_HOLD_MS = 210;
+export const COMPLETE_HOLD_MS = 270;
 const MAX_STAGGERED_ROWS = 8;
+const RETURN = springCss(MOTION_SPRINGS.cardReturn);
 
 function readRows(): Map<string, HTMLElement> {
   const rows = new Map<string, HTMLElement>();
@@ -84,12 +88,46 @@ export class ListMotion extends React.Component<ListMotionProps> {
         { duration: MOTION_DURATIONS.reorder, delay, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
     }
     plan.entered.slice(0, MAX_STAGGERED_ROWS).forEach((id, order) => {
-      rows.get(id)?.animate?.([
+      const row = rows.get(id);
+      const arrival = arrivalOf(id);
+      if (row && arrival) {
+        this.arrive(row, id, arrival);
+        return;
+      }
+      row?.animate?.([
         { opacity: 0, transform: 'translateY(-10px) scale(0.975)' },
         { opacity: 1, transform: 'none' },
       ], { duration: MOTION_DURATIONS.reveal, delay: 40 + delay + order * 26, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
     });
-    this.fadeOut(snapshot.ghosts, filtered ? MOTION_DURATIONS.instant : MOTION_DURATIONS.fast);
+    this.fadeOut(snapshot.ghosts, filtered ? MOTION_DURATIONS.instant : 120);
+  }
+
+  /** Geri alınan görev gittiği yerden, yeni görev yazıldığı kutudan gelir. */
+  private arrive(row: HTMLElement, id: string, arrival: NonNullable<ReturnType<typeof arrivalOf>>) {
+    const box = row.getBoundingClientRect();
+    if (arrival.from === 'left') {
+      const frames = [{ transform: 'translateX(-104%)' }, { transform: 'none' }];
+      try {
+        row.animate?.(frames, { duration: RETURN.duration, easing: RETURN.easing, fill: 'backwards' });
+      } catch {
+        // `linear()` eğrisini bilmeyen tarayıcı.
+        row.animate?.(frames, { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
+      }
+      return;
+    }
+    if (box.top < 0 || box.top > window.innerHeight - 90) {
+      this.props.onUnseen?.(id);
+      return;
+    }
+    // Yolda öbür satırların üstünden geçer.
+    const cell = row.parentElement;
+    if (cell) cell.style.zIndex = '3';
+    const flight = row.animate?.([
+      { transform: `translateY(${arrival.y - box.top}px) scale(1.02)`, opacity: 0 },
+      { opacity: 1, offset: 0.3 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: FLIGHT_MS, easing: MOTION_CURVES_CSS.move, fill: 'backwards' });
+    if (flight && cell) flight.onfinish = flight.oncancel = () => { cell.style.zIndex = ''; };
   }
 
   /** Süzgeç değişiminde birçok satır birden gider; yazılar üst üste binmesin diye daha hızlı çekilir. */

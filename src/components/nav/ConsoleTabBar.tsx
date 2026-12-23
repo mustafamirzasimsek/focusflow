@@ -59,6 +59,10 @@ export interface ConsoleTabBarProps {
   activeIndex: number;
   onSelectIndex: (index: number) => void;
   onScrubCommit: (index: number) => void;
+  /** Liste sekmesinin simgesi; yakalanan fikir buraya düşer. */
+  catchAnchor?: React.Ref<React.ComponentRef<typeof View>>;
+  /** Her artışta simge, düşen fişi alıp hafifçe esner. */
+  caught?: number;
   activeIndexSV: SharedValue<number>;
   pagerProgress: SharedValue<number>;
   insets: EdgeInsets;
@@ -131,6 +135,8 @@ interface ConsoleTabItemProps {
   hasUser: boolean;
   syncStatus: SyncStatus;
   onPress: () => void;
+  anchor?: React.Ref<React.ComponentRef<typeof View>>;
+  caught: number;
 }
 
 function ConsoleTabItem({
@@ -148,6 +154,8 @@ function ConsoleTabItem({
   hasUser,
   syncStatus,
   onPress,
+  anchor,
+  caught,
 }: ConsoleTabItemProps) {
   const isPomodoro = routeName === 'pomodoro';
   const remainingSeconds = usePomodoroSeconds(isPomodoro && hasActiveTimerProgress);
@@ -189,6 +197,15 @@ function ConsoleTabItem({
     }
   }, [focusProgress, iconScale, isFocused, reducedMotion, signature]);
 
+  const give = useSharedValue(0);
+  useEffect(() => {
+    if (!caught || reducedMotion) return;
+    give.set(withSequence(
+      withTiming(1, { duration: 60, easing: MOTION_CURVES.enter }),
+      withSpring(0, MOTION_SPRINGS.tactile),
+    ));
+  }, [caught, give, reducedMotion]);
+
   const contentAnimatedStyle = useAnimatedStyle(() => {
     const press = pressProgress.get();
     const scale = reducedMotion ? 1 : interpolate(press, [0, 1], [1, 0.97]);
@@ -208,9 +225,9 @@ function ConsoleTabItem({
     const act = iconSignature(routeName, reducedMotion ? 0 : signature.get());
 
     return {
-      transform: [{ translateY: liftY + act.y }, { rotate: `${act.turn}deg` }, { scale: iconScale.get() }],
+      transform: [{ translateY: liftY + act.y + give.get() * 2.5 }, { rotate: `${act.turn}deg` }, { scale: iconScale.get() * (1 + give.get() * 0.1) }],
     };
-  }, [focusProgress, iconScale, reducedMotion, routeName, signature]);
+  }, [focusProgress, give, iconScale, reducedMotion, routeName, signature]);
 
   const crystalInk = Platform.OS === 'web' && crystal ? palette.ink : undefined;
   const iconColor = isFocused ? palette.brand.primary : crystalInk ?? palette.inkMuted;
@@ -239,6 +256,7 @@ function ConsoleTabItem({
       style={[styles.tabButton, compact && styles.compactButton, crystal && styles.crystalPill]}
     >
       <Animated.View style={[styles.tabContent, compact && styles.compactContent, contentAnimatedStyle]}>
+        <View ref={anchor} collapsable={false}>
         <Animated.View style={iconAnimatedStyle}>
           {isPomodoro ? (
             <TimerPixelIcon size={17} color={iconColor} />
@@ -250,6 +268,7 @@ function ConsoleTabItem({
             <MemoryCardIcon size={17} color={iconColor} />
           )}
         </Animated.View>
+        </View>
 
         <Text
           style={[
@@ -355,6 +374,8 @@ export function ConsoleTabBar({
   activeIndex,
   onSelectIndex,
   onScrubCommit,
+  catchAnchor,
+  caught = 0,
   activeIndexSV,
   pagerProgress,
   insets,
@@ -460,6 +481,8 @@ export function ConsoleTabBar({
           isRunning={isRunning}
           hasUser={Boolean(user)}
           syncStatus={syncStatus}
+          anchor={index === 0 ? catchAnchor : undefined}
+          caught={index === 0 ? caught : 0}
           onPress={() => { playNativeUiTap(settings.soundEnabled); select(index); }}
         />
       ))}

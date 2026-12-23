@@ -62,6 +62,7 @@ import {
   restorePomodoroTimer,
   type PomodoroTimerSnapshot,
 } from '@/utils/pomodoroHelpers';
+import { announceArrival, type Arrival } from '@/utils/arrivals';
 import { feel } from '@/utils/feel';
 import { playSoundEffect, playWebPomodoroAlarm } from '@/utils/soundEffects';
 import {
@@ -108,7 +109,7 @@ interface AppDataContextValue {
   appDataSyncEnabled: boolean;
   syncStatus: SyncStatus;
   syncNow: () => Promise<void>;
-  addTodo: (payload: TaskPayload) => Promise<boolean>;
+  addTodo: (payload: TaskPayload, shown?: Arrival | 'tab') => Promise<boolean>;
   updateTodo: (id: string, payload: TaskPayload) => Promise<boolean>;
   toggleTodo: (id: string, inlineFeedback?: boolean) => Promise<boolean>;
   toggleSubtask: (todoId: string, subtaskId: string) => void;
@@ -483,7 +484,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     showToast(message);
   }, [settings.hapticsEnabled, showToast]);
 
-  const addTodo = useCallback((payload: TaskPayload) => {
+  // `shown` verilirse kaydın kendisi ekranda görünür (görev satırına ya da sekmeye uçar); ayrıca bildirim çıkmaz.
+  const addTodo = useCallback((payload: TaskPayload, shown?: Arrival | 'tab') => {
     const newTodo: TodoItem = {
       id: generateUuid(),
       title: payload.title,
@@ -496,8 +498,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       createdAt: Date.now(),
       pomodoroCount: 0,
     };
-    return commitTodos((prev) => [newTodo, ...prev], () =>
-      confirmTodoSaved(translateText(settings.language, 'Görev kaydedildi', 'Task saved')));
+    if (shown && shown !== 'tab') announceArrival([newTodo.id], shown);
+    return commitTodos((prev) => [newTodo, ...prev], () => {
+      if (!shown) confirmTodoSaved(translateText(settings.language, 'Görev kaydedildi', 'Task saved'));
+    });
   }, [commitTodos, confirmTodoSaved, settings.language]);
 
   const updateTodo = useCallback((id: string, payload: TaskPayload) => {
@@ -557,9 +561,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const announceDeletion = useCallback((previous: TodoItem[], next: TodoItem[], message: string) => {
     const ids = new Set(next.map((item) => item.id));
     undoSnapshotRef.current = previous.map((item, index) => ({ item, index })).filter(({ item }) => !ids.has(item.id));
-    feel('remove', settings);
     showToast(message, true);
-  }, [settings, showToast]);
+  }, [showToast]);
 
   const deleteTodo = useCallback((id: string) => {
     return commitTodos((prev) => prev.some((item) => item.id === id) ? prev.filter((item) => item.id !== id) : prev,
@@ -571,13 +574,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const clearCompleted = useCallback(() => {
     return commitTodos((prev) => prev.some((item) => item.completed) ? prev.filter((item) => !item.completed) : prev,
-      (previous, next) => announceDeletion(previous, next,
-        translateText(settings.language, 'Tamamlananlar temizlendi', 'Completed tasks cleared')));
-  }, [announceDeletion, commitTodos, settings.language]);
+      (previous, next) => {
+        // Tek görevin sesi kart kayarken başlar; toplu temizlik kaydedilince duyulur.
+        feel('remove', settings);
+        announceDeletion(previous, next, translateText(settings.language, 'Tamamlananlar temizlendi', 'Completed tasks cleared'));
+      });
+  }, [announceDeletion, commitTodos, settings]);
 
   const undoLastDelete = useCallback(() => {
     const deleted = undoSnapshotRef.current;
     if (!deleted) return;
+    announceArrival(deleted.map(({ item }) => item.id), { from: 'left' });
     void commitTodos((prev) => restoreMissingById(prev, deleted), () => {
       if (undoSnapshotRef.current === deleted) {
         finishToast();

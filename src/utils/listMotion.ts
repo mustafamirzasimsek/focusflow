@@ -44,3 +44,18 @@ export function planListMotion(
 export function sameOrder(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
+
+/** Bir yayın tarayıcı karşılığı: aynı sönüm ve sertlikle örneklenmiş `linear()` eğrisi. */
+export function springCss({ damping, stiffness, mass }: { damping: number; stiffness: number; mass: number }): { duration: number; easing: string } {
+  const natural = Math.sqrt(stiffness / mass);
+  const ratio = Math.min(0.999, damping / (2 * Math.sqrt(stiffness * mass)));
+  const damped = natural * Math.sqrt(1 - ratio * ratio);
+  const duration = Math.round((-Math.log(0.004) / (ratio * natural)) * 1000);
+  const points = Array.from({ length: 33 }, (_, index) => {
+    if (index === 32) return '1';
+    const time = (index / 32) * (duration / 1000);
+    const left = Math.exp(-ratio * natural * time) * (Math.cos(damped * time) + ((ratio * natural) / damped) * Math.sin(damped * time));
+    return (1 - left).toFixed(4);
+  });
+  return { duration, easing: `linear(${points.join(', ')})` };
+}

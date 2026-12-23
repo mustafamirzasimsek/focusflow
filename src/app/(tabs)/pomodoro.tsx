@@ -48,6 +48,7 @@ import { WIND_UP_MS } from '@/utils/dialTurn';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
 import type { FlightNode } from '@/components/nav/FocusTaskFlight';
+import type { FlightRect } from '@/components/nav/focusFlightGeometry';
 import { TaskPickerModal } from '@/components/pomodoro/TaskPickerModal';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { QuickCaptureSheet } from '@/components/todo/QuickCaptureSheet';
@@ -59,6 +60,7 @@ import { RollLabel } from '@/components/ui/RollLabel';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SelectChip } from '@/components/ui/SelectChip';
 import { StampCheck } from '@/components/ui/StampCheck';
+import { StrikeText } from '@/components/ui/StrikeText';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useAppData, usePomodoroSeconds } from '@/context/AppDataContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -146,11 +148,14 @@ export default function PomodoroScreen({
   onConsumeCountdownFocus,
   flightAnchor,
   hiddenFlightTask,
+  onCaptured,
 }: {
   countdownFocusRequest?: number | null;
   onConsumeCountdownFocus?: (id: number) => void;
   flightAnchor?: (node: FlightNode | null) => void;
   hiddenFlightTask?: string;
+  /** Yakalanan fikir kaydedildi; `spot` yazının ekrandaki yeri. */
+  onCaptured?: (title: string, spot: FlightRect) => void;
 }) {
   const isFocusTabActive = usePathname() === '/pomodoro';
   const { palette, settings, toggleThemeMode } = useAppTheme();
@@ -700,25 +705,17 @@ export default function PomodoroScreen({
                   <Text style={[styles.focusEyebrow, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
                     {t('ODAK GÖREVİ', 'FOCUS TASK')}
                   </Text>
-                  <Text
-                    numberOfLines={2}
-                    style={[
-                      styles.linkedTitle,
-                      {
-                        color: palette.ink,
-                        fontFamily: FONTS.uiSemiBold,
-                        textDecorationLine: focusedTodo.completed ? 'line-through' : 'none',
-                      },
-                    ]}
-                  >
+                  <StrikeText key={focusedTodo.id} numberOfLines={2} done={focusedTodo.completed} motionActive={isFocusTabActive}
+                    color={palette.ink} style={[styles.linkedTitle, { fontFamily: FONTS.uiSemiBold }]}>
                     {focusedTodo.title}
-                  </Text>
+                  </StrikeText>
                   </View>
                 </Pressable>
 
                 <TactilePressable
                   accessibilityRole="button"
                   accessibilityLabel={focusedTodo.completed ? t('Görevi açık olarak işaretle', 'Mark linked task incomplete') : t('Odaklanılan görevi tamamla', 'Complete linked task')}
+                  {...OWN_SOUND}
                   onPress={() => toggleTodo(focusedTodo.id)}
                   sink={0.08}
                   style={styles.quickDoneBtn}
@@ -1127,13 +1124,11 @@ export default function PomodoroScreen({
         <QuickCaptureSheet
           visible={quickCaptureOpen}
           onClose={() => setQuickCaptureOpen(false)}
-          onCapture={(title) => {
-            return addTodo({
-              title,
-              category: 'genel',
-              priority: 'orta',
-              schedule: 'today',
-            });
+          onCapture={async (title, spot) => {
+            const flies = spot !== null && onCaptured !== undefined && !reducedMotion;
+            const saved = await addTodo({ title, category: 'genel', priority: 'orta', schedule: 'today' }, flies ? 'tab' : undefined);
+            if (saved && flies) onCaptured(title, spot);
+            return saved;
           }}
         />
 

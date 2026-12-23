@@ -31,6 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { SettingsModal } from '@/components/hud/SettingsModal';
 import { ConsoleTabBar } from '@/components/nav/ConsoleTabBar';
+import { CAPTURE_CONTACT_MS, CaptureFlight, type CaptureSpot } from '@/components/nav/CaptureFlight';
 import { FocusTaskFlight, readFlightRect, type FlightNode } from '@/components/nav/FocusTaskFlight';
 import { hasFlightRect, isVisibleFlightRect, sourceInHost, targetInHost, type FlightRect } from '@/components/nav/focusFlightGeometry';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
@@ -43,6 +44,7 @@ import {
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { clampPage, finishPageDrag, getLongTabTiming } from '@/utils/pagerMotion';
+import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import CountdownScreen from './countdown';
 import TodoListScreen from './index';
@@ -134,6 +136,28 @@ export default function TabsLayout() {
     source: FlightRect; destination: FlightRect | null; windowWidth: number;
   } | null>(null);
   const stopFlight = useCallback(() => setFlight(null), []);
+
+  // Odaktayken yakalanan fikir, yazıldığı yerden Liste sekmesine düşer; sekme onu alınca hafifçe esner.
+  const catchAnchor = useRef<FlightNode>(null);
+  const captureTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [capture, setCapture] = useState<{ key: number; title: string; from: CaptureSpot; to: CaptureSpot } | null>(null);
+  const [caught, setCaught] = useState(0);
+  const endCapture = useCallback(() => setCapture(null), []);
+  useEffect(() => () => clearTimeout(captureTimer.current), []);
+  const handleCaptured = useCallback((title: string, spot: FlightRect) => {
+    readFlightRect(handoffHost.current, (host) => readFlightRect(catchAnchor.current, (tab) => {
+      if (!hasFlightRect(host) || !hasFlightRect(tab)) { feel('catch', settings); return; }
+      // Pencere açıkken ekran bir parça küçüktür; uçuş ekranın kendi ölçüsünde çizilir.
+      const scale = host.w / pageWidth || 1;
+      const local = (rect: FlightRect): CaptureSpot => ({ x: (rect.x + rect.w / 2 - host.x) / scale, y: (rect.y + rect.h / 2 - host.y) / scale });
+      setCapture({ key: ++flightSerial.current, title, from: local(spot), to: local(tab) });
+      clearTimeout(captureTimer.current);
+      captureTimer.current = setTimeout(() => {
+        feel('catch', settings);
+        setCaught((count) => count + 1);
+      }, CAPTURE_CONTACT_MS);
+    }));
+  }, [pageWidth, settings]);
 
   const beginFocusHandoff = useCallback((item: TodoItem, card: FlightNode | null, navigate: () => void) => {
     if (reducedMotion || !card || settingsOpen) {
@@ -363,6 +387,7 @@ export default function TabsLayout() {
                 countdownFocusRequest={countdownFocusRequest}
                 onConsumeCountdownFocus={consumeCountdownFocus}
                 flightAnchor={setHandoffAnchor}
+                onCaptured={handleCaptured}
                 hiddenFlightTask={flight?.destination && routeIndex === 1 ? flight.id : undefined}
               />
             </MotionPane>
@@ -391,10 +416,14 @@ export default function TabsLayout() {
         activeIndex={routeIndex}
         onSelectIndex={handleSelectIndex}
         onScrubCommit={handleDockScrubCommit}
+        catchAnchor={catchAnchor}
+        caught={caught}
         activeIndexSV={activeIndexSV}
         pagerProgress={pagerProgress}
         insets={insets}
       />
+
+      {capture && <CaptureFlight key={capture.key} title={capture.title} from={capture.from} to={capture.to} onLand={endCapture} />}
 
       <SettingsModal
         visible={settingsOpen}

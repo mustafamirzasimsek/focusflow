@@ -38,6 +38,7 @@ import {
   type TodoSchedule,
   type TodoSubtask,
 } from '@/types/todo';
+import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
 export interface TaskPayload {
@@ -53,7 +54,8 @@ interface TaskModalProps {
   visible: boolean;
   editingTodo: TodoItem | null;
   onClose: () => void;
-  onSave: (payload: TaskPayload) => Promise<boolean>;
+  /** `fromY`, başlık kutusunun ekrandaki yüksekliği: yeni görevin satırı oradan yola çıkar. */
+  onSave: (payload: TaskPayload, fromY: number | null) => Promise<boolean>;
 }
 
 const newSubtaskId = (count: number) => `sub-${Date.now()}-${count + 1}`;
@@ -67,7 +69,8 @@ function TaskForm({
   visible: boolean;
   editingTodo: TodoItem | null;
   onClose: () => void;
-  onSave: (payload: TaskPayload) => Promise<boolean>;
+  /** `fromY`, başlık kutusunun ekrandaki yüksekliği: yeni görevin satırı oradan yola çıkar. */
+  onSave: (payload: TaskPayload, fromY: number | null) => Promise<boolean>;
 }) {
   const { palette, settings } = useAppTheme();
   const material = useMaterial();
@@ -239,6 +242,8 @@ function TaskForm({
     setSaving(true);
     setError(null);
     let saved = false;
+    let fromY: number | null = null;
+    readFlightRect(titleInputRef.current as unknown as FlightNode | null, (rect) => { fromY = rect?.y ?? null; });
     try {
       saved = await onSave({
         title: trimmed,
@@ -247,7 +252,7 @@ function TaskForm({
         priority,
         schedule,
         subtasks: finalSubtasks.length > 0 ? finalSubtasks : undefined,
-      });
+      }, fromY);
     } catch {
       saved = false;
     } finally {

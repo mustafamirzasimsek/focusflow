@@ -11,10 +11,18 @@ export function lightLayer(value: string): ViewStyle {
 
 const surface = ({ light, shadow }: SurfaceRecipe): ViewStyle => ({ ...lightLayer(light), boxShadow: shadow });
 
+/** Gölge listesinin yüzeye işleyen (inset) ya da dışarı düşen parçaları. */
+export function shadowParts(shadow: string, inset: boolean): string {
+  return shadow.split(/,(?![^(]*\))/).map((part) => part.trim()).filter((part) => part.startsWith('inset') === inset).join(', ');
+}
+
 export interface Material {
   finish: Finish;
   card: ViewStyle;
   row: ViewStyle;
+  /** Satırın yalnız kendi yüzeyi ve yalnız yere düşen gölgesi; biten görev zemine inerken gölgesi söner. */
+  rowFace: ViewStyle;
+  rowLift: ViewStyle;
   well: ViewStyle;
   key: ViewStyle;
   accent: ViewStyle;
@@ -38,6 +46,8 @@ export function materialFor(palette: Palette, finish: Finish): Material {
     lip,
     card: surface(recipes.card),
     row: surface(recipes.row),
+    rowFace: { ...lightLayer(recipes.row.light), boxShadow: shadowParts(recipes.row.shadow, true) },
+    rowLift: { boxShadow: shadowParts(recipes.row.shadow, false) },
     well: surface(recipes.well),
     key: surface(recipes.key),
     accent: surface(recipes.accent),
