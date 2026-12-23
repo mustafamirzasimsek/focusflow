@@ -1,4 +1,4 @@
-import { recordFocusHistoryEntry, sanitizeFocusHistory, type FocusHistoryMap } from '../storage/focusHistoryStorage.ts';
+import { MAX_HISTORY_DAYS, recordFocusHistoryEntry, sanitizeFocusHistory, type FocusHistoryMap } from '../storage/focusHistoryStorage.ts';
 import { CORRUPT_BACKUP_SUFFIX } from '../storage/guardedJson.ts';
 import { appendSessionLogEntry, sanitizeSessionLog, type FocusSessionLogEntry } from '../storage/sessionLogStorage.ts';
 import type { PomodoroDailyStats, TodoItem } from '../types/todo.ts';
@@ -76,12 +76,10 @@ const intactLog = (value: unknown) => Array.isArray(value) && value.every((row: 
   typeof row.id === 'string' && (row.mode === 'pomodoro' || row.mode === 'stopwatch') &&
   validCount(row.minutes) && validCount(row.completedAt));
 
-const HISTORY_DAYS = 14;
-
 function addToHistory(history: FocusHistoryMap, receipt: NativePomodoroReceipt, todayKey: string): FocusHistoryMap {
   const { dateKey, minutes, id } = receipt;
-  const cutoff = new Date(Date.parse(todayKey) - (HISTORY_DAYS - 1) * 86400000).toISOString().slice(0, 10);
-  // The graph shows the last 14 days; an old record can still be kept in the session log.
+  const cutoff = new Date(Date.parse(todayKey) - (MAX_HISTORY_DAYS - 1) * 86400000).toISOString().slice(0, 10);
+  // A session from before the kept days can still be in the session log.
   if (dateKey < cutoff || history[dateKey]?.lastPomodoroReceiptId === id) return history;
   const next = recordFocusHistoryEntry(history, dateKey, minutes);
   return { ...next, [dateKey]: { ...next[dateKey], lastPomodoroReceiptId: id } };

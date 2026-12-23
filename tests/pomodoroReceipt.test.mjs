@@ -148,3 +148,12 @@ test('a browser reload recovers a web receipt without duplicating history or lin
   assert.equal(JSON.parse(db.get(tasksKey))[0].pomodoroCount, 3);
   assert.equal(JSON.parse(db.get(keys.log)).filter(x => x.id === webReceipt.id).length, 1);
 });
+
+test('recording a session keeps the earlier days that a long streak is counted from', async () => {
+  const db = initial();
+  const days = Object.fromEntries(Array.from({ length: 40 }, (_, n) => [new Date(Date.UTC(2026, 11, 14 - n)).toISOString().slice(0, 10), { minutes: 25, sessions: 1 }]));
+  db.set(keys.history, JSON.stringify(days));
+  const device = makeDevice(db);
+  await persistNativePomodoroReceipt(receipt, receipt.dateKey, device.io, device.saveTask);
+  assert.equal(Object.keys(JSON.parse(db.get(keys.history))).length, 41);
+});
