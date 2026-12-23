@@ -234,7 +234,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     await p.js(`__faults({set:'.'})`); await sleep(9000); const t = await p.text(); const s = await starts(p); p.check('the timer is not stuck at 00:00', !/\b00:00\b/.test(t) || s.ok, t.match(/\d\d:\d\d/)?.[0]);
   });
   scene('blocked-storage', { path: '/', fault: { get: 'gorev|butino', set: 'gorev|butino' } }, async (p) => {
-    const t = await p.allText(); p.check('the app opens and says what is wrong', t.length > 40, t.slice(0, 200)); await p.tap('Odak sekmesi', { wait: 700 }).catch(() => {}); await p.tap('Buti', { wait: 300 }).catch(() => {}); await p.tap('Continue', { wait: 900 }).catch(() => {}); await p.shot('after-pick'); await p.tap('Focus tab', { wait: 700 }).catch(() => {}); const b = await p.find('Start'); if (b) { await p.tapAt(b.x, b.y); await sleep(700); } p.check('the timer still works in memory', Boolean(await p.find('Pause')), (await p.text()).slice(0, 200));
+    const t = await p.allText(); p.check('the app opens and says what is wrong', t.length > 40, t.slice(0, 200)); await p.tap('Odak sekmesi', { wait: 700 }).catch(() => {}); await p.tap('Buti', { wait: 300 }).catch(() => {}); await p.tap('Continue', { wait: 900 }).catch(() => {}); await p.shot('after-pick'); await p.tap('Skip', { wait: 900 }).catch((e) => p.note('skip', e.message)); await p.shot('after-skip'); await p.tap('Focus tab', { wait: 700 }).catch(() => {}); const b = await p.find('Start'); if (b) { await p.tapAt(b.x, b.y); await sleep(700); } p.check('the timer still works in memory', Boolean(await p.find('Pause')), (await p.text()).slice(0, 200));
   });
 
   // --- A lot of data -------------------------------------------------------------------------------
@@ -300,11 +300,13 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   });
 
   scene('game-hammer', { path: '/pomodoro', timer: running(600000) }, async (p) => {
-    await p.tap('2048', { wait: 700 }).catch(() => p.tap('Mini oyun', { wait: 700 })).catch((e) => p.note('open', e.message)); await p.shot(); for (let i = 0; i < 120; i++) { const [k, c] = [['ArrowLeft', 37], ['ArrowUp', 38], ['ArrowRight', 39], ['ArrowDown', 40]][(i * 7 + (i >> 2)) % 4]; await p.key(k, k, c); await sleep(12 + (i % 4) * 25); }
+    await p.tap('2048', { wait: 700 }).catch(() => p.tap('Mini oyun', { wait: 700 })).catch((e) => p.note('open', e.message)); const cell = await p.js(`(()=>{const r=document.querySelector('[data-testid^="2048-cell"]')?.getBoundingClientRect();return r?{x:r.left,y:r.top}:null})()`); const cx = 195, cy = (cell?.y ?? 300) + 150;
+    for (let i = 0; i < 70; i++) { const [dx, dy] = [[-90, 0], [0, 90], [90, 0], [0, -90]][(i * 7 + (i >> 2)) % 4]; await p.drag(cx, cy, cx + dx, cy + dy, 40); await sleep((i % 4) * 30); } await p.shot('played');
+    p.check('the swipes were played', /[4-9]|\d\d/.test(await p.js(`[...document.querySelectorAll('[data-testid^="2048-cell"]')].map(e=>e.textContent).join(' ')`)));
     const board = await p.js(`[...document.querySelectorAll('[data-testid^="2048-cell"]')].map(e=>e.textContent)`); p.check('the board holds sixteen cells with valid numbers', board.length === 16 && board.every((v) => v === '' || (Number(v) >= 2 && Number.isInteger(Math.log2(Number(v))))), board); await p.key('Escape', 'Escape', 27); await sleep(500); p.check('the timer behind it kept running', (await timer(p)).endTimestamp > 0);
   });
   scene('many-subtasks', { local: { [KEYS.todos]: [task('a', { subtasks: Array.from({ length: 80 }, (_, k) => ({ id: 's' + k, title: 'Adım ' + k, done: false })) }), task('b')] } }, async (p) => {
-    await p.tap('Görevi düzenle: Görev a', { wait: 700 }); await p.tap('Görevi kaydet', { wait: 900 }); p.check('eighty steps survive an edit', (await p.read(KEYS.todos)).find((x) => x.id === 'a').subtasks.length === 80, (await p.read(KEYS.todos)).find((x) => x.id === 'a').subtasks?.length); await p.shot();
+    const h = await p.find('Görevi düzenle: Görev a'); const top = await p.js(`[...document.querySelectorAll('[aria-label^="Görevi düzenle: Görev a"]')][0].getBoundingClientRect().top`); await p.tapAt(h.x, top + 12); await sleep(700); await p.tap('Görevi kaydet', { wait: 900 }); p.check('eighty steps survive an edit', (await p.read(KEYS.todos)).find((x) => x.id === 'a').subtasks.length === 80, (await p.read(KEYS.todos)).find((x) => x.id === 'a').subtasks?.length); await p.shot();
   });
   scene('language-while-running', { path: '/pomodoro', timer: running(600000, { focusedTodoId: 'a' }) }, async (p) => {
     const before = await timer(p); await p.tap('Sistem ayarları', { wait: 700 }); await p.tap('English', { wait: 900 }).catch(() => p.tap('EN', { wait: 900 })); const after = await timer(p); p.check('the session keeps its end time and task', after.endTimestamp === before.endTimestamp && after.focusedTodoId === 'a', { before, after }); p.check('the screen is English', /Pause/.test(await p.allText()));

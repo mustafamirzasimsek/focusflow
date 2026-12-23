@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [damaged|old-|tabs-|first-run|undo|dial|custom|backup|queue|streak, stopwatch|clock|pause|midnight|long-gone|freeze|reload-storm|double|hammer|capture|^delete|back-, search|storage|small|odd-text|reduced|offline|account, many|long-life|idle|game|language, monkey|web-shell]
+        part: [damaged|old-|tabs-|first-run|undo|dial|custom|backup|queue|streak|tomorrow, stopwatch|clock|pause|midnight|long-gone|freeze|reload-storm|double|hammer|capture|^delete|back-, search|storage|small|odd-text|reduced|offline|account, many|long-life|idle|game|language, monkey|web-shell]
     steps:
       - uses: actions/checkout@v4
         with:
