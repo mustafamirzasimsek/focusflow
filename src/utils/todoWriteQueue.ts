@@ -42,3 +42,22 @@ export function restoreMissingById<T extends { id: string }>(
   }
   return restored.length !== current.length ? restored : current;
 }
+
+/** Everything deleted since Undo appeared. Quick deletes share one Undo, so none of them is lost. */
+export function createUndoLog<T extends { id: string }>() {
+  let batches: { item: T; index: number }[][] = [];
+  let linkedId: string | null = null;
+  return {
+    /** `linked` is the deleted task that a focus session was counting for, if any. */
+    add(previous: readonly T[], next: readonly T[], linked: string | null = null) {
+      const left = new Set(next.map(({ id }) => id));
+      batches = [...batches, previous.map((item, index) => ({ item, index })).filter(({ item }) => !left.has(item.id))];
+      linkedId = linked ?? linkedId;
+    },
+    // Each batch remembers places in the list it was taken from, so the newest goes back first.
+    restore: (current: T[]): T[] => batches.reduceRight((list, batch) => restoreMissingById(list, batch), current),
+    count: () => batches.reduce((sum, batch) => sum + batch.length, 0),
+    linked: () => linkedId,
+    clear() { batches = []; linkedId = null; },
+  };
+}

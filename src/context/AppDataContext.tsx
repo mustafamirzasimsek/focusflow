@@ -74,7 +74,7 @@ import {
   toggleSubtaskInList,
   type MemoryStats,
 } from '@/utils/todoHelpers';
-import { createTodoWriteQueue, restoreMissingById } from '@/utils/todoWriteQueue';
+import { createTodoWriteQueue, createUndoLog } from '@/utils/todoWriteQueue';
 import { generateUuid } from '@/utils/uuid';
 
 interface TaskPayload {
@@ -178,7 +178,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const queuedPassiveToast = useRef<string | null>(null);
-  const undoSnapshotRef = useRef<{ item: TodoItem; index: number }[] | null>(null);
+  const [undoLog] = useState(() => createUndoLog<TodoItem>());
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // --- Pomodoro state ---
@@ -426,7 +426,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const finishToast = useCallback(function advanceToast() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = null;
-    undoSnapshotRef.current = null;
+    undoLog.clear();
     const pending = queuedPassiveToast.current;
     queuedPassiveToast.current = null;
     if (!pending) {
@@ -435,13 +435,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
     setToast({ id: Date.now(), message: pending });
     toastTimerRef.current = setTimeout(advanceToast, 3200);
-  }, []);
+  }, [undoLog]);
 
   const showToast = useCallback((message: string, canUndo = false) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    if (!canUndo) undoLog.clear(); // Its button is gone from the screen.
     setToast({ id: Date.now(), message, canUndo });
     toastTimerRef.current = setTimeout(finishToast, 3200);
-  }, [finishToast]);
+  }, [finishToast, undoLog]);
 
   const showPassiveToast = useCallback((message: string) => {
     // A completed countdown must not replace a task’s actionable Undo.
@@ -539,18 +540,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     });
   }, [commitTodos, settings.hapticsEnabled]);
 
-  const announceDeletion = useCallback((previous: TodoItem[], next: TodoItem[], message: string) => {
-    const ids = new Set(next.map((item) => item.id));
-    undoSnapshotRef.current = previous.map((item, index) => ({ item, index })).filter(({ item }) => !ids.has(item.id));
+  const announceDeletion = useCallback((previous: TodoItem[], next: TodoItem[], message: string, linked: string | null = null) => {
+    const more = undoLog.count() > 0;
+    undoLog.add(previous, next, linked);
+    const count = undoLog.count();
     void triggerImpactHaptic(settings.hapticsEnabled);
-    showToast(message, true);
-  }, [settings.hapticsEnabled, showToast]);
+    showToast(more ? translateText(settings.language, `${count} görev silindi`, `${count} tasks deleted`) : message, true);
+  }, [settings.hapticsEnabled, settings.language, showToast, undoLog]);
 
   const deleteTodo = useCallback((id: string) => {
     return commitTodos((prev) => prev.some((item) => item.id === id) ? prev.filter((item) => item.id !== id) : prev,
       (previous, next) => {
+        const linked = latestRef.current.focusedTodoId === id ? id : null;
         setFocusedTodo((prevId) => prevId === id ? null : prevId);
-        announceDeletion(previous, next, translateText(settings.language, 'Görev silindi', 'Task deleted'));
+        announceDeletion(previous, next, translateText(settings.language, 'Görev silindi', 'Task deleted'), linked);
       });
   }, [announceDeletion, commitTodos, settings.language]);
 
@@ -561,19 +564,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [announceDeletion, commitTodos, settings.language]);
 
   const undoLastDelete = useCallback(() => {
-    const deleted = undoSnapshotRef.current;
-    if (!deleted) return;
-    void commitTodos((prev) => restoreMissingById(prev, deleted), () => {
-      if (undoSnapshotRef.current === deleted) {
-        finishToast();
-      }
+    const count = undoLog.count();
+    if (!count) return;
+    const linked = undoLog.linked();
+    void commitTodos(undoLog.restore, () => {
+      if (linked) setFocusedTodo((current) => current ?? linked);
+      if (undoLog.count() === count) finishToast();
       void triggerSelectHaptic(settings.hapticsEnabled);
-    }).then((saved) => {
-      if (!saved && undoSnapshotRef.current === deleted) {
+    }, true).then((saved) => {
+      if (!saved && undoLog.count() === count) {
         showToast(translateText(settings.language, 'Geri alma kaydedilemedi.', 'Undo could not be saved.'), true);
       }
     });
-  }, [commitTodos, finishToast, settings.hapticsEnabled, settings.language, showToast]);
+  }, [commitTodos, finishToast, settings.hapticsEnabled, settings.language, showToast, undoLog]);
 
   // --- Pomodoro Completion & Tick ---
   const applyPhaseCompletion = useCallback(
