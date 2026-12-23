@@ -52,8 +52,3 @@ export async function loadSessionLog(): Promise<FocusSessionLogEntry[]> {
   const result = await localJson.read(SESSION_LOG_STORAGE_KEY);
   return result.status === 'ok' ? sanitizeSessionLog(result.value) : [];
 }
-
-/** Never overwrites a log that could not be read in this session. */
-export async function saveSessionLog(entries: FocusSessionLogEntry[]): Promise<void> {
-  await localJson.write(SESSION_LOG_STORAGE_KEY, entries);
-}

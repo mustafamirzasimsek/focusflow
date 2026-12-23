@@ -157,11 +157,3 @@ export async function loadPomodoroStats(): Promise<PomodoroDailyStats> {
     return empty;
   }
 }
-
-export async function savePomodoroStats(stats: PomodoroDailyStats): Promise<void> {
-  try {
-    await AsyncStorage.setItem(POMODORO_STATS_KEY, JSON.stringify(stats));
-  } catch {
-    // Depolama hatası durumunda akışı kesme
-  }
-}

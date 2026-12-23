@@ -154,8 +154,3 @@ export async function loadFocusHistory(): Promise<FocusHistoryMap> {
   const result = await localJson.read(FOCUS_HISTORY_STORAGE_KEY);
   return result.status === 'ok' ? sanitizeFocusHistory(result.value) : {};
 }
-
-/** Never overwrites history that could not be read in this session. */
-export async function saveFocusHistory(history: FocusHistoryMap): Promise<void> {
-  await localJson.write(FOCUS_HISTORY_STORAGE_KEY, history);
-}

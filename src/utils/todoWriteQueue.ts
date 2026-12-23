@@ -1,9 +1,11 @@
 /** A serial queue over the last successfully persisted task list. Its scope is one running app. */
 export function createTodoWriteQueue<T>(write: (next: T[]) => Promise<void>, initial: T[] = []) {
   let current = initial;
+  let ready = false;
   let tail: Promise<unknown> = Promise.resolve();
   return {
-    hydrate(snapshot: T[]) { current = snapshot; },
+    hydrate(snapshot: T[]) { current = snapshot; ready = true; },
+    isReady: () => ready,
     commit(update: (previous: T[]) => T[]) {
       const operation = tail.then(async () => {
         const previous = current;

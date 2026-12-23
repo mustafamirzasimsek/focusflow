@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CORRUPT_BACKUP_SUFFIX } from '../src/storage/guardedJson.ts';
 import { createPomodoroCheckpointQueue, NATIVE_POMODORO_KEY, nativePomodoroCompletionId } from '../src/utils/pomodoroCheckpoint.ts';
-import { markPomodoroTodo, persistNativePomodoroReceipt, POMODORO_RECEIPT_KEYS, readPendingPomodoro } from '../src/utils/pomodoroReceipt.ts';
+import { markPomodoroTodo, persistNativePomodoroReceipt, POMODORO_RECEIPT_KEYS, readPendingReceipts } from '../src/utils/pomodoroReceipt.ts';
 
 const keys = POMODORO_RECEIPT_KEYS;
 const completedAt = Date.UTC(2026, 11, 15, 15);
@@ -58,12 +58,12 @@ for (const key of [keys.history, keys.daily, tasksKey, keys.log, NATIVE_POMODORO
       });
       // Killed app: start over from the durable checkpoint with entirely new in-memory handles.
       const reopen = makeDevice(db);
-      const pending = readPendingPomodoro(db.get(NATIVE_POMODORO_KEY) ?? null);
+      const [pending] = readPendingReceipts(db.get(NATIVE_POMODORO_KEY) ?? null);
       if (pending) {
-        await persistNativePomodoroReceipt(pending.pendingCompletion, receipt.dateKey, reopen.io, reopen.saveTask);
+        await persistNativePomodoroReceipt(pending, receipt.dateKey, reopen.io, reopen.saveTask);
         await reopen.journal.checkpoint(nextPhase);
       }
-      assert.equal(readPendingPomodoro(db.get(NATIVE_POMODORO_KEY)), null);
+      assert.deepEqual(readPendingReceipts(db.get(NATIVE_POMODORO_KEY)), []);
       assert.equal(JSON.parse(db.get(keys.history))['2026-12-15'].sessions, 2);
       assert.equal(JSON.parse(db.get(keys.history))['2026-12-15'].minutes, 35);
       assert.deepEqual(JSON.parse(db.get(keys.history))['2026-12-14'], { minutes: 17, sessions: 1 });
@@ -137,13 +137,13 @@ test('a previous-day recovery does not add to today, resurrect a deleted task or
 test('a browser reload recovers a web receipt without duplicating history or linked task once replayed', async () => {
   const db = initial();
   const webReceipt = { ...receipt, id: `web-pomodoro-${completedAt}` };
-  const read = () => readPendingPomodoro(JSON.stringify({ ...nextPhase, pendingCompletion: webReceipt }));
-  assert.equal(read()?.pendingCompletion.id, webReceipt.id);
+  const read = () => readPendingReceipts(JSON.stringify({ ...nextPhase, pendingCompletion: webReceipt }))[0];
+  assert.equal(read()?.id, webReceipt.id);
   const first = makeDevice(db, { key: keys.log, after: false });
   await assert.rejects(persistNativePomodoroReceipt(webReceipt, receipt.dateKey, first.io, first.saveTask));
   const reopened = makeDevice(db);
-  await persistNativePomodoroReceipt(read().pendingCompletion, receipt.dateKey, reopened.io, reopened.saveTask);
-  await persistNativePomodoroReceipt(read().pendingCompletion, receipt.dateKey, reopened.io, reopened.saveTask);
+  await persistNativePomodoroReceipt(read(), receipt.dateKey, reopened.io, reopened.saveTask);
+  await persistNativePomodoroReceipt(read(), receipt.dateKey, reopened.io, reopened.saveTask);
   assert.equal(JSON.parse(db.get(keys.history))[receipt.dateKey].minutes, 35);
   assert.equal(JSON.parse(db.get(tasksKey))[0].pomodoroCount, 3);
   assert.equal(JSON.parse(db.get(keys.log)).filter(x => x.id === webReceipt.id).length, 1);
