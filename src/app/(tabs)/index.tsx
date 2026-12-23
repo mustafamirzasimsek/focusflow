@@ -46,6 +46,7 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
     todosLoading,
     todosReadFailed,
     retryTodoLoad,
+    startOverTodoList,
     stats,
     addTodo,
     updateTodo,
@@ -209,13 +210,18 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
                   {t('Görevler okunamadı', 'Tasks could not be read')}
                 </Text>
                 <Text style={[styles.storageBody, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                  {t('Mevcut kayıtların değiştirilmedi. Liste açılana kadar yeni kayıt yapılmayacak.',
-                    'Your existing records were not changed. No new tasks will be saved until the list can be read.')}
+                  {t('Mevcut kayıtların değiştirilmedi. Liste açılana kadar yeni kayıt yapılmayacak. Tekrar denemek işe yaramazsa boş bir listeyle başlayabilirsin; eski kayıt cihazda ayrıca saklanır.',
+                    'Your existing records were not changed. No new tasks will be saved until the list can be read. If trying again does not help, you can start with an empty list; the old record is kept on this device.')}
                 </Text>
                 <BevelButton accessibilityRole="button" accessibilityLabel={t('Tekrar dene', 'Try again')}
                   onPress={() => { void retryTodoLoad(); }} backgroundColor={palette.brand.primary}
                   pressedBackgroundColor={palette.brand.primaryPressed} contentStyle={styles.storageRetry}>
                   <Text style={{ color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }}>{t('Tekrar dene', 'Try again')}</Text>
+                </BevelButton>
+                <BevelButton accessibilityRole="button" accessibilityLabel={t('Boş listeyle başla', 'Start with an empty list')}
+                  onPress={() => { void startOverTodoList(); }} backgroundColor={palette.surfaceSecondary}
+                  pressedBackgroundColor={palette.surfaceInteractive} contentStyle={styles.storageRetry}>
+                  <Text style={{ color: palette.ink, fontFamily: FONTS.uiSemiBold }}>{t('Boş listeyle başla', 'Start with an empty list')}</Text>
                 </BevelButton>
               </View>
             </View>

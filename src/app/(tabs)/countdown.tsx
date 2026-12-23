@@ -20,13 +20,14 @@ import { SelectChip } from '@/components/ui/SelectChip';
 import { SuccessSignal } from '@/components/ui/SuccessSignal';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useAppData } from '@/context/AppDataContext';
+import { openRecord } from '@/storage/guardedJson';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, insetRadius, NUMERIC_TEXT_STYLE, RADIUS, type Palette } from '@/theme/tokens';
 import {
-  clockFieldsFor, countdownMinuteParts, COUNTDOWN_KINDS, dateShortcut, readCountdowns, sortCountdowns, to24Hour, validateCountdownSchedule,
+  clockFieldsFor, countdownMinuteParts, COUNTDOWN_KINDS, dateShortcut, salvageCountdowns, sortCountdowns, to24Hour, validateCountdownSchedule,
   type CountdownEvent, type CountdownKind,
 } from '@/utils/countdown';
 
@@ -198,7 +199,7 @@ export default function CountdownScreen({
   const [events, setEvents] = useState<CountdownEvent[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [reload, setReload] = useState(0);
+  const [attempt, setAttempt] = useState({ startOver: false });
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<'saved' | 'deleted' | null>(null);
   const titleField = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -231,10 +232,10 @@ export default function CountdownScreen({
   useEffect(() => {
     let alive = true;
     void Promise.all([
-      AsyncStorage.getItem(STORAGE_KEY),
+      openRecord(AsyncStorage, STORAGE_KEY, salvageCountdowns, attempt),
       AsyncStorage.getItem(COUNTDOWN_EDITOR_KEY).then((raw) => ({ raw, ok: true }), () => ({ raw: null, ok: false })),
-    ]).then(([raw, editor]) => {
-      const decoded = readCountdowns(raw);
+    ]).then(([stored, editor]) => {
+      const decoded = stored ?? [];
       if (!alive) return;
       const restored = restoreCountdownEditor(editor.raw, decoded);
       setEvents(decoded);
@@ -249,7 +250,7 @@ export default function CountdownScreen({
       if (alive) { setLoaded(true); setLoadError(true); }
     });
     return () => { alive = false; };
-  }, [reload]);
+  }, [attempt]);
   useEffect(() => {
     if (!loaded || loadError || !draft || saving) return;
     let active = true;
@@ -433,7 +434,9 @@ export default function CountdownScreen({
         {!loaded ? <Text style={[styles.note, { color: p.inkMuted }]}>{t('Geri sayımlar açılıyor…', 'Loading countdowns…')}</Text>
           : loadError ? <View style={styles.state}>
             <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{t('Kayıtlar açılamadı. Var olan verilerine dokunulmadı.', 'Could not open countdowns. Your existing data was not changed.')}</Text>
-            <Action label={t('Tekrar dene', 'Try again')} onPress={() => setReload((n) => n + 1)} />
+            <Action label={t('Tekrar dene', 'Try again')} primary onPress={() => setAttempt({ startOver: false })} />
+            <Text style={[styles.note, { color: p.inkMuted }]}>{t('Tekrar denemek işe yaramazsa boş bir listeyle başlayabilirsin. Eski kayıt cihazda ayrıca saklanır.', 'If trying again does not help, you can start with an empty list. The old record is kept on this device.')}</Text>
+            <Action label={t('Boş listeyle başla', 'Start with an empty list')} onPress={() => setAttempt({ startOver: true })} />
           </View> : draft ? (
             <MotionReveal key={draft.id ?? 'new'} duration={180} travel={5} ultraRole="card" style={[styles.form, panel(p), material.card]}>
               <Text accessibilityRole="header" style={[styles.formTitle, { color: p.ink }]}>

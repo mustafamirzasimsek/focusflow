@@ -20,7 +20,7 @@ import {
 } from '@/storage/focusHistoryStorage';
 import { CORRUPT_BACKUP_SUFFIX } from '@/storage/guardedJson';
 import { loadSessionLog, type FocusSessionLogEntry } from '@/storage/sessionLogStorage';
-import { loadPomodoroStats, loadTodos, saveTodos } from '@/storage/todoStorage';
+import { loadPomodoroStats, loadTodos, saveTodos, startOverTodos } from '@/storage/todoStorage';
 import { useAppTheme } from '@/theme/ThemeContext';
 import type { SyncStatus } from '@/types/auth';
 import {
@@ -90,6 +90,8 @@ interface AppDataContextValue {
   todosLoading: boolean;
   todosReadFailed: boolean;
   retryTodoLoad: () => Promise<boolean>;
+  /** Set an unreadable list aside and begin a new one. A readable list simply opens. */
+  startOverTodoList: () => Promise<boolean>;
   stats: MemoryStats;
   appDataSyncEnabled: boolean;
   syncStatus: SyncStatus;
@@ -355,11 +357,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return () => { if (timer) clearTimeout(timer); listener.remove(); };
   }, []);
 
-  const retryTodoLoad = useCallback((): Promise<boolean> => {
+  const openTodoList = useCallback((load: () => Promise<TodoItem[]>): Promise<boolean> => {
     if (todosReady.current) return Promise.resolve(true);
     if (todoRead.current) return todoRead.current;
     setTodosLoading(true);
-    const attempt = loadTodos().then((loaded) => {
+    const attempt = load().then((loaded) => {
       todoWriter.hydrate(loaded);
       todosReady.current = true;
       setTodos(loaded);
@@ -375,6 +377,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     todoRead.current = attempt;
     return attempt;
   }, [todoWriter]);
+  const retryTodoLoad = useCallback(() => openTodoList(loadTodos), [openTodoList]);
+  const startOverTodoList = useCallback(() => openTodoList(startOverTodos), [openTodoList]);
 
   useEffect(() => {
     void retryTodoLoad();
@@ -967,6 +971,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       todosLoading,
       todosReadFailed,
       retryTodoLoad,
+      startOverTodoList,
       stats,
       appDataSyncEnabled,
       syncStatus: 'local',
@@ -1016,6 +1021,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       todosLoading,
       todosReadFailed,
       retryTodoLoad,
+      startOverTodoList,
       stats,
       addTodo,
       updateTodo,
