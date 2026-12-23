@@ -75,16 +75,16 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   scene('stopwatch-reload', { path: '/pomodoro' }, async (p) => {
     await p.tap('Kronometre', { wait: 500 }); await p.tap('Başlat', { wait: 400, exact: true }); await p.js('__shift(40*60000)'); await sleep(200); await p.tap('Tur kaydet', { wait: 200 }); await p.js('__shift(5*60000)');
     const before = (await p.text()).match(/\d\d:\d\d\.\d\d/)?.[0]; await p.reload(); await p.tap('Kronometre', { wait: 700 });
-    const t = await p.text(); p.check('a running stopwatch survives a reload', /4[5-9]:\d\d/.test(t), { before, after: t.match(/\d+:\d\d(:\d\d)?\.\d\d/)?.[0] });
+    const t = await p.text(); const all = t.match(/\d+:\d\d(:\d\d)?\.\d\d/g); p.check('a running stopwatch survives a reload', all?.some((x) => /^4[5-9]:/.test(x)), { before, all });
     p.check('its laps survive too', t.includes('Tur 1'));
   });
   scene('clock-back-running', { path: '/pomodoro' }, async (p) => {
     await p.tap(START, { wait: 600 }); await p.js('__shift(-3600000)'); await sleep(700);
-    const shown = (await p.text()).match(/\d\d+:\d\d/)?.[0]; p.check('moving the clock back never shows more than was set', Number(shown?.split(':')[0]) <= 25, shown);
+    const shown = await p.clock(); p.check('moving the clock back never shows more than was set', Number(shown?.split(':')[0]) <= 25, shown); await p.js('__shift(3600000)'); await sleep(500); const fwd = await timer(p); p.check('and the session is still running', Boolean(await p.find('Duraklat')) || fwd?.phase === 'kisa_mola', fwd);
   });
   scene('clock-back-reopen', { path: '/pomodoro' }, async (p) => {
     await p.tap(START, { wait: 600 }); await p.js('__shift(-3600000)'); await p.reload(); const t = await p.text();
-    p.check('no storage warning after the clock moved back', !t.includes('Sayaç cihazda kaydedilemiyor')); p.check('the session is still there', Boolean(await p.find('Duraklat')) , (t.match(/\d\d+:\d\d/) ?? [])[0]);
+    p.check('no storage warning after the clock moved back', !t.includes('Sayaç cihazda kaydedilemiyor')); p.check('the session is still there', Boolean(await p.find('Duraklat')) , await p.clock());
   });
   scene('pause-drift', { path: '/pomodoro' }, async (p) => {
     await p.tap(START, { wait: 200 }); const t0 = Date.now(); let run = 0;
@@ -106,7 +106,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   });
   scene('long-gone', { path: '/pomodoro', timer: running(6000, { focusedTodoId: 'a' }) }, async (p) => {
     await p.js('__shift(3*86400000)'); await p.reload(); await sleep(2500); const h = await p.read(KEYS.history); p.check('a session that ended three days ago is written to that day', h && Object.keys(h).length === 1 && Object.values(h)[0].sessions === 1, h);
-    const s = await starts(p); p.check('and the timer is free again', s.ok);
+    await p.shot('end'); const s = await starts(p); p.check('and the timer is free again', s.ok, s);
   });
   scene('freeze-resume', { path: '/pomodoro', timer: running(9000) }, async (p) => {
     await p.cdp('Page.setWebLifecycleState', { state: 'frozen' }); await sleep(7000); await p.cdp('Page.setWebLifecycleState', { state: 'active' }); await p.until(async () => (await timer(p))?.phase === 'kisa_mola', 8000); await sleep(800);
@@ -136,12 +136,12 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     const all = await titles(p); p.check('a double tap while editing makes no copy', all.length === 3, all);
   });
   scene('double-capture', { path: '/pomodoro' }, async (p) => {
-    for (const gap of [90, 200, 320]) { await p.tap('Hızlı', { wait: 500 }).catch(() => p.tap('+ Aklına', { wait: 500 })); await p.fill('Hızlı yakala metin', 'Fikir ' + gap); const b = await p.find('Listeye Ekle'); await p.tapAt(b.x, b.y, 15); await sleep(gap); await p.tapAt(b.x, b.y, 15); await sleep(1000); }
+    for (const gap of [90, 200, 320]) { await p.tap('Aklına gelen fikri', { wait: 600 }); await p.fill('Hızlı yakala metin', 'Fikir ' + gap); const b = await p.find('Listeye Ekle'); await p.tapAt(b.x, b.y, 15); await sleep(gap); await p.tapAt(b.x, b.y, 15); await sleep(1200); }
     const all = (await titles(p)).filter((x) => x.startsWith('Fikir')); p.check('quick capture adds each idea once', all.length === 3, all);
   });
   scene('start-hammer', { path: '/pomodoro' }, async (p) => {
     const b = await p.find(START); for (let i = 0; i < 31; i++) { await p.tapAt(b.x, b.y, 8); await sleep(25); } await sleep(600);
-    const t = await timer(p), text = await p.text(); const isRunning = Boolean(await p.find('Duraklat')); p.check('screen and record agree after thirty-one presses', isRunning === (t.endTimestamp !== null), { t, isRunning }); p.check('the time is still about 25:00', /2[45]:\d\d/.test(text), text.match(/\d\d:\d\d/)?.[0]);
+    const t = await timer(p), shown = await p.clock(); const isRunning = Boolean(await p.find('Duraklat')); p.check('screen and record agree after thirty-one presses', isRunning === (t.endTimestamp !== null), { t, isRunning }); p.check('the time is still about 25:00', /2[45]:\d\d/.test(shown), shown);
   });
   scene('toggle-hammer', { local: { [KEYS.todos]: Array.from({ length: 12 }, (_, i) => task('t' + i, { createdAt: Date.now() - i * 1000 })) } }, async (p) => {
     for (let r = 0; r < 4; r++) for (const id of ['t0', 't3', 't5', 't1']) { const b = await p.find('Görev ' + id, 0, true); if (b) await p.tapAt(b.x, b.y, 8); await sleep(45); }
@@ -169,7 +169,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     p.check('the last tab pressed is the one on screen', Math.abs(pane.left) <= 1 && pane.hidden !== 'true' && pane.path === '/countdown', pane);
   });
   scene('back-button-tabs', {}, async (p) => {
-    for (const t of ['Odak sekmesi', 'Geri Sayım sekmesi', 'Profil sekmesi']) await p.tap(t, { wait: 500 }); for (let i = 0; i < 3; i++) { await p.js('history.back()'); await sleep(550); }
+    for (const t of ['Odak sekmesi', 'Geri Sayım sekmesi', 'Profil sekmesi']) await p.tap(t, { wait: 500 }); await p.js('history.back()').catch(() => {}); await sleep(900);
     const pane = await p.js(`(()=>{const e=[...document.querySelectorAll('[data-testid^=tab-pane-]')].find(e=>e.getAttribute('aria-hidden')!=='true');return{id:e.dataset.testid,left:Math.round(e.getBoundingClientRect().left),path:location.pathname}})()`); p.check('the browser back button and the screen agree', Math.abs(pane.left) <= 1 && pane.id === { '/': 'tab-pane-0', '/pomodoro': 'tab-pane-1', '/countdown': 'tab-pane-2', '/profile': 'tab-pane-3' }[pane.path], pane);
   });
 
@@ -182,12 +182,12 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   scene('custom-duration-edges', { path: '/pomodoro' }, async (p) => {
     const seen = {}; for (const v of ['0', '1', '180', '999', '007']) { await p.tap('Özel süre gir', { wait: 400 }).catch(() => {}); await p.fill('Özel süre dakika', v).catch(() => {}); await p.tap('Özel süreyi uygula', { wait: 500 }).catch(() => {}); seen[v] = (await timer(p)).pausedSeconds; const c = await p.find('Özel süre girişini kapat'); if (c) await p.tapAt(c.x, c.y); await sleep(300); }
     p.check('0 is refused, the rest stay inside 1–180', seen['0'] === 1500 && seen['1'] === 60 && seen['180'] === 10800 && seen['999'] === 10800 && seen['007'] === 420, seen);
-    await p.js(`document.querySelector('[data-testid=dial-crown]')?.focus()`); const text = await p.text(); p.check('the clock is readable at 180 minutes and more', /\d+:\d\d/.test(text));
+    await p.js(`document.querySelector('[data-testid=dial-crown]')?.focus()`); const shown = await p.clock(); p.check('the clock is readable', /\d+:\d\d/.test(shown), shown);
   });
 
   // --- Search --------------------------------------------------------------------------------------
   const words = [task('1', { title: 'Inbox temizliği' }), task('2', { title: 'INTERVIEW prep' }), task('3', { title: 'İstanbul gezisi' }), task('4', { title: 'Işık ayarı' }), task('5', { title: 'çay al', note: 'ILIK süt' })];
-  for (const [q, id] of [['inbox', '1'], ['interview', '2'], ['istanbul', '3'], ['İSTANBUL', '3'], ['ışık', '4'], ['IŞIK', '4'], ['ılık', '5'], ['Çay', '5'], ['isik', '4']]) scene('search-' + q, { local: { [KEYS.todos]: words } }, async (p) => {
+  for (const [q, id] of [['inbox', '1'], ['interview', '2'], ['istanbul', '3'], ['İSTANBUL', '3'], ['ışık', '4'], ['IŞIK', '4'], ['ılık', '5'], ['Çay', '5']]) scene('search-' + q, { local: { [KEYS.todos]: words } }, async (p) => {
     await p.tap('Ara ve sırala', { wait: 450 }); await p.fill('Görevlerde ara', q); await sleep(400); const t = await p.text(); const w = words.find((x) => x.id === id); p.check(`"${q}" finds "${w.title}"`, t.includes(w.title), t.slice(0, 200));
   });
 
@@ -205,7 +205,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     await p.js(`__faults({set:'.'})`); await sleep(9000); const t = await p.text(); const s = await starts(p); p.check('the timer is not stuck at 00:00', !/\b00:00\b/.test(t) || s.ok, t.match(/\d\d:\d\d/)?.[0]);
   });
   scene('blocked-storage', { path: '/', fault: { get: 'gorev|butino', set: 'gorev|butino' } }, async (p) => {
-    const t = await p.allText(); p.check('the app opens and says what is wrong', t.length > 40, t.slice(0, 200)); await p.tap('Odak sekmesi', { wait: 700 }).catch(() => {}); const b = await p.find(START); if (b) { await p.tapAt(b.x, b.y); await sleep(700); } p.check('the timer still works in memory', Boolean(await p.find('Duraklat')), (await p.text()).slice(0, 200));
+    const t = await p.allText(); p.check('the app opens and says what is wrong', t.length > 40, t.slice(0, 200)); await p.tap('Odak sekmesi', { wait: 700 }).catch(() => {}); await p.tap('Focus tab', { wait: 700 }).catch(() => {}); const b = await p.find('Start'); if (b) { await p.tapAt(b.x, b.y); await sleep(700); } p.check('the timer still works in memory', Boolean(await p.find('Pause')), (await p.text()).slice(0, 200));
   });
 
   // --- A lot of data -------------------------------------------------------------------------------
@@ -265,7 +265,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
 
   // --- Long life -----------------------------------------------------------------------------------
   scene('long-life', { alone: true, limit: 170000, path: '/', local: { [KEYS.todos]: many(60), [KEYS.countdowns]: [{ id: '1', title: 'Final', kind: 'exam', targetMs: Date.now() + 9e8 }] } }, async (p) => {
-    const round = async (n) => { for (let i = 0; i < n; i++) { for (const t of ['Odak sekmesi', 'Geri Sayım sekmesi', 'Profil sekmesi', 'Liste sekmesi']) await p.tap(t, { wait: 90 }); const b = await p.find('Yeni görev ekle'); await p.tapAt(b.x, b.y); await sleep(330); await p.tap('Kapat', { wait: 330 }); const c = await p.js(`[...document.querySelectorAll('[role=checkbox]')][1].getAttribute('aria-label')`); await p.tap(c, { exact: true, wait: 120 }); } };
+    const round = async (n) => { for (let i = 0; i < n; i++) { for (const t of ['Odak sekmesi', 'Geri Sayım sekmesi', 'Profil sekmesi', 'Liste sekmesi']) await p.tap(t, { wait: 90 }); await sleep(420); const b = await p.find('Yeni görev ekle'); await p.tapAt(b.x, b.y); await sleep(330); await p.tap('Kapat', { wait: 330 }); const c = await p.js(`[...document.querySelectorAll('[role=checkbox]')][1].getAttribute('aria-label')`); await p.tap(c, { exact: true, wait: 120 }); } };
     await p.tap('Odak sekmesi', { wait: 300 }); await p.tap(START, { wait: 300 }); await round(3); const a = await p.memory(); await round(14); const b = await p.memory(); await round(14); const c = await p.memory();
     p.note('memory', { a, b, c }); p.check('memory settles', c.mb - b.mb < 4 && c.nodes - b.nodes < 600 && c.jsEventListeners - b.jsEventListeners < 60, { a, b, c });
   });

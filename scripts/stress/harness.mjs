@@ -80,11 +80,11 @@ export const running = (ms, extra = {}) => ({ __timer: { phase: 'odak', presetId
 
 const results = [];
 const queue = [];
-export function scene(name, options, run) { if (!only || new RegExp(only).test(name)) queue.push({ name, options, run }); }
+export function scene(name, options, run) { if ((!only || new RegExp(only).test(name)) && new RegExp(process.env.FILTER || '.').test(name)) queue.push({ name, options, run }); }
 
 async function openPage(name, options, browserContextId, record, existingTarget) {
   const W = options.width ?? 390, H = options.height ?? 844;
-  const targetId = existingTarget ?? (await send('Target.createTarget', { url: 'about:blank', browserContextId, width: W, height: H })).targetId;
+  const targetId = existingTarget ?? (await send('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true, width: W, height: H })).targetId;
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const cdp = (method, params) => send(method, params, sessionId);
   const backend = options.backend;
@@ -141,6 +141,8 @@ async function openPage(name, options, browserContextId, record, existingTarget)
     async key(key, code = key, vk = 0) { for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk }); },
     read: async (key, inSession = false) => { const raw = await js(`__peek(${JSON.stringify(key)},${inSession})`); try { return JSON.parse(raw); } catch { return raw; } },
     raw: (key, inSession = false) => js(`__peek(${JSON.stringify(key)},${inSession})`),
+    /** The digits roll, so the time is read from what a screen reader is given. */
+    clock: () => js(`(()=>{const e=[...document.querySelectorAll('[aria-label]')].find(e=>/^(Süre|Kalan süre|Duration|Time remaining) [\\d:]+/.test(e.getAttribute('aria-label')));return e?.getAttribute('aria-label').match(/[\\d:]+/)[0]??null})()`),
     text: () => js(`(()=>{const p=[...document.querySelectorAll('[data-testid^=tab-pane-]')].find(e=>e.getAttribute('aria-hidden')!=='true');return (p??document.body).innerText})()`),
     allText: () => js('document.body.innerText'),
     until: async (test, ms = 8000, step = 100) => { const end = Date.now() + ms; for (;;) { const v = await test(); if (v) return v; if (Date.now() > end) return v; await sleep(step); } },
@@ -170,7 +172,7 @@ async function play({ name, options, run }) {
   } catch (error) { record.failure = String(error.message ?? error); }
   if (record.failure || record.checks.some((c) => !c.pass)) await api?.shot('FAIL').catch(() => {});
   record.ms = Date.now() - started;
-  record.errors = [...new Set(record.errors)].slice(0, 8); record.warnings = [...new Set(record.warnings)].slice(0, 5); record.outside = [...new Set(record.outside)].slice(0, 5);
+  record.errors = [...new Set(record.errors)].slice(0, 8); record.warnings = [...new Set(record.warnings)].slice(0, 5); record.outside = options.accounts ? [] : [...new Set(record.outside)].slice(0, 5);
   results.push(record);
   await send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
 }

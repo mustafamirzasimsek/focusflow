@@ -65,7 +65,10 @@ jobs:
         env:
           GUEST: /tmp/guest
           ACCOUNT: /tmp/account
-        run: node scripts/stress/harness.mjs /tmp/shots ./scenes.mjs '${{ matrix.part }}' || echo "RESULT stress run failed"
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          export FILTER=$(printf '%s' "$MESSAGE" | grep -oP '(?<=\[only ).*?(?=\])' | head -1)
+          node scripts/stress/harness.mjs /tmp/shots ./scenes.mjs '${{ matrix.part }}' || echo "RESULT stress run failed"
       - name: Pictures as text
         run: |
           cd /tmp/shots && ls -la | head -80
