@@ -118,7 +118,7 @@ jobs:
         timeout-minutes: 12
       - run: SCENES=./${{ matrix.name }}.mjs node scripts/visual/capture.mjs dist /tmp/video '${{ matrix.only }}' || echo "RESULT video failed"
         timeout-minutes: 20
-      - run: node scripts/visual/pack-video.mjs /tmp/video /tmp/pack
+      - run: node scripts/visual/pack-video.mjs /tmp/video /tmp/pack || echo 'RESULT pack failed'
         env:
           CRF: ${{ matrix.name == 'walk' && '21' || '15' }}
       - name: Pictures as text

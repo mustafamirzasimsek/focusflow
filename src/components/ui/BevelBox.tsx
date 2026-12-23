@@ -138,9 +138,9 @@ export function BevelButton({
 
   return (
     <AnimatedPressable
-      {...PRESS_AT_ONCE}
       accessibilityRole="button"
       {...rest}
+      {...PRESS_AT_ONCE}
       testID={opticalId}
       {...withOwnSound(ownSound, neutral || accent
         ? ultraSurface(palette.mode, rest.testID === 'focus-primary-control' || rest.testID === 'ultra-add-task' ? 'hero-pill' : 'pill', accent)
