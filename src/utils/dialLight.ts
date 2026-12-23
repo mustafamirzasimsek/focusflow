@@ -1,4 +1,4 @@
-import { DIAL_SEGMENTS } from './dialSteps';
+import { DIAL_SEGMENTS } from './dialSteps.ts';
 
 /** Duraklayınca yanan dilimin kalan ışığı. */
 export const HELD_LIGHT = 0.42;

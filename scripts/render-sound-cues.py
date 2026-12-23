@@ -508,11 +508,23 @@ def save(path, x, sr):
         f.writeframes((np.round(x * 32767)).astype('<i2').tobytes())
 
 
+def even(cues):
+    """Takes of one cue take turns; none may stick out, so they share the loudness of the quietest."""
+    loud = {name: np.sqrt(np.mean(x ** 2)) for name, (x, _) in cues.items()}
+    stem = lambda name: name[:-2] if name[-2] == '_' and name[-1].isdigit() else name
+    floor = {}
+    for name in cues:
+        floor[stem(name)] = min(floor.get(stem(name), 9), loud[name])
+    return {name: (x * floor[stem(name)] / loud[name], sr) for name, (x, sr) in cues.items()}
+
+
 if __name__ == '__main__':
     row = []
+    cues = {}
     for name, (x, peak, sr) in catalogue().items():
         x, sr = lighter(x, sr)
-        x = finish(x, peak, sr)
+        cues[name] = (finish(x, peak, sr), sr)
+    for name, (x, sr) in even(cues).items():
         save(DEST / f'{name}.wav', x, sr)
         row += [np.interp(np.arange(int(len(x) * SR / sr)) * sr / SR, np.arange(len(x)), x), np.zeros(int(.35 * SR))]
     if len(sys.argv) > 1:

@@ -9,7 +9,7 @@ import { AppState, Platform, ScrollView, StyleSheet, Text, TextInput, View, useW
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckPixelIcon, ChronoHourglassIcon, ClosePixelIcon, EditPixelIcon, PlusPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
 import { CountdownCalendar, type DateSummaryRef } from '@/components/countdown/CountdownCalendar';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { feel } from '@/utils/feel';
 import { useCountdownAlerts } from '@/components/countdown/useCountdownAlerts';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { Collapsible } from '@/components/ui/Collapsible';
@@ -364,7 +364,7 @@ export default function CountdownScreen({
     const item: CountdownEvent = { id, title, kind: draft.kind, targetMs };
     void persist([...events.filter((it) => it.id !== id), item], () => {
       setSelectedId(id); setDraft(null); setDraftRestored(false); setDraftWriteError(false); setFeedback('saved');
-      if (isActive) void playSoundEffect('countdownSaved', settings.soundEnabled);
+      if (isActive) feel('saved', settings);
     }, item);
   };
   const showError = error === 'title' ? t('Önce geri sayımına bir ad ver.', 'Give your countdown a name first.')

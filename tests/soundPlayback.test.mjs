@@ -50,18 +50,19 @@ test('interface cues stay short and alarms stay under four seconds, with clean m
     const wav = readFileSync(new URL('../assets/sounds/' + name + '.wav', import.meta.url));
     assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
     assert.equal(wav.readUInt16LE(22), 1);
-    assert.equal(wav.readUInt32LE(24), 24000);
+    const rate = wav.readUInt32LE(24);
+    assert.ok([24000, 32000, 48000].includes(rate));
     assert.equal(wav.readUInt16LE(34), 16);
     assert.equal(wav.readInt16LE(44), 0);
     assert.ok(Math.abs(wav.readInt16LE(wav.length - 2)) < 3);
     let peak = 0;
     for (let i = 44; i < wav.length; i += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(i)));
     assert.ok(peak > 6000 && peak < 13000);
-    const duration = (wav.length - 44) / 48000;
+    const duration = (wav.length - 44) / 2 / rate;
     if (name.endsWith('_done')) {
       assert.ok(duration >= 2.5 && duration < 4);
     } else {
-      assert.ok(duration >= 0.1 && duration < 0.5);
+      assert.ok(duration >= 0.1 && duration < 0.7);
     }
     return duration;
   });

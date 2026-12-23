@@ -28,11 +28,30 @@ export default async (scene) => {
   await clip('c-yakala', { path: P, theme: 'ultra-liquid', hour: 18.5 }, async (p, go) => { await go('Aklına gelen', 900); await p.type('Yarın kitabı getir'); await p.sleep(300); await go('Listeye Ekle', 1500); });
   await clip('c-geri', { theme: 'klasik', path: '/countdown' }, async (p, go) => { await go('Proje', 1000); await go('Düzenle', 900); await go('Sonraki ay', 700); await go('Ay seç', 700); await go('Ay seç', 600); await go('Kaydet', 1500); });
   await clip('c-geri-yeni', { theme: 'ultra-liquid-light', path: '/countdown' }, async (p, go) => { await go('Yeni', 900); await p.js(`document.querySelector('[aria-label="Etkinliğin adı"]')?.focus()`); await p.type('Tatil'); await p.sleep(250); await go('Kaydet', 1600); await go('Sil', 700); await go('Geri sayımı sil', 1300); });
-  await clip('c-profil', { theme: 'lilac', glass: true }, async (p, go) => { await go(tabs.me, 1900); await go('Son oturumlar', 1000); await go('Günlük hedefi artır', 700); await go('Günlük hedefi artır', 700); await go('Günlük hedefi azalt', 700); });
+  await clip('c-profil', { theme: 'lilac', glass: true }, async (p, go) => { await go(tabs.me, 1900); await go('Son oturumlar', 1000); await p.js(`document.querySelector('[aria-label="Günlük hedefi artır"]')?.scrollIntoView({block:'center'})`); await p.sleep(500); await go('Günlük hedefi artır', 700); await go('Günlük hedefi artır', 700); await go('Günlük hedefi azalt', 700); });
   await clip('d-ayar', { theme: 'bios' }, async (p, go) => { await go('Sistem ayarları', 950); await go('Deneyim', 900); await go('Titreşim', 650); await go('Ses', 700); await go('Veri', 900); await go('Ayarları kapat', 800); });
   await clip('d-oyun', { path: P, theme: 'rose' }, async (p, go) => { await go('2048 mola oyununu aç', 1000); for (const [dx, dy] of [[-110, 0], [0, 110], [110, 0], [0, 110], [-110, 0]]) { await p.drag(195, 470, 195 + dx, 470 + dy, { ms: 120 }); await p.sleep(400); } await go('2048’i kapat', 700); });
   await clip('d-ilk', { first: true, ready: 'Butino tanıtımı' }, async (p, go) => { await p.sleep(400); for (let i = 0; i < 4; i++) { await p.drag(320, 520, 80, 520, { ms: 220 }); await p.sleep(1000); } });
-  await clip('d-bos', { empty: true, theme: 'sage' }, async (p, go) => { await go(tabs.focus, 800); await go(tabs.count, 800); await go(tabs.list, 700); await go('Yeni görev ekle', 850); await p.type('İlk görevim'); await p.sleep(200); await go('Görevi kaydet', 1600); });
+  await clip('d-bos', { empty: true, theme: 'sage' }, async (p, go) => { await go(tabs.focus, 800); await go(tabs.count, 800); await go(tabs.list, 700); await go('İlk Görevi Ekle', 850); await p.type('İlk görevim'); await p.sleep(200); await go('Görevi kaydet', 1600); });
   await clip('d-bitis', { path: P, theme: 'ultra-liquid', hour: 21, timer: timer(5200) }, async (p, go) => { await p.sleep(3000); await go('Görevi tamamla', 900); await go('Molayı başlat', 1900); }, (p) => until(p, 1250));
-  await clip('d-mola', { path: P, theme: 'klasik', timer: timer(5200, 'kisa') }, async (p, go) => { await p.sleep(3000); await go('Odağı başlat', 1500); }, (p) => until(p, 1250));
+  await clip('d-mola', { path: P, theme: 'klasik', timer: timer(5200, 'kisa_mola') }, async (p, go) => { await p.sleep(3000); await go('Odağı başlat', 1500); }, (p) => until(p, 1250));
+  // Kolu çevir, sonra fırlat: süzülür, bir dakikaya oturur; süzülürken Başlat'a basılır; sonra uca dayanır.
+  await clip('c-kol', { path: P, theme: 'klasik' }, async (p, go) => {
+    const dial = await p.js(`(()=>{const e=document.querySelector('[data-testid=dial-crown]').getBoundingClientRect();return {x:e.x+e.width/2,y:e.y+e.height/2}})()`);
+    const at = async () => p.js(`Number(document.querySelector('[data-testid=dial-crown]').getAttribute('aria-valuenow'))`);
+    const seat = await p.js(`(()=>{const e=document.querySelector('[data-testid=precision-dial-slice]').getBoundingClientRect();return {x:e.x+e.width/2,y:e.y+e.height/2,r:e.width*.42}})()`);
+    const arc = (from, to, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const a = (from + (to - from) * i / n) * Math.PI / 180; return [seat.x + Math.sin(a) * seat.r, seat.y - Math.cos(a) * seat.r]; });
+    console.log('RESULT knob', JSON.stringify(dial), JSON.stringify(seat));
+    await p.path(arc(150, 210), { ms: 700, holdEnd: 200 }); await p.sleep(500);
+    console.log('RESULT knob-turned', await at());
+    let here = (await at()) * 6; await p.path(arc(here, here + 75, 8), { ms: 110 }); await p.sleep(1200);
+    console.log('RESULT knob-coasted', await at());
+    here = (await at()) * 6; await p.path(arc(here, here - 90, 8), { ms: 100 }); await p.sleep(90); await go('Sayacı başlat', 1500);
+    console.log('RESULT knob-start', await p.js(`document.querySelector('[aria-label^="Kalan süre"]')?.getAttribute('aria-label')`));
+    await go('Sayacı sıfırla', 400); await go('Sıfırlamayı onayla', 900);
+    here = (await at()) * 6; await p.path(arc(here, -40, 26), { ms: 900, holdEnd: 200 }); await p.sleep(700);
+  });
+  // Seans sürerken fikir penceresi açık kalır: yerinden oynamaz, kendi kendine yeniden açılmaz.
+  await clip('d-yakala', { path: P, theme: 'klasik', glass: true }, async (p, go) => { await go('Sayacı başlat', 1300); await go('Aklına gelen', 900); await p.type('Ekmek al'); await p.sleep(3200); await go('Listeye Ekle', 1300); await go('Sayacı duraklat', 800); });
+  await clip('d-kapat', { path: P, theme: 'sage', timer: timer(5200) }, async (p, go) => { await p.sleep(3000); await go('Şimdilik kapat', 1500); }, (p) => until(p, 1250));
 };

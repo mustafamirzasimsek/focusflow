@@ -2,6 +2,8 @@ import { ultraSurface } from '@/theme/ultraMaterial';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { RollingText } from '@/components/ui/RollingText';
+import { feel } from '@/utils/feel';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -60,7 +62,7 @@ function BoardTile({ value, from, to, cell, slide, arrival, accent, moving }: {
 }
 
 export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { palette } = useAppTheme();
+  const { palette, settings } = useAppTheme();
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const motion = useDialogMotion(visible);
@@ -99,10 +101,15 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
     void AsyncStorage.setItem(BEST_SCORE_KEY, String(best)).catch(() => undefined);
   }, [best, bestLoaded]);
 
+  // Taşlar kayarken gelen hamle kaybolmaz, taşlar yerine oturunca oynanır.
+  const waiting = useRef<Direction2048 | null>(null);
   const commit = useCallback((next: Game2048) => {
+    // Birleşen taşların sesi büyüdükçe bir basamak yükselir.
+    const gained = next.score - currentGame.current.score;
+    if (gained > 0) feel('merge', settings, gained >= 64 ? 2 : gained >= 12 ? 1 : 0);
     currentGame.current = next;
     setState((previous) => ({ game: next, best: Math.max(previous.best, next.score) }));
-  }, []);
+  }, [settings]);
 
   const settle = useCallback((token: number, animateArrival: boolean) => {
     const ticket = queue.current;
@@ -133,9 +140,11 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
   }, [visible]);
 
   const move = useCallback((direction: Direction2048) => {
-    if (!acceptsInput.current || queue.current) return;
+    if (!acceptsInput.current) return;
+    if (queue.current) { waiting.current = direction; return; }
     const plan = planMove2048(currentGame.current, direction);
     if (!plan) return;
+    feel('slide', settings);
     if (reducedMotion) {
       setAccents([]);
       commit(plan.game);
@@ -145,16 +154,25 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
     queue.current = ticket;
     slide.set(0);
     setMoving(ticket);
-  }, [commit, reducedMotion, slide]);
+  }, [commit, reducedMotion, settings, slide]);
+  useEffect(() => {
+    if (moving || !waiting.current) return;
+    const next = waiting.current;
+    waiting.current = null;
+    const timer = setTimeout(() => move(next), 0);
+    return () => clearTimeout(timer);
+  }, [move, moving]);
 
   const close = useCallback(() => {
     acceptsInput.current = false;
+    waiting.current = null;
     if (queue.current) settle(queue.current.serial, false);
     onClose();
   }, [onClose, settle]);
 
   const restart = useCallback(() => {
     queue.current = null;
+    waiting.current = null;
     cancelAnimation(slide);
     cancelAnimation(arrival);
     arrival.set(1);
@@ -163,20 +181,25 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
     commit(newGame2048());
   }, [arrival, commit, slide]);
 
+  // Taşlar parmak kalkınca değil, yön belli olunca kayar. Bir dokunuş bir hamledir.
+  const played = useSharedValue(false);
   const swipe = useMemo(() => Gesture.Pan()
     .minDistance(8)
+    .onBegin(() => { played.set(false); })
     // Gesture Handler invokes this after a swipe, never during rendering.
     // eslint-disable-next-line react-hooks/refs
-    .onEnd(({ translationX, translationY, velocityX, velocityY }, success) => {
+    .onUpdate(({ translationX, translationY, velocityX, velocityY }) => {
       'worklet';
-      if (!success) return;
+      if (played.get()) return;
       const horizontal = Math.abs(translationX) > Math.abs(translationY);
       const delta = horizontal ? translationX : translationY;
-      const velocity = horizontal ? velocityX : velocityY;
+      const across = Math.abs(horizontal ? translationY : translationX);
+      const speed = Math.abs(horizontal ? velocityX : velocityY);
       const distance = Math.abs(delta);
-      if (distance < 18 && !(distance >= 10 && Math.abs(velocity) > 375)) return;
+      if (distance < (speed > 375 ? 14 : 22) || distance < across * 1.25) return;
+      played.set(true);
       scheduleOnRN(move, horizontal ? delta < 0 ? 'left' : 'right' : delta < 0 ? 'up' : 'down');
-    }), [move]);
+    }), [move, played]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;
@@ -232,7 +255,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
               {scores.map(({ name, value, id }) => (
                 <View key={id} style={badgeStyle}>
                   <Text style={[styles.scoreLabel, { color: palette.inkMuted }]}>{name}</Text>
-                  <Text testID={id} style={[styles.scoreValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numericBold }]}>{value}</Text>
+                  <RollingText testID={id} value={String(value)} height={20} textStyle={[styles.scoreValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numericBold }]} />
                 </View>
               ))}
             </View>

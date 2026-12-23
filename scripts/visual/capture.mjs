@@ -70,7 +70,7 @@ const EARS = `;(()=>{const now=Date.now.bind(Date),L=window.__cues=[],names=new 
   const P=(window.BaseAudioContext??AudioContext).prototype,d=P.decodeAudioData;P.decodeAudioData=function(b,...r){const n=names.get(b);const p=d.call(this,b,...r);return p.then(x=>{names.set(x,n);return x})};
   const s=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){L.push([now()/1000,names.get(this.buffer)??'?',this.playbackRate.value,this.__gain??1,a[0]?Math.max(0,a[0]-this.context.currentTime):0]);return s.apply(this,a)};
   Navigator.prototype.vibrate=function(v){L.push([now()/1000,'~',JSON.stringify(v)]);return true}})();`;
-const slowClock = (k) => `;(()=>{const k=${k},pn=performance.now.bind(performance),p0=pn(),RD=Date,d0=RD.now(),now=()=>d0+(RD.now()-d0)*k;performance.now=()=>p0+(pn()-p0)*k;
+const slowClock = (k) => `;(()=>{const k=${k},pn=performance.now.bind(performance),p0=pn(),RD=Date,d0=RD.now(),now=()=>d0+(RD.now()-d0)*k;performance.now=()=>p0+(pn()-p0)*k;const ts=Object.getOwnPropertyDescriptor(Event.prototype,'timeStamp').get;Object.defineProperty(Event.prototype,'timeStamp',{configurable:true,get(){return p0+(ts.call(this)-p0)*k}});
   window.Date=class extends RD{constructor(...a){a.length?super(...a):super(now())}static now(){return now()}};const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=(f)=>raf(()=>f(performance.now()));
   const st=setTimeout.bind(window),si=setInterval.bind(window);window.setTimeout=(f,d=0,...a)=>st(f,d/k,...a);window.setInterval=(f,d=0,...a)=>si(f,d/k,...a)})();`;
 export const seed = ({ theme = 'klasik', glass = false, empty = false, timer = null, reduced = false, probe = false, hour = null, sound = false, first = false, extra = {} } = {}) => {
@@ -140,6 +140,12 @@ async function scene(name, options, run) {
     async drag(x1, y1, x2, y2, { ms = 260, holdEnd = 0 } = {}) {
       await touch('touchStart', x1, y1); const n = Math.max(6, Math.round(ms / 16));
       for (let i = 1; i <= n; i++) { await touch('touchMove', x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n); await nap(12); }
+      await nap(holdEnd); await touch('touchEnd');
+    },
+    // Parmak bir yay çizer: kadranın kolu gibi.
+    async path(points, { ms = 200, holdEnd = 0 } = {}) {
+      await touch('touchStart', ...points[0]); const step = ms / (points.length - 1);
+      for (const point of points.slice(1)) { await nap(step); await touch('touchMove', ...point); }
       await nap(holdEnd); await touch('touchEnd');
     },
     type: (text) => cdp('Input.insertText', { text }),
