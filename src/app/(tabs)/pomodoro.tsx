@@ -68,6 +68,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
+import { darken } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
@@ -843,7 +844,7 @@ export default function PomodoroScreen({
                       : hasActiveTimerProgress ? t('Duraklatıldı', 'Paused') : t(currentTab.idleTr, currentTab.idleEn)}
                     textStyle={[
                       styles.statusTag,
-                      resetConfirming ? { color: palette.danger, fontFamily: FONTS.monoSemiBold }
+                      resetConfirming ? { color: palette.isDark ? palette.danger : darken(palette.danger, 0.25), fontFamily: FONTS.monoSemiBold }
                         : { color: isRunning ? phaseAccent : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
                     ]}
                   />

@@ -110,7 +110,7 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
       if (unseen.current) showToast(t('Görev kaydedildi', 'Task saved'));
     }, FLIGHT_CONTACT_MS);
     return true;
-  }, [addTodo, isActive, query, reducedMotion, selectedCategory, selectedSchedule, selectedStatus, settings, showToast, t, todos.length]);
+  }, [addTodo, isActive, isWeb, query, reducedMotion, selectedCategory, selectedSchedule, selectedStatus, settings, showToast, t, todos.length]);
 
   useEffect(() => {
     if (visibleTodos.length === 0) {

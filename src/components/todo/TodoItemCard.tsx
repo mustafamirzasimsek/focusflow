@@ -12,7 +12,7 @@ import Animated, {
   Extrapolation,
   FadeInDown,
   FadeOut,
-  type EntryExitAnimationFunction,
+  type EntryAnimationsValues,
   SlideInLeft,
   LinearTransition,
   cancelAnimation,
@@ -760,8 +760,8 @@ export const TodoItemCard = memo(function TodoItemCard({
 const SUBTASK_CONTACT_MS = 30;
 
 /** Yerel uygulamada yeni görev, yazıldığı kutunun yüksekliğinden satırına iner. */
-function flyFrom(y: number): EntryExitAnimationFunction {
-  return (values) => {
+function flyFrom(y: number) {
+  return (values: EntryAnimationsValues) => {
     'worklet';
     const timing = { duration: FLIGHT_MS, easing: MOTION_CURVES.move };
     return {

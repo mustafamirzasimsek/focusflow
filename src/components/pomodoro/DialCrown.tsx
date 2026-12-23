@@ -29,6 +29,10 @@ const KNOB = 26;
 const GIVE_DEGREES = 12;
 /** Parmak bırakmadan önce bu kadar durduysa kol süzülmez. */
 const STILL_MS = 70;
+const clock = () => {
+  'worklet';
+  return Date.now();
+};
 
 export interface CrownHandle {
   /** Süzülen kolu gösterdiği dakikada durdurur. */
@@ -163,7 +167,7 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
       const angle = dialAngle(event.absoluteX - originX.get(), event.absoluteY - originY.get());
       const next = raw.get() + turnBetween(lastAngle.get(), angle);
       lastAngle.set(angle);
-      movedAt.set(Date.now());
+      movedAt.set(clock());
       const low = min * DEGREES_PER_MINUTE;
       const high = max * DEGREES_PER_MINUTE;
       raw.set(Math.max(low - 60, Math.min(high + 60, next)));
@@ -187,7 +191,7 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
       dragging.set(false);
       if (!moved && !unset.get()) return;
       const angle = (raw.get() * Math.PI) / 180;
-      const speed = !moved || !success || reducedMotion || Date.now() - movedAt.get() > STILL_MS ? 0
+      const speed = !moved || !success || reducedMotion || clock() - movedAt.get() > STILL_MS ? 0
         : ((event.velocityX * Math.cos(angle) + event.velocityY * Math.sin(angle)) / (size * ORBIT)) * (180 / Math.PI);
       const coast: Coast | null = coastFrom(turned.get(), speed, min, max);
       if (coast === null) {

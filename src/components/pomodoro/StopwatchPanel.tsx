@@ -372,11 +372,7 @@ export function StopwatchPanel({
     : held
     ? t('Duraklatıldı', 'Paused')
     : t('Hazır', 'Ready');
-  const statusColor = isRunning
-    ? palette.brand.primary
-    : held
-    ? palette.warning
-    : palette.display.ink;
+  const statusColor = isRunning ? palette.brand.primary : palette.display.ink;
 
   return (
     <View style={styles.root}>

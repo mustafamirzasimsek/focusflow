@@ -20,6 +20,35 @@ const IOS: Record<Exclude<Touch, 'glass'>, () => Promise<void>> = {
 };
 
 /**
+ * Android: eski çağrılar motoru 40-60 ms çalıştırır, kadranı çevirirken vızıldar. Sistemin kendi dokunuşları
+ * kısa ve nettir; telefonun dokunma titreşimi ayarına da uyar. Eski sürümde bulunmayan için `IOS` yolu kalır.
+ */
+const { AndroidHaptics: System } = Haptics;
+const ANDROID: Record<Exclude<Touch, 'glass'>, Haptics.AndroidHaptics> = {
+  select: System.Clock_Tick,
+  tick: System.Clock_Tick,
+  detent: System.Context_Click,
+  light: System.Keyboard_Tap,
+  soft: System.Clock_Tick,
+  medium: System.Context_Click,
+  firm: System.Confirm,
+  stop: System.Long_Press,
+  success: System.Confirm,
+};
+
+async function touchNative(touch: Exclude<Touch, 'glass'>): Promise<void> {
+  if (Platform.OS === 'android') {
+    try {
+      await Haptics.performAndroidHapticsAsync(ANDROID[touch]);
+      return;
+    } catch {
+      // Bu dokunuş telefonun Android sürümünde yok.
+    }
+  }
+  await IOS[touch]();
+}
+
+/**
  * Tarayıcı titreşimi yalnız süre alır (Android Chrome); iPhone tarayıcısında yoktur. Kısa tutulur ki
  * motor vızıldamasın.
  */
@@ -38,12 +67,12 @@ export async function triggerTouch(touch: Touch, enabled: boolean): Promise<void
     }
     if (touch === 'glass') {
       // Yumuşak bir dokunuş, hemen ardından ince bir tık. Cam bardağa değmek gibi.
-      await Haptics.impactAsync(Impact.Soft);
+      await touchNative('soft');
       await new Promise((resolve) => setTimeout(resolve, 85));
-      await Haptics.impactAsync(Impact.Rigid);
+      await touchNative('detent');
       return;
     }
-    await IOS[touch]();
+    await touchNative(touch);
   } catch {
     // Haptik desteklemeyen cihazlarda sessizce devam et
   }
