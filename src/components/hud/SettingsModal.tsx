@@ -400,6 +400,7 @@ export function SettingsModal({
               },
             ]}
           >
+            <Animated.View style={[styles.dialogContent, motion.content]}>
             {/* Üst Başlık Bandı */}
             <View
               style={[
@@ -1370,6 +1371,7 @@ export function SettingsModal({
                 </View>
               ) : null}
             </ScrollView>
+            </Animated.View>
           </View>
         </Animated.View>
         <ThemeCurtain />
@@ -1455,6 +1457,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  dialogContent: { flexShrink: 1 },
   bodyScroll: {
     flexShrink: 1,
   },

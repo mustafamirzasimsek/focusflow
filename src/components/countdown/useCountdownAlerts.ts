@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
-import { triggerImpactHaptic } from '@/utils/haptics';
+import { triggerSuccessHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
 import { createCountdownAlerts } from '@/utils/countdownAlerts';
 import type { CountdownEvent } from '@/utils/countdown';
@@ -34,7 +34,7 @@ export function useCountdownAlerts(
       const { due, nextTarget } = tracker.current.tick(now);
       if (due.length) {
         const current = preferences.current;
-        void triggerImpactHaptic(current.hapticsEnabled);
+        void triggerSuccessHaptic(current.hapticsEnabled);
         void playSoundEffect('countdownDone', current.soundEnabled);
         current.announce(due.map(({ title }) => title));
       }

@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { cancelAnimation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { MOTION_CURVES } from '@/theme/motion';
+import { StampCheck } from '@/components/ui/StampCheck';
+import { MOTION_CURVES, MOTION_DURATIONS } from '@/theme/motion';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -21,8 +22,27 @@ export function readFlightRect(node: FlightNode | null, done: (rect: FlightRect 
 }
 
 
-export function FocusTaskFlight({ title, tint, source, destination, onDone }: {
+/**
+ * Kartın o anki görüntüsü (yalnız web). Başlık uçan yazıdadır; kopyada boş bırakılır ki iki başlık üst üste binmesin.
+ */
+export function copyCard(node: FlightNode | null, title: string): HTMLElement | null {
+  if (Platform.OS !== 'web' || !(node instanceof HTMLElement)) return null;
+  const copy = node.cloneNode(true) as HTMLElement;
+  for (const box of copy.querySelectorAll<HTMLElement>('*')) {
+    if (box.childElementCount === 0 && box.textContent === title) box.style.visibility = 'hidden';
+    box.removeAttribute('id');
+    box.removeAttribute('data-testid');
+    box.removeAttribute('tabindex');
+  }
+  copy.removeAttribute('data-testid');
+  Object.assign(copy.style, { position: 'absolute', inset: '0', margin: '0', background: 'none', borderColor: 'transparent', boxShadow: 'none', backdropFilter: 'none' });
+  return copy;
+}
+
+export function FocusTaskFlight({ title, tint, source, destination, copy, onDone }: {
   title: string;
+  /** Kartın ayrıntıları; kart kalkarken söner. */
+  copy: HTMLElement | null;
   tint: string;
   source: FlightRect;
   destination: FlightRect | null;
@@ -38,13 +58,22 @@ export function FocusTaskFlight({ title, tint, source, destination, onDone }: {
     }));
     return () => cancelAnimation(progress);
   }, [destination, onDone, progress]);
+  const details = useSharedValue(1);
+  const detailBox = useRef<View>(null);
+  useLayoutEffect(() => {
+    const box: unknown = detailBox.current;
+    if (copy && box instanceof HTMLElement) box.replaceChildren(copy);
+    details.set(withTiming(0, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter }));
+    return () => cancelAnimation(details);
+  }, [copy, details]);
+  const leaving = useAnimatedStyle(() => ({ opacity: details.get() }));
   const frame = useAnimatedStyle(() => {
     const p = progress.get();
     const target = destination ?? source;
     const sx = target.w / source.w;
     const sy = target.h / source.h;
     return {
-      opacity: interpolate(p, [0, .91, 1], [1, 1, .82]),
+      opacity: 1,
       transform: [
         { translateX: (target.x + target.w / 2 - source.x - source.w / 2) * p },
         { translateY: (target.y + target.h / 2 - source.y - source.h / 2) * p },
@@ -76,10 +105,12 @@ export function FocusTaskFlight({ title, tint, source, destination, onDone }: {
       styles.frame, layout, { backgroundColor: PALETTES[palette.mode].surface, borderColor: palette.borderSubtle }, frame,
     ]}>
       <Animated.View style={[styles.edge, { backgroundColor: tint }, edge]} />
+      <Animated.View ref={detailBox} style={[StyleSheet.absoluteFill, leaving]} />
     </Animated.View>
     <Animated.View style={[styles.caption, { left: landed.x, top: landed.y, width: landed.w, height: landed.h }, caption]}>
       <View style={[styles.dot, { backgroundColor: tint }]} />
       <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>{t('ODAK GÖREVİ', 'FOCUS TASK')}</Text>
+      <View style={styles.box}><StampCheck checked={false} size={24} /></View>
     </Animated.View>
     <Animated.View style={[styles.words, { left: source.x + CARD.left, top: source.y + CARD.middle - 10.5, width: landed.w - 84 }, label]}>
       <Text numberOfLines={1} style={[styles.title, { color: palette.ink }]}>{title}</Text>
@@ -97,6 +128,8 @@ const styles = StyleSheet.create({
   frame: { position: 'absolute', borderRadius: RADIUS.md, borderWidth: 1, overflow: 'hidden' },
   edge: { position: 'absolute', left: 5, top: 11, bottom: 11, width: 3, borderRadius: 2 },
   caption: { position: 'absolute' },
+  // Odak satırındaki onay kutusunun yeri; satır devralınca kutu birden belirmez.
+  box: { position: 'absolute', right: 21, top: '50%', marginTop: -12 },
   dot: { position: 'absolute', left: 11, top: '50%', marginTop: -3.5, width: 7, height: 7, borderRadius: 1.5 },
   eyebrow: { position: 'absolute', left: LANDED.left, top: '50%', marginTop: -18, fontSize: 11, letterSpacing: 0.4, fontFamily: FONTS.uiSemiBold, fontWeight: '500' },
   words: { position: 'absolute', height: 21, justifyContent: 'center', transformOrigin: 'left center' },

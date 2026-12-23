@@ -74,6 +74,13 @@ export async function triggerTouch(touch: Touch, enabled: boolean): Promise<void
       }
       return;
     }
+    if (touch === 'success' && Platform.OS === 'android') {
+      // Android'de tek vuruş görev damgasıyla aynı hissedilir; bitiş iki vuruştur.
+      await touchNative('medium');
+      await new Promise((resolve) => setTimeout(resolve, 90));
+      await touchNative('success');
+      return;
+    }
     if (touch === 'glass') {
       // Yumuşak bir dokunuş, hemen ardından ince bir tık. Cam bardağa değmek gibi.
       await touchNative('soft');

@@ -242,7 +242,7 @@ export function SaveToast({
 
     return {
       // Çabuk katılaşır: altındaki yazıyla üst üste binen ara kareler kalmaz.
-      opacity: interpolate(progress, [0, 0.4], [0, 1], Extrapolation.CLAMP) * dragOpacity,
+      opacity: interpolate(progress, [0, 0.12], [0, 1], Extrapolation.CLAMP) * dragOpacity,
       transform: [
         { translateY: enterOffsetY + yDrag },
         { scale: enterScale * dragScale },
@@ -271,7 +271,7 @@ export function SaveToast({
             variant="elevated"
             backgroundColor={palette.surfaceElevated}
             style={{ borderColor: palette.borderSubtle }}
-            innerStyle={[styles.inner, stacked && styles.innerStacked]}
+            innerStyle={[styles.inner, deck > 0 && styles.innerDeck, stacked && styles.innerStacked]}
           >
             <View
               pointerEvents="none"
@@ -344,6 +344,8 @@ const styles = StyleSheet.create({
     paddingBottom: 9,
     gap: 8,
   },
+  // Odak ekranında bildirim, fikir yakalama satırının tam üstüne oturur; altından kenarı görünmez.
+  innerDeck: { minHeight: MIN_TOUCH_TARGET },
   innerStacked: { flexDirection: 'column', alignItems: 'stretch' },
   leftStacked: { flex: 0 },
   dragPip: {

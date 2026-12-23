@@ -45,8 +45,8 @@ import {
   type SubscriptionPlanId,
   type SubscriptionPlanSpec,
 } from '@/types/subscription';
-import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -326,8 +326,7 @@ function PaywallContent() {
     void triggerSelectHaptic(settings.hapticsEnabled);
     const ok = await purchasePlan(selectedPlanId);
     if (ok) {
-      void triggerSuccessHaptic(settings.hapticsEnabled);
-      void playSoundEffect('complete', settings.soundEnabled);
+      feel('saved', settings);
       setActivatedPlanId(selectedPlanId);
       setShowSuccess(true);
     }
@@ -335,8 +334,7 @@ function PaywallContent() {
     isBusy,
     purchasePlan,
     selectedPlanId,
-    settings.hapticsEnabled,
-    settings.soundEnabled,
+    settings,
   ]);
 
   const handleRestore = useCallback(async () => {
@@ -346,8 +344,7 @@ function PaywallContent() {
     try {
       const restored = await restorePurchases();
       if (restored) {
-        void triggerSuccessHaptic(settings.hapticsEnabled);
-        void playSoundEffect('complete', settings.soundEnabled);
+        feel('saved', settings);
         setShowSuccess(true);
       } else {
         void triggerSelectHaptic(settings.hapticsEnabled);
@@ -356,7 +353,7 @@ function PaywallContent() {
     } finally {
       setIsRestoring(false);
     }
-  }, [isBusy, restorePurchases, settings.hapticsEnabled, settings.soundEnabled]);
+  }, [isBusy, restorePurchases, settings]);
 
   const rootAnimatedStyle = useAnimatedStyle(() => ({
     opacity: overlayOpacity.get(),

@@ -107,7 +107,8 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
     unseen.current = false;
     const saved = await addTodo(payload, flies ? { from: 'sheet', y: fromY } : undefined);
     if (!saved) return false;
-    if (!flies) feel('land', settings);
+    // Uçmadan gelen görevin titreşimini kayıt bildirimi verir.
+    if (!flies) feel('land', { ...settings, hapticsEnabled: false });
     else setTimeout(() => {
       feel('land', settings);
       if (unseen.current) showToast(t('Görev kaydedildi', 'Task saved'));

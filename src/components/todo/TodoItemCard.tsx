@@ -5,7 +5,7 @@ import { RollingText } from '@/components/ui/RollingText';
 import { STRIKE_DELAY_MS, StrikeText } from '@/components/ui/StrikeText';
 import { arrivalOf, FLIGHT_CONTACT_MS, FLIGHT_LIFT, FLIGHT_OVER_MS } from '@/utils/arrivals';
 import { contactMs, feel } from '@/utils/feel';
-import { OWN_SOUND } from '@/utils/uiTapPolicy';
+import { OWN_SOUND, PRESS_AT_ONCE } from '@/utils/uiTapPolicy';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -633,6 +633,7 @@ export const TodoItemCard = memo(function TodoItemCard({
 
                         {subtaskProgress.total > 0 ? (
                           <Pressable
+                            {...PRESS_AT_ONCE}
                             accessibilityRole="button"
                             accessibilityState={{ expanded: subtasksExpanded }}
                             accessibilityLabel={t(
@@ -692,7 +693,7 @@ export const TodoItemCard = memo(function TodoItemCard({
                   <View style={styles.rightActions}>
                     {/* Yeri hep durur: görev bitince yazı yeniden satırlara bölünmez. */}
                     {onFocus ? (
-                      <Animated.View style={liftStyle} pointerEvents={item.completed ? 'none' : 'auto'} aria-hidden={item.completed || undefined}
+                      <Animated.View style={[styles.actionSlot, liftStyle]} pointerEvents={item.completed ? 'none' : 'auto'} aria-hidden={item.completed || undefined}
                         importantForAccessibility={item.completed ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={item.completed}>
                       <TactilePressable
                         disabled={item.completed}
@@ -965,6 +966,8 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     flexShrink: 0,
   },
+  // Düğme, onay kutusu ve silme işaretiyle aynı eksende durur.
+  actionSlot: { justifyContent: 'center' },
   actionHit: {
     width: MIN_TOUCH_TARGET,
     minHeight: MIN_TOUCH_TARGET,

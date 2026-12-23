@@ -6,6 +6,8 @@ import Animated, {
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -22,6 +24,8 @@ const START_MS = 180;
 const STEP_MS = 25;
 const BURST_MS = 620;
 const PRISM_BURST_MS = 1150;
+/** Onay işaretinin kadrana inişi. */
+const STAMP_MS = 110;
 const DEGREES = 360 / DIAL_SEGMENTS;
 
 /** Prizmadan çıkan ışınlar: her dilimin önünde, dışarı doğru açılıp sönen kendi renginde bir ışın. */
@@ -87,13 +91,20 @@ export function CompletionDial({ size, held = false, prompt = false, onSeal }: {
 
   useEffect(() => {
     if (!full) return;
-    sealed.current?.();
-    if (reducedMotion) stamp.set(1);
-    else {
-      stamp.set(withSpring(1, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }));
-      burst.set(withTiming(1, { duration: prism ? PRISM_BURST_MS : BURST_MS, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }));
+    if (reducedMotion) {
+      stamp.set(1);
+      sealed.current?.();
+      return;
     }
-    return () => { cancelAnimation(stamp); cancelAnimation(burst); };
+    // Damga hızlanarak iner; ses, titreşim ve ışık değdiği anda gelir. Sonra bir an ezilip yerine oturur.
+    const never = { reduceMotion: ReduceMotion.Never };
+    stamp.set(withSequence(ReduceMotion.Never,
+      withTiming(1, { duration: STAMP_MS, easing: MOTION_CURVES.exit, ...never }),
+      withTiming(1.07, { duration: 45, easing: MOTION_CURVES.enter, ...never }),
+      withSpring(1, { ...MOTION_SPRINGS.tactile, ...never })));
+    burst.set(withDelay(STAMP_MS, withTiming(1, { duration: prism ? PRISM_BURST_MS : BURST_MS, easing: MOTION_CURVES.enter, ...never })));
+    const contact = setTimeout(() => sealed.current?.(), STAMP_MS);
+    return () => { clearTimeout(contact); cancelAnimation(stamp); cancelAnimation(burst); };
   }, [burst, full, prism, reducedMotion, stamp]);
 
   const mark = useAnimatedStyle(() => ({

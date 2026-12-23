@@ -479,7 +479,7 @@ export function StopwatchPanel({
               `Odak süresine ${saveableMinutes} dakika kaydet`,
               `Log ${saveableMinutes} minutes to focus time`
             )}
-            onPress={handleSaveSession}
+            ownSound onPress={handleSaveSession}
             backgroundColor={palette.successSoft}
             pressedBackgroundColor={palette.surfaceInteractive}
             style={{ borderColor: palette.success }}

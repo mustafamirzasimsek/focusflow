@@ -2,7 +2,7 @@ import { OpticalTrial } from '@/theme/OpticalTrial';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { playNativeUiTap } from '@/utils/soundEffects';
-import { OWN_SOUND } from '@/utils/uiTapPolicy';
+import { PRESS_AT_ONCE, withOwnSound } from '@/utils/uiTapPolicy';
 import React, { useEffect } from 'react';
 import {
   Pressable,
@@ -138,11 +138,11 @@ export function BevelButton({
 
   return (
     <AnimatedPressable
+      {...PRESS_AT_ONCE}
       accessibilityRole="button"
       {...rest}
-      {...(ownSound ? OWN_SOUND : {})}
       testID={opticalId}
-      {...(neutral || accent
+      {...withOwnSound(ownSound, neutral || accent
         ? ultraSurface(palette.mode, rest.testID === 'focus-primary-control' || rest.testID === 'ultra-add-task' ? 'hero-pill' : 'pill', accent)
         : {})}
       ref={tourAnchor ? tourRef : undefined}

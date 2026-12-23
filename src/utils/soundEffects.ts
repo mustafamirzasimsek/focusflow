@@ -271,7 +271,7 @@ async function playCue(key: SoundEffectKey, enabled: boolean, { preview = false,
   const alertMs = ALERTS[key];
   const lane: VoiceLane = preview ? 'main' : LAYERS.has(key) ? 'layer' : TOUCHES.has(key) ? 'touch' : 'main';
   const ticket = lane === 'layer' ? OPEN_TICKET
-    : gate.request(soundPriority(alertMs !== undefined, lane === 'touch', preview), alertMs ?? EVENT_HOLD_MS);
+    : gate.request(soundPriority(alertMs !== undefined, lane === 'touch', preview), alertMs ?? EVENT_HOLD_MS, key === 'dialDetent' || key === 'dialStop');
   if (!ticket) return false;
   // Uyarının kuyruğu çalıyorsa onu susturmaz, üstüne biner.
   const voice: VoiceLane = 'over' in ticket && ticket.over ? 'layer' : lane;

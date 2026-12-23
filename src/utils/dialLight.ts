@@ -2,6 +2,8 @@ import { DIAL_SEGMENTS } from './dialSteps.ts';
 
 /** Duraklayınca yanan dilimin kalan ışığı. */
 export const HELD_LIGHT = 0.42;
+/** İkinci turda ilk saatin kalan ışığı. */
+const HOUR_LIGHT = 0.4;
 const WAVE_MS = 120;
 const WAVE_STAGGER_MS = 14;
 const WAVE_SPREAD_MS = 240;
@@ -34,6 +36,8 @@ export interface DialLight {
   lit: number;
   /** Kurulmuş süre, dilim olarak. */
   wound: number;
+  /** Dolmuş ilk saat: kadran ikinci turdayken bütün dilimler geride hafifçe yanık kalır. */
+  hour?: number;
   /** Kurulmuş dilimin ışığı. */
   level: number;
   /** Duraklama dalgası. */
@@ -51,7 +55,7 @@ export interface DialLight {
 export function sliceLight(index: number, light: DialLight): number {
   'worklet';
   const passed = light.comet < 0 ? 1 : 1 - unit((light.comet - index) / TRAIL_SLICES);
-  const set = unit(light.wound - index) * light.level * passed;
+  const set = Math.max(unit(light.wound - index), (light.hour ?? 0) * HOUR_LIGHT) * light.level * passed;
   const held = 1 - (1 - HELD_LIGHT) * heldShare(index, light.lit, light.wave);
   const solid = unit(light.lit - index) * held * (1 - light.melt);
   return Math.max(set, solid);

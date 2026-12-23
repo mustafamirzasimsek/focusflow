@@ -60,9 +60,10 @@ export function RollLabel({ text, textStyle, height, fit = false, align = 'cente
     );
   }
   return (
-    <Animated.View style={[{ height: tall, overflow: 'hidden' }, box, style]}>
+    <Animated.View style={[{ height: tall }, box, style]}>
       {measured ? null : <Text aria-hidden style={[line, styles.sizer]}>{text}</Text>}
-      <View style={styles.room}>
+      {/* Yazı yalnız üstten ve alttan kesilir; kutu genişlerken son harfi yarım görünmez. */}
+      <View style={[styles.room, { height: tall }]}>
         <Animated.View style={incoming}>
           <Text onLayout={(event) => measure(event.nativeEvent.layout.width)} style={line}>{text}</Text>
         </Animated.View>
@@ -79,6 +80,6 @@ export function RollLabel({ text, textStyle, height, fit = false, align = 'cente
 const styles = StyleSheet.create({
   over: { position: 'absolute', left: 0, right: 0, top: 0 },
   start: { alignItems: 'flex-start' },
-  room: { position: 'absolute', left: 0, top: 0, width: ROOM, alignItems: 'flex-start' },
+  room: { position: 'absolute', left: 0, top: 0, width: ROOM, alignItems: 'flex-start', overflow: 'hidden' },
   sizer: { opacity: 0 },
 });

@@ -16,11 +16,12 @@ export function createSoundPlaybackGate(now: () => number = Date.now) {
   let allowed = true;
 
   return {
-    request(priority: number, durationMs: number) {
+    /** `mark`: kadranın beşlik dişi ve sonu. Yolu gösteren ses, hemen önceki dişin ardından da duyulur. */
+    request(priority: number, durationMs: number, mark = false) {
       const start = now();
       if (!allowed) return null;
       if (priority < 0) {
-        if ((start < active.alone && active.priority > 0) || start - touchedAt < TOUCH_GAP_MS) return null;
+        if ((start < active.alone && active.priority > 0) || (!mark && start - touchedAt < TOUCH_GAP_MS)) return null;
         touchedAt = start;
         const id = touchRevision;
         return {

@@ -50,8 +50,8 @@ import {
   type Palette,
 } from '@/theme/tokens';
 import { AVATAR_PRESETS, type AvatarPresetId } from '@/types/auth';
-import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
 import { sumRecentFocusMinutes } from '@/utils/focusSummary';
 
 type ProfileField = 'displayName' | 'username';
@@ -169,8 +169,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
       if (!res.ok) {
         setProfileError(res.error ?? t('Profil güncellenemedi.', 'Could not update profile.'));
       } else {
-        void triggerSuccessHaptic(settings.hapticsEnabled);
-        void playSoundEffect('complete', settings.soundEnabled);
+        feel('saved', settings);
         setDraftDisplayName(null);
         setDraftUsername(null);
         setDraftAvatar(null);

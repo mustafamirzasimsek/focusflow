@@ -43,8 +43,7 @@ function BoardTile({ value, from, to, cell, slide, arrival, accent, moving }: {
     if (moving) return { transform: [{ translateX: dx * slide.get() }, { translateY: dy * slide.get() }] };
     const progress = accent ? arrival.get() : 1;
     return {
-      opacity: accent ? 0.52 + 0.48 * progress : 1,
-      transform: [{ scale: accent ? 0.78 + 0.22 * progress + 0.09 * Math.sin(Math.PI * progress) : 1 }],
+      transform: [{ scale: accent ? 0.86 + 0.14 * progress + 0.1 * Math.sin(Math.PI * progress) : 1 }],
     };
   }, [accent, arrival, dx, dy, moving, slide]);
   const saturated = value >= 32;
@@ -242,6 +241,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }, motion.scrim]} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <Animated.View ref={panel} testID="2048-motion-panel" {...ultraSurface(palette.mode, 'modal')} style={[styles.panel, { backgroundColor: palette.bg, borderColor: palette.borderSubtle }, motion.panel]}>
+            <Animated.View style={[styles.content, motion.content]}>
             <View style={styles.header}>
               <View style={styles.heading}>
                 <Text style={[styles.kicker, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{t('MOLA OYUNU', 'BREAK GAME')}</Text>
@@ -287,6 +287,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
               style={({ pressed }) => [styles.restart, { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle }]}>
               <Text style={[styles.restartText, { color: palette.ink }]}>{t('Yeni oyun', 'New game')}</Text>
             </Pressable>
+            </Animated.View>
           </Animated.View>
         </ScrollView>
       </GestureHandlerRootView>
@@ -297,7 +298,8 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
 const styles = StyleSheet.create({
   overlay: { flex: 1 },
   scroll: { flexGrow: 1, paddingHorizontal: 12, paddingVertical: 18, justifyContent: 'center', alignItems: 'center' },
-  panel: { width: '100%', maxWidth: 376, padding: 14, gap: 10, borderWidth: 1, borderRadius: RADIUS.lg },
+  panel: { width: '100%', maxWidth: 376, padding: 14, borderWidth: 1, borderRadius: RADIUS.lg },
+  content: { gap: 10 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   heading: { gap: 2 },
   kicker: { fontSize: 11, letterSpacing: 1 },

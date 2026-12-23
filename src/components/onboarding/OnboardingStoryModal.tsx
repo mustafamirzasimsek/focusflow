@@ -15,8 +15,8 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   Easing,
-  Extrapolation,
-  interpolate,
+  ReduceMotion,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -29,12 +29,12 @@ import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { getOnboardingScenes, type OnboardingScene } from '@/components/onboarding/onboardingData';
 import { SceneVisuals } from '@/components/onboarding/SceneVisuals';
 import { StoryProgressBar } from '@/components/onboarding/StoryProgressBar';
-import { MotionReveal } from '@/components/ui/MotionReveal';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useI18n } from '@/i18n/useI18n';
 import {
   GESTURE_THRESHOLDS,
+  MOTION_CURVES,
   MOTION_DURATIONS,
   MOTION_SPRINGS,
   useMotionPreference,
@@ -46,11 +46,56 @@ import {
   RADIUS,
   SPACING,
 } from '@/theme/tokens';
-import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
 
 const STORY_SWIPE_DISTANCE = 56;
+const PAGE_MS = 340;
 const FINISH_DELAY_MS = 260;
+
+/** Tanıtımın bir sayfası: komşularıyla birlikte, ekranın kenarına kadar kayar. */
+function StoryPage({ index, track, distance, active, children }: {
+  index: number; track: SharedValue<number>; distance: number; active: boolean; children: React.ReactNode;
+}) {
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: (index - track.get()) * distance }] }), [distance, index]);
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, place]} pointerEvents={active ? 'auto' : 'none'} aria-hidden={!active || undefined}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!active}>
+      {children}
+    </Animated.View>
+  );
+}
+
+function StoryScene({ scene, compact, finishing }: { scene: OnboardingScene; compact: boolean; finishing: boolean }) {
+  const { palette } = useAppTheme();
+  const mascotName = useMascotName();
+  return (
+    <ScrollView bounces={false} showsVerticalScrollIndicator={false}
+      contentContainerStyle={[styles.stageScrollContent, compact && styles.stageScrollContentCompact]}>
+      <View style={styles.stageCard}>
+        {scene.id === 'launch' ? <LaunchFinale scene={scene} compact={compact} finishing={finishing} /> : <>
+          <View accessible accessibilityRole="image" accessibilityLabel={withMascotName(scene.mascotAccessibilityLabel, mascotName)}
+            style={[styles.mascotWrap, compact && styles.mascotWrapCompact]}>
+            <MascotAvatar scene={scene.id} size={compact ? 84 : 112} celebrating={finishing} />
+          </View>
+          <View style={[styles.copyBlock, compact && styles.copyBlockCompact]}>
+            <Text style={[styles.eyebrow, { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold }]}>{scene.eyebrow}</Text>
+            <Text accessibilityRole="header"
+              style={[styles.title, compact && styles.titleCompact, { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>
+              {withMascotName(scene.title, mascotName)}
+            </Text>
+            <Text style={[styles.description, compact && styles.descriptionCompact, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+              {scene.description}
+            </Text>
+          </View>
+          <View style={[styles.visualWrap, compact && styles.visualWrapCompact]}>
+            <SceneVisuals scene={scene.id} compact={compact} />
+          </View>
+        </>}
+      </View>
+    </ScrollView>
+  );
+}
 
 interface OnboardingStoryContentProps {
   initialSceneIndex: number;
@@ -98,7 +143,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
   const mascotName = useMascotName();
   const { reducedMotion } = useMotionPreference();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const {
     isPreviewMode,
     isReplay,
@@ -169,9 +214,14 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
   const finishTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const overlayOpacity = useSharedValue(reducedMotion ? 1 : 0);
-  const dragX = useSharedValue(0);
-  const sceneEnter = useSharedValue(1);
-  const sceneDirSV = useSharedValue(1);
+  // Sayfaların yeri tek değerdir: 1.4, birinci ile ikincinin arasında demek. Parmak da düğme de onu yürütür.
+  const track = useSharedValue(clampedInitial);
+  const grabbed = useSharedValue(clampedInitial);
+  const [onStage, setOnStage] = useState<readonly number[]>([clampedInitial]);
+  const settleStage = useCallback((index: number) => setOnStage([index]), []);
+  const showNeighbours = useCallback(() => {
+    setOnStage([currentIndex - 1, currentIndex, currentIndex + 1].filter((index) => index >= 0 && index <= lastIndex));
+  }, [currentIndex, lastIndex]);
 
   useEffect(() => {
     if (reducedMotion) {
@@ -191,23 +241,18 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
     if (finishTimeoutRef.current) clearTimeout(finishTimeoutRef.current);
   }, []);
 
-  const animateSceneEntrance = useCallback(
-    (direction: 1 | -1) => {
-      sceneDirSV.set(direction);
-      cancelAnimation(dragX);
-      cancelAnimation(sceneEnter);
-      dragX.set(0);
-
-      if (reducedMotion) {
-        sceneEnter.set(1);
-        return;
-      }
-
-      sceneEnter.set(0);
-      sceneEnter.set(withSpring(1, MOTION_SPRINGS.snappy));
-    },
-    [dragX, reducedMotion, sceneDirSV, sceneEnter]
-  );
+  const turnTo = useCallback((index: number) => {
+    cancelAnimation(track);
+    if (reducedMotion) {
+      track.set(index);
+      setOnStage([index]);
+      return;
+    }
+    setOnStage((shown) => shown.includes(index) ? shown : [...shown, index]);
+    track.set(withTiming(index, { duration: PAGE_MS, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }, (finished) => {
+      if (finished) scheduleOnRN(settleStage, index);
+    }));
+  }, [reducedMotion, settleStage, track]);
 
   const goToScene = useCallback(
     (nextIndex: number) => {
@@ -215,17 +260,16 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
       const bounded = Math.max(0, Math.min(lastIndex, nextIndex));
       if (bounded === currentIndex) return;
 
-      const direction: 1 | -1 = bounded > currentIndex ? 1 : -1;
       void triggerSelectHaptic(settings.hapticsEnabled);
       setCurrentIndex(bounded);
-      animateSceneEntrance(direction);
+      turnTo(bounded);
     },
     [
-      animateSceneEntrance,
       currentIndex,
       isFinishing,
       lastIndex,
       settings.hapticsEnabled,
+      turnTo,
     ]
   );
 
@@ -239,8 +283,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
   const handleFinish = useCallback(() => {
     if (isFinishing) return;
     setIsFinishing(true);
-    void triggerSuccessHaptic(settings.hapticsEnabled);
-    void playSoundEffect('complete', settings.soundEnabled);
+    feel('saved', settings);
 
     const finalize = () => {
       if (isPreviewMode) {
@@ -272,8 +315,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
     isPreviewMode,
     overlayOpacity,
     reducedMotion,
-    settings.hapticsEnabled,
-    settings.soundEnabled,
+    settings,
   ]);
 
   const handleSkipOrClose = useCallback(() => {
@@ -315,90 +357,42 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
   const offersTour = isFinalScene && (!isPreviewMode || isReplay);
   const primaryLabel = offersTour ? t(`${mascotName} ile gez`, `Take the tour with ${mascotName}`) : scene.primaryLabel;
 
-  const panGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .activeOffsetX([-14, 14])
-        .failOffsetY([-12, 12])
-        .onBegin(() => {
-          cancelAnimation(dragX);
-        })
-        .onUpdate((event) => {
-          const tx = event.translationX;
-          if ((tx > 0 && !canGoPrev) || (tx < 0 && !canGoNext)) {
-            dragX.set(tx * GESTURE_THRESHOLDS.rubberBandFactor);
-          } else {
-            dragX.set(tx);
-          }
-        })
-        .onEnd((event) => {
-          const tx = event.translationX;
-          const vx = event.velocityX;
-
-          const swipeNext =
-            canGoNext &&
-            (tx <= -STORY_SWIPE_DISTANCE ||
-              (vx <= -GESTURE_THRESHOLDS.swipeVelocity && tx < -14));
-          const swipePrev =
-            canGoPrev &&
-            (tx >= STORY_SWIPE_DISTANCE ||
-              (vx >= GESTURE_THRESHOLDS.swipeVelocity && tx > 14));
-
-          if (swipeNext) {
-            dragX.set(0);
-            scheduleOnRN(stepScene, 1);
-            return;
-          }
-
-          if (swipePrev) {
-            dragX.set(0);
-            scheduleOnRN(stepScene, -1);
-            return;
-          }
-
-          dragX.set(
-            reducedMotion
-              ? withTiming(0, { duration: MOTION_DURATIONS.instant })
-              : withSpring(0, {
-                  ...MOTION_SPRINGS.cardReturn,
-                  velocity: vx,
-                })
-          );
-        })
-        .onFinalize((_event, success) => {
-          if (success) return;
-          dragX.set(
-            reducedMotion
-              ? withTiming(0, { duration: MOTION_DURATIONS.instant })
-              : withSpring(0, MOTION_SPRINGS.cardReturn)
-          );
-        }),
-    [canGoNext, canGoPrev, dragX, reducedMotion, stepScene]
-  );
+  const panGesture = useMemo(() => {
+    const back = (velocity: number) => {
+      'worklet';
+      track.set(reducedMotion ? withTiming(currentIndex, { duration: MOTION_DURATIONS.instant })
+        : withSpring(currentIndex, { ...MOTION_SPRINGS.cardReturn, velocity: -velocity / width }, (finished) => {
+          if (finished) scheduleOnRN(settleStage, currentIndex);
+        }));
+    };
+    return Gesture.Pan()
+      .activeOffsetX([-14, 14])
+      .failOffsetY([-12, 12])
+      .onStart(() => {
+        cancelAnimation(track);
+        grabbed.set(track.get());
+        scheduleOnRN(showNeighbours);
+      })
+      .onUpdate((event) => {
+        const at = grabbed.get() - event.translationX / width;
+        const edge = Math.max(0, Math.min(lastIndex, at));
+        track.set(edge + (at - edge) * GESTURE_THRESHOLDS.rubberBandFactor);
+      })
+      .onEnd((event) => {
+        const tx = event.translationX;
+        const vx = event.velocityX;
+        const swipeNext = canGoNext && (tx <= -STORY_SWIPE_DISTANCE || (vx <= -GESTURE_THRESHOLDS.swipeVelocity && tx < -14));
+        const swipePrev = canGoPrev && (tx >= STORY_SWIPE_DISTANCE || (vx >= GESTURE_THRESHOLDS.swipeVelocity && tx > 14));
+        if (swipeNext) scheduleOnRN(stepScene, 1);
+        else if (swipePrev) scheduleOnRN(stepScene, -1);
+        else back(vx);
+      })
+      .onFinalize((_event, success) => {
+        if (!success && track.get() !== currentIndex) back(0);
+      });
+  }, [canGoNext, canGoPrev, currentIndex, grabbed, lastIndex, reducedMotion, settleStage, showNeighbours, stepScene, track, width]);
 
   const rootAnimatedStyle = useAnimatedStyle(() => ({ opacity: overlayOpacity.get() }));
-
-  const stageAnimatedStyle = useAnimatedStyle(() => {
-    if (reducedMotion) return { opacity: 1, transform: [{ translateX: 0 }, { scale: 1 }] };
-    const enter = sceneEnter.get();
-    const dir = sceneDirSV.get();
-    const drag = dragX.get();
-
-    const enterOffset = interpolate(enter, [0, 1], [dir * 24, 0]);
-    const enterOpacity = interpolate(enter, [0, 1], [0.25, 1], Extrapolation.CLAMP);
-    const dragOpacity = interpolate(
-      Math.abs(drag),
-      [0, 180],
-      [1, 0.72],
-      Extrapolation.CLAMP
-    );
-    const dragScale = interpolate(Math.abs(drag), [0, 180], [1, 0.985], Extrapolation.CLAMP);
-
-    return {
-      opacity: enterOpacity * dragOpacity,
-      transform: [{ translateX: enterOffset + drag * 0.45 }, { scale: dragScale }],
-    };
-  }, [dragX, reducedMotion, sceneDirSV, sceneEnter]);
 
   const topPad = Math.max(insets.top, compact ? 12 : 18);
   const bottomPad = Math.max(insets.bottom, compact ? 12 : 18);
@@ -516,67 +510,11 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
         {/* Orta Sahne: Yatay Kaydırma + Maskot + Metin + Mini Önizleme */}
         <GestureDetector gesture={panGesture}>
           <View style={styles.stageGestureArea}>
-            <ScrollView
-              bounces={false}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={[
-                styles.stageScrollContent,
-                compact && styles.stageScrollContentCompact,
-              ]}
-            >
-              <Animated.View style={[styles.stageCard, stageAnimatedStyle]}>
-                {scene.id === 'launch' ? <MotionReveal key={scene.id}><LaunchFinale scene={scene} compact={compact} finishing={isFinishing} /></MotionReveal> : <>
-                <View
-                  accessible
-                  accessibilityRole="image"
-                  accessibilityLabel={withMascotName(scene.mascotAccessibilityLabel, mascotName)}
-                  style={[styles.mascotWrap, compact && styles.mascotWrapCompact]}
-                >
-                  <MascotAvatar
-                    scene={scene.id}
-                    size={compact ? 84 : 112}
-                    celebrating={isFinishing}
-                  />
-                </View>
-
-                <View style={[styles.copyBlock, compact && styles.copyBlockCompact]}>
-                  <Text
-                    style={[
-                      styles.eyebrow,
-                      { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
-                    ]}
-                  >
-                    {scene.eyebrow}
-                  </Text>
-
-                  <Text
-                    accessibilityRole="header"
-                    style={[
-                      styles.title,
-                      compact && styles.titleCompact,
-                      { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' },
-                    ]}
-                  >
-                    {withMascotName(scene.title, mascotName)}
-                  </Text>
-
-                  <Text
-                    style={[
-                      styles.description,
-                      compact && styles.descriptionCompact,
-                      { color: palette.inkMuted, fontFamily: FONTS.ui },
-                    ]}
-                  >
-                    {scene.description}
-                  </Text>
-                </View>
-
-                <MotionReveal key={scene.id} delay={65} style={[styles.visualWrap, compact && styles.visualWrapCompact]}>
-                  <SceneVisuals scene={scene.id} compact={compact} />
-                </MotionReveal>
-                </>}
-              </Animated.View>
-            </ScrollView>
+            {onStage.map((index) => (
+              <StoryPage key={scenes[index].id} index={index} track={track} distance={width} active={index === currentIndex}>
+                <StoryScene scene={scenes[index]} compact={compact} finishing={isFinishing} />
+              </StoryPage>
+            ))}
           </View>
         </GestureDetector>
 
@@ -787,6 +725,7 @@ const styles = StyleSheet.create({
   overlayRoot: {
     zIndex: 100,
     elevation: 100,
+    overflow: 'hidden',
   },
   shell: {
     flex: 1,

@@ -18,7 +18,9 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 
 /** Keep dialogs mounted through the exit, even on browsers where Modal has no native animation. */
-export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings' = 'standard') {
+export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings' = 'standard',
+  /** Pencere kurulur ama açılışı bekler (uçan kadranın yeri bulunana kadar). */
+  waiting = false) {
   const { reducedMotion } = useMotionPreference();
   const [retained, setRetained] = useState(open);
   const progress = useSharedValue(reducedMotion ? Number(open) : 0);
@@ -31,6 +33,7 @@ export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings
   if (reducedMotion && !open && retained) setRetained(false);
 
   useEffect(() => {
+    if (waiting) return;
     const generation = ++version.current;
     cancelAnimation(progress);
     if (reducedMotion) {
@@ -45,7 +48,7 @@ export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings
     }, (finished) => {
       if (finished && !open) scheduleOnRN(finishExit, generation);
     }));
-  }, [finishExit, open, progress, reducedMotion, settingsTreatment]);
+  }, [finishExit, open, progress, reducedMotion, settingsTreatment, waiting]);
 
   useAnimatedReaction(() => progress.get(), (value, before) => {
     if (before !== null && value !== before) sceneDepth.set(value);
@@ -55,14 +58,16 @@ export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings
   const panel = useAnimatedStyle(() => {
     const value = reducedMotion ? 1 : progress.get();
     return {
-      opacity: settingsTreatment ? interpolate(value, [0, 0.55, 1], [0, 0.83, 1]) : interpolate(value, [0, 0.4, 1], [0, 1, 1]),
+      opacity: interpolate(value, [0, 0.3, 1], [0, 1, 1]),
       transform: [
         { translateY: interpolate(value, [0, 1], [settingsTreatment ? 25 : 18, 0]) },
         { scale: interpolate(value, [0, 1], [settingsTreatment ? 0.977 : 0.986, 1]) },
       ],
     };
   });
-  return { mounted: open || (retained && !reducedMotion), panel, scrim, reducedMotion };
+  // Yüzey önce kapanır, yazılar sonra gelir; çıkarken önce yazılar söner. Alttaki ekranın yazısıyla üst üste binmez.
+  const content = useAnimatedStyle(() => ({ opacity: reducedMotion ? 1 : interpolate(progress.get(), [0, 0.3, 0.85, 1], [0, 0, 1, 1]) }));
+  return { mounted: open || (retained && !reducedMotion), panel, content, scrim, reducedMotion };
 }
 
 /** Reveal a new content layer without disturbing surrounding layout or navigation. */

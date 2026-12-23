@@ -33,7 +33,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { SettingsModal } from '@/components/hud/SettingsModal';
 import { ConsoleTabBar } from '@/components/nav/ConsoleTabBar';
 import { CAPTURE_CONTACT_MS, CaptureFlight, type CaptureSpot } from '@/components/nav/CaptureFlight';
-import { FocusTaskFlight, readFlightRect, type FlightNode } from '@/components/nav/FocusTaskFlight';
+import { copyCard, FocusTaskFlight, readFlightRect, type FlightNode } from '@/components/nav/FocusTaskFlight';
 import { hasFlightRect, isVisibleFlightRect, sourceInHost, targetInHost, type FlightRect } from '@/components/nav/focusFlightGeometry';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
 import { SaveToast } from '@/components/ui/SaveToast';
@@ -57,7 +57,7 @@ import ProfileScreen from './profile';
 const TAB_ROUTES = ['/(tabs)', '/(tabs)/pomodoro', '/(tabs)/countdown', '/(tabs)/profile'] as const;
 const TAB_COUNT = TAB_ROUTES.length;
 /** Odak ekranında alta sabitlenmiş Başlat satırı; bildirimler onun üstünde belirir. */
-const FOCUS_DECK_HEIGHT = 70;
+const FOCUS_DECK_HEIGHT = 62;
 
 function pathnameToTabIndex(pathname: string): number {
   if (pathname === '/pomodoro' || pathname.startsWith('/pomodoro')) return 1;
@@ -137,9 +137,11 @@ export default function TabsLayout() {
   const flightSerial = useRef(0);
   const [flight, setFlight] = useState<{
     key: number; id: string; title: string; tint: string; host: FlightRect;
-    source: FlightRect; destination: FlightRect | null; windowWidth: number;
+    source: FlightRect; destination: FlightRect | null; windowWidth: number; copy: HTMLElement | null;
   } | null>(null);
   const stopFlight = useCallback(() => setFlight(null), []);
+  // Kart odak satırına değdi: hafif bir temas.
+  const landFlight = useCallback(() => { setFlight(null); feel('land', settings); }, [settings]);
 
   // Odaktayken yakalanan fikir, yazıldığı yerden Liste sekmesine düşer; sekme onu alınca hafifçe esner.
   const catchAnchor = useRef<FlightNode>(null);
@@ -154,7 +156,7 @@ export default function TabsLayout() {
       // Pencere açıkken ekran bir parça küçüktür; uçuş ekranın kendi ölçüsünde çizilir.
       const scale = host.w / pageWidth || 1;
       const local = (rect: FlightRect): CaptureSpot => ({ x: (rect.x + rect.w / 2 - host.x) / scale, y: (rect.y + rect.h / 2 - host.y) / scale });
-      setCapture({ key: ++flightSerial.current, title, from: local(spot), to: local(tab) });
+      setCapture({ key: ++flightSerial.current, title, from: { x: (spot.x - host.x) / scale, y: local(spot).y }, to: local(tab) });
       clearTimeout(captureTimer.current);
       captureTimer.current = setTimeout(() => {
         feel('catch', settings);
@@ -169,6 +171,7 @@ export default function TabsLayout() {
       return;
     }
     const key = ++flightSerial.current;
+    const copy = copyCard(card, item.title);
     let done = false;
     const settle = (host: FlightRect | null, from: FlightRect | null) => {
       if (done) return;
@@ -179,7 +182,7 @@ export default function TabsLayout() {
         const source = sourceInHost(from, host);
         if (isVisibleFlightRect(source, host)) {
           setFlight({ key, id: item.id, title: item.title,
-            tint: palette[CATEGORY_MAP[item.category].colorKey], host, source, destination: null, windowWidth });
+            tint: palette[CATEGORY_MAP[item.category].colorKey], host, source, destination: null, windowWidth, copy });
         }
       }
       navigate();
@@ -411,7 +414,7 @@ export default function TabsLayout() {
           </Animated.View>
         </GestureDetector>
         {flight && <FocusTaskFlight key={flight.key} title={flight.title} tint={flight.tint}
-          source={flight.source} destination={flight.destination} onDone={stopFlight} />}
+          source={flight.source} destination={flight.destination} copy={flight.copy} onDone={landFlight} />}
 
         <View pointerEvents="box-none" style={[styles.toastLayer, Platform.OS === 'web' && (settings.liquidGlass || isUltraTheme(palette.mode)) && { bottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
           <SaveToast

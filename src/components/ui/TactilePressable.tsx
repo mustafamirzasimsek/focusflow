@@ -1,6 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { PRESS_AT_ONCE } from '@/utils/uiTapPolicy';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -33,6 +34,7 @@ export function TactilePressable({
 
   return (
     <AnimatedPressable
+      {...PRESS_AT_ONCE}
       {...rest}
       ref={ref}
       disabled={disabled}

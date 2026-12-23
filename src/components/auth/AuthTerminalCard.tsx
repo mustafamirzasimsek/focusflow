@@ -19,8 +19,8 @@ import { useI18n } from '@/i18n/useI18n';
 import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
-import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
 import { openPrivacyNotice, openWebPasswordReset } from '@/utils/legalLinks';
 import { sharesWebAccountProject } from '@/lib/supabase';
 
@@ -100,8 +100,7 @@ export function AuthTerminalCard() {
         if (!res.ok) {
           setErrorMsg(res.error ?? t('Giriş yapılamadı.', 'Could not sign in.'));
         } else {
-          void triggerSuccessHaptic(settings.hapticsEnabled);
-          void playSoundEffect('complete', settings.soundEnabled);
+          feel('saved', settings);
           showToast(t('Hoş geldin · Giriş yapıldı', 'Welcome back · Signed in'));
         }
       } else {
@@ -109,8 +108,7 @@ export function AuthTerminalCard() {
         if (!res.ok) {
           setErrorMsg(res.error ?? t('Kayıt oluşturulamadı.', 'Could not create account.'));
         } else if (res.needsEmailConfirmation) {
-          void triggerSuccessHaptic(settings.hapticsEnabled);
-          void playSoundEffect('complete', settings.soundEnabled);
+          feel('saved', settings);
           setInfoMsg(
             t(
               'Doğrulama bağlantısı e-postana gönderildi.',
@@ -119,8 +117,7 @@ export function AuthTerminalCard() {
           );
           setMode('login');
         } else {
-          void triggerSuccessHaptic(settings.hapticsEnabled);
-          void playSoundEffect('complete', settings.soundEnabled);
+          feel('saved', settings);
           showToast(t('Hesap oluşturuldu', 'Account created'));
         }
       }

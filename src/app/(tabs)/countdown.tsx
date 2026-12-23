@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckPixelIcon, ChronoHourglassIcon, ClosePixelIcon, EditPixelIcon, PlusPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
 import { CountdownCalendar, type DateSummaryRef } from '@/components/countdown/CountdownCalendar';
 import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
 import { useCountdownAlerts } from '@/components/countdown/useCountdownAlerts';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { Collapsible } from '@/components/ui/Collapsible';
@@ -157,13 +158,13 @@ function TimerFace({ targetMs, compact, stacked, active }: {
   );
 }
 
-type ActionProps = { tourAnchor?: import('@/components/onboarding/guidedTour').TourAnchorId; label: string; busy?: boolean; pendingWidth?: number; onPress: () => void; primary?: boolean; disabled?: boolean; icon?: 'add' | 'edit' | 'delete'; placement?: 'center' | 'fill' };
-function Action({ label, onPress, primary, disabled, icon, busy, pendingWidth, tourAnchor, placement }: ActionProps) {
+type ActionProps = { tourAnchor?: import('@/components/onboarding/guidedTour').TourAnchorId; label: string; busy?: boolean; pendingWidth?: number; onPress: () => void; primary?: boolean; disabled?: boolean; icon?: 'add' | 'edit' | 'delete'; placement?: 'center' | 'fill'; ownSound?: boolean };
+function Action({ label, onPress, primary, disabled, icon, busy, pendingWidth, tourAnchor, placement, ownSound }: ActionProps) {
   const { palette: p } = useAppTheme();
   const color = primary ? p.brand.onPrimary : icon === 'delete' ? p.danger : p.ink;
   return (
     <BevelButton tourAnchor={tourAnchor} accessibilityRole="button" accessibilityState={{ disabled: !!disabled, busy: !!busy }} aria-busy={!!busy} disabled={disabled}
-      onPress={onPress} variant={primary ? 'raised' : 'flat'}
+      ownSound={ownSound} onPress={onPress} variant={primary ? 'raised' : 'flat'}
       backgroundColor={primary ? p.brand.primary : p.surface}
       pressedBackgroundColor={primary ? p.brand.primaryPressed : p.surfacePressed}
       style={[styles.actionFrame, placement === 'center' && styles.actionCenter, placement === 'fill' && styles.actionFill, disabled && styles.actionDisabled, pendingWidth ? { minWidth: pendingWidth } : null]}
@@ -362,10 +363,11 @@ export default function CountdownScreen({
   const save = () => {
     if (!draft) return;
     const title = draft.title.trim();
-    if (!title) { setError('title'); titleField.current?.focus(); return; }
+    if (!title) { void triggerSelectHaptic(settings.hapticsEnabled); setError('title'); titleField.current?.focus(); return; }
     const before = events.find((it) => it.id === draft.id)?.targetMs;
     const result = validateCountdownSchedule(draft.clock, is12h ? period : null, Date.now(), before);
     if (!result.ok) {
+      void triggerSelectHaptic(settings.hapticsEnabled);
       setError(result.field);
       const field = result.field === 'hour' ? hourField
         : result.field === 'minute' ? minuteField : dateField;
@@ -606,7 +608,7 @@ export default function CountdownScreen({
           {error === 'storage' && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
           <View style={styles.deckRow}>
             <Action label={t('Vazgeç', 'Cancel')} placement="fill" onPress={cancel} disabled={saving} />
-            <Action label={saving ? t('Kaydediliyor…', 'Saving…') : t('Kaydet', 'Save')} placement="fill" primary busy={saving} onPress={save} disabled={saving} />
+            <Action label={saving ? t('Kaydediliyor…', 'Saving…') : t('Kaydet', 'Save')} placement="fill" primary ownSound busy={saving} onPress={save} disabled={saving} />
           </View>
         </View>
       ) : null}
@@ -679,7 +681,7 @@ const styles = StyleSheet.create({
   heroCopy: { gap: 14 },
   feedback: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 12 },
   confirmWrap: { paddingTop: 12 },
-  confirm: { borderTopWidth: 1, paddingTop: 10, gap: 8 },
+  confirm: { borderTopWidth: 1, paddingTop: 10, gap: 8, paddingBottom: 4 },
   deck: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, borderTopWidth: 1 },
   deckRow: { flexDirection: 'row', gap: 10 },
   addWrap: { position: 'absolute', right: 16, bottom: 16, zIndex: 50 },

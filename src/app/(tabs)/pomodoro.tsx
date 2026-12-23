@@ -25,6 +25,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -167,6 +168,7 @@ export default function PomodoroScreen({
   const seeThrough = settings.liquidGlass || ultra;
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const dialSize = fitDial(windowHeight, liquidWeb);
+  const sideways = windowWidth >= 640 && windowHeight < 480;
   const digitScale = dialSize / 224;
   const material = useMaterial();
   const { display } = palette;
@@ -281,15 +283,32 @@ export default function PomodoroScreen({
   const findDial = useCallback((found: (spot: DialSpot | null) => void) => {
     if (!isFocusTabActive || instrumentMode !== 'pomodoro' || !dialNode.current) { found(null); return; }
     dialNode.current.measureInWindow((x, y, width, height) => {
-      const spot = { x: x + width / 2, y: y + height / 2, size: width };
+      // Pencere açıkken ekran biraz geri çekilidir; kadranın, ekran yerine dönünce duracağı yer aranır.
+      const shrunk = width > 0 ? width / dialSize : 1;
+      const spot = {
+        x: windowWidth / 2 + (x + width / 2 - windowWidth / 2) / shrunk,
+        y: windowHeight / 2 + (y + height / 2 - windowHeight / 2) / shrunk,
+        size: dialSize,
+      };
       const seen = width > 0 && spot.x > 0 && spot.x < windowWidth && spot.y > 0 && spot.y < windowHeight;
       found(seen ? spot : null);
     });
-  }, [instrumentMode, isFocusTabActive, windowHeight, windowWidth]);
+  }, [dialSize, instrumentMode, isFocusTabActive, windowHeight, windowWidth]);
+  // Kadran yoldayken yuvadaki rakamlar da görünmez; dönen dilimler yazının üstünden geçmez.
+  const digitsIn = useSharedValue(1);
+  const digitsStyle = useAnimatedStyle(() => ({ opacity: digitsIn.get() }));
   const [dialAway, setDialAway] = useState(false);
-  const liftDial = useCallback(() => { dialSeat.set(0); setDialAway(true); }, [dialSeat]);
+  const liftDial = useCallback(() => {
+    dialSeat.set(0);
+    digitsIn.set(withTiming(0, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter }));
+    setDialAway(true);
+  }, [dialSeat, digitsIn]);
   // Dönen kadran tam yerine oturunca sayaçtaki kadran altında belirir, sonra uçan kopya kalkar.
-  const seatDial = useCallback(() => { cancelAnimation(dialSeat); dialSeat.set(1); }, [dialSeat]);
+  const seatDial = useCallback(() => {
+    cancelAnimation(dialSeat);
+    dialSeat.set(1);
+    digitsIn.set(withDelay(34, withTiming(1, { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES.enter })));
+  }, [dialSeat, digitsIn]);
   const landDial = useCallback((starting: boolean) => {
     setDialAway(false);
     windBack(360, 0);
@@ -298,7 +317,8 @@ export default function PomodoroScreen({
   useEffect(() => {
     if (completedSessionPrompt || dialSeat.get() === 1) return;
     dialSeat.set(reducedMotion ? 1 : withTiming(1, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.enter }));
-  }, [completedSessionPrompt, dialSeat, reducedMotion]);
+    digitsIn.set(1);
+  }, [completedSessionPrompt, dialSeat, digitsIn, reducedMotion]);
 
   // İki sayaç, tek kadran: gelen kadran öbürünün durduğu yerden kendi yerine kayar, çevresi sonra belirir.
   const watchDial = useRef<React.ComponentRef<typeof View> | null>(null);
@@ -529,7 +549,10 @@ export default function PomodoroScreen({
       setCustomError(false);
     }
     setWindingMinutes(null);
-    if (hasActiveTimerProgress) windBack(elapsedDegrees, remainingSeconds);
+    if (hasActiveTimerProgress) {
+      windBack(elapsedDegrees, remainingSeconds);
+      feel('rewind', settings);
+    }
     selectPhase(nextPhase);
   };
 
@@ -541,16 +564,21 @@ export default function PomodoroScreen({
     setWindingMinutes(null);
     if (hasActiveTimerProgress) windBack(elapsedDegrees, remainingSeconds);
     // Kol parmakla bırakıldıysa sesini zaten verdi; hazır süreye basınca tek bir dişe oturur.
-    if (!turned) feel('detent', settings);
+    if (!turned) feel(hasActiveTimerProgress ? 'rewind' : 'detent', settings);
     if (stage === 'odak') selectPreset(nextPreset, true);
     else setCustomPhaseDuration(getPresetMinutesForPhase(nextPreset, stage), true);
   };
 
+  const turnedAt = useRef(0);
   const handleTurn = useCallback((minutes: number) => {
     setWindingMinutes(minutes);
     const inFive = minutes % 5;
+    const now = Date.now();
+    // Kol savrulunca ara dişlerin sesi susar, yalnız beşlikler sayılır; yoksa dişler birbirine karışıp vızıldar.
+    const fast = now - turnedAt.current < 45;
+    turnedAt.current = now;
     if (inFive === 0) feel('detent', settings, minutes % 15 === 0 ? 1 : 0);
-    else feel('tick', settings, inFive);
+    else feel('tick', fast ? { ...settings, soundEnabled: false } : settings, inFive - 1);
   }, [settings]);
   const handleTurnStop = useCallback(() => feel('stop', settings), [settings]);
   const crown = useRef<CrownHandle>(null);
@@ -585,556 +613,589 @@ export default function PomodoroScreen({
 
   const isCustomActive = customMinutes !== null || customEditorOpen;
 
-  return (
-    <View style={[styles.safeArea, !seeThrough && { backgroundColor: palette.bg }]}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.scrollContent, liquidWeb && instrumentMode === 'stopwatch' && { paddingBottom: 24 + LIQUID_DOCK_CLEARANCE }]}
+  // Minimalist donanım üst çubuğu
+  const header = (
+    <View style={styles.instrumentTopBar}>
+      <View style={styles.brandRow}>
+        <ModuleBadge kind="focus" palette={palette} accent={phaseAccent} running={isRunning} />
+        <View style={styles.titleBlock}>
+          <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
+            BUTINO
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.subtitleTag,
+              { color: palette.inkSubtle, fontFamily: FONTS.monoMedium },
+            ]}
+          >
+            {instrumentMode === 'stopwatch'
+              ? t('SERBEST KRONOMETRE', 'FREE STOPWATCH')
+              : t('ODAK ZAMANLAYICI', 'FOCUS TIMER')}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.headerActions}>
+        <BevelButton
+          accessibilityRole="button"
+          tourAnchor="2048"
+          accessibilityLabel={t('2048 mola oyununu aç', 'Open 2048 break game')}
+          backgroundColor={palette.surface}
+          pressedBackgroundColor={palette.surfaceInteractive}
+          onPress={() => setGameOpen(true)}
+          contentStyle={styles.iconBtn}
         >
-          {/* Minimalist Donanım-Enstrüman Üst Çubuğu (Liste başlığından ayrışan açık düzen) */}
-          <View style={styles.instrumentTopBar}>
-            <View style={styles.brandRow}>
-              <ModuleBadge kind="focus" palette={palette} accent={phaseAccent} running={isRunning} />
-              <View style={styles.titleBlock}>
-                <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
-                  BUTINO
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.subtitleTag,
-                    { color: palette.inkSubtle, fontFamily: FONTS.monoMedium },
-                  ]}
-                >
-                  {instrumentMode === 'stopwatch'
-                    ? t('SERBEST KRONOMETRE', 'FREE STOPWATCH')
-                    : t('ODAK ZAMANLAYICI', 'FOCUS TIMER')}
-                </Text>
-              </View>
-            </View>
+          <TileMergeIcon size={18} color={palette.ink} accentColor={palette.brand.primary}
+            accentInk={palette.brand.onPrimary} />
+        </BevelButton>
+        <BevelButton
+          ownSound
+          accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
+          backgroundColor={palette.surface}
+          pressedBackgroundColor={palette.surfaceInteractive}
+          onPress={toggleThemeMode}
+          contentStyle={styles.iconBtn}
+        >
+          <ThemeConsoleIcon size={17} color={palette.ink} />
+        </BevelButton>
+        <BevelButton
+          accessibilityLabel={t('Sistem ayarları', 'Settings')}
+          backgroundColor={palette.surface}
+          pressedBackgroundColor={palette.surfaceInteractive}
+          onPress={openSettings}
+          contentStyle={styles.iconBtn}
+        >
+          <SettingsPixelIcon size={17} color={palette.ink} />
+        </BevelButton>
+      </View>
+    </View>
+  );
+  // Pomodoro | Kronometre
+  const modeSwitch = (
+    <Animated.View style={quietStyle}>
+      <SegmentedControl
+        role="tab"
+        trackRef={modeAnchor}
+        value={instrumentMode}
+        onChange={selectInstrument}
+        items={[
+          { id: 'pomodoro', label: 'Pomodoro' },
+          { id: 'stopwatch', label: t('Kronometre', 'Stopwatch'), ref: watchAnchor, trailing: <ProBadge active={isPro} size="xs" /> },
+        ]}
+      />
+    </Animated.View>
+  );
+  const watchPanel = (
+    <View
+      testID="stopwatch-motion-panel"
+      style={[
+        styles.modePanel,
+        instrumentMode === 'stopwatch' ? styles.modePanelVisible : styles.modePanelHidden,
+      ]}
+    >
+      <StopwatchPanel
+        dialRef={watchDial}
+        heroStyle={heroGlide}
+        aroundStyle={aroundHero}
+        displayActive={isFocusTabActive && instrumentMode === 'stopwatch'}
+        focusedTodoTitle={focusedTodo?.title ?? null}
+        onOpenTaskPicker={openManualPicker}
+        onSaveFocusMinutes={logManualFocusMinutes}
+      />
+    </View>
+  );
+  // Aşama ve çalışılan görev
+  const aroundDial = (
+    <Animated.View style={[styles.modePanel, aroundHero]}>
+    {/* Faz Seçici (Odak · Kısa · Uzun) */}
+    <Animated.View style={quietStyle}>
+      <SegmentedControl
+        slim
+        value={stage}
+        onChange={handlePhaseSelect}
+        items={PHASE_TABS.map((item) => ({ id: item.id, label: t(item.labelTr, item.labelEn) }))}
+      />
+    </Animated.View>
 
-            <View style={styles.headerActions}>
-              <BevelButton
-                accessibilityRole="button"
-                tourAnchor="2048"
-                accessibilityLabel={t('2048 mola oyununu aç', 'Open 2048 break game')}
-                backgroundColor={palette.surface}
-                pressedBackgroundColor={palette.surfaceInteractive}
-                onPress={() => setGameOpen(true)}
-                contentStyle={styles.iconBtn}
-              >
-                <TileMergeIcon size={18} color={palette.ink} accentColor={palette.brand.primary}
-                  accentInk={palette.brand.onPrimary} />
-              </BevelButton>
-              <BevelButton
-                ownSound
-                accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
-                backgroundColor={palette.surface}
-                pressedBackgroundColor={palette.surfaceInteractive}
-                onPress={toggleThemeMode}
-                contentStyle={styles.iconBtn}
-              >
-                <ThemeConsoleIcon size={17} color={palette.ink} />
-              </BevelButton>
-              <BevelButton
-                accessibilityLabel={t('Sistem ayarları', 'Settings')}
-                backgroundColor={palette.surface}
-                pressedBackgroundColor={palette.surfaceInteractive}
-                onPress={openSettings}
-                contentStyle={styles.iconBtn}
-              >
-                <SettingsPixelIcon size={17} color={palette.ink} />
-              </BevelButton>
-            </View>
-          </View>
-
-          {/* Apple Tarzı Üst Enstrüman Seçici: Pomodoro | Kronometre + PRO */}
-          <Animated.View style={quietStyle}>
-            <SegmentedControl
-              role="tab"
-              trackRef={modeAnchor}
-              value={instrumentMode}
-              onChange={selectInstrument}
-              items={[
-                { id: 'pomodoro', label: 'Pomodoro' },
-                { id: 'stopwatch', label: t('Kronometre', 'Stopwatch'), ref: watchAnchor, trailing: <ProBadge active={isPro} size="xs" /> },
-              ]}
-            />
-          </Animated.View>
-
-          <View
-            testID="stopwatch-motion-panel"
-            style={[
-              styles.modePanel,
-              instrumentMode === 'stopwatch' ? styles.modePanelVisible : styles.modePanelHidden,
-            ]}
-          >
-            <StopwatchPanel
-              dialRef={watchDial}
-              heroStyle={heroGlide}
-              aroundStyle={aroundHero}
-              displayActive={isFocusTabActive && instrumentMode === 'stopwatch'}
-              focusedTodoTitle={focusedTodo?.title ?? null}
-              onOpenTaskPicker={openManualPicker}
-              onSaveFocusMinutes={logManualFocusMinutes}
-            />
-          </View>
-
-          <View
-            testID="pomodoro-motion-panel"
-            style={[
-              styles.modePanel,
-              instrumentMode === 'pomodoro' ? styles.modePanelVisible : styles.modePanelHidden,
-            ]}
-          >
-          <Animated.View style={[styles.modePanel, aroundHero]}>
-          {/* Faz Seçici (Odak · Kısa · Uzun) */}
-          <Animated.View style={quietStyle}>
-            <SegmentedControl
-              slim
-              value={stage}
-              onChange={handlePhaseSelect}
-              items={PHASE_TABS.map((item) => ({ id: item.id, label: t(item.labelTr, item.labelEn) }))}
-            />
-          </Animated.View>
-
-          {/* Çalışılan görev sayacın üstünde görünür; yeni seans tetiklemez. */}
-          <View
-            ref={focusTaskAnchor}
-            collapsable={false}
-            {...ultraSurface(palette.mode, 'card')} testID="focus-linked-task"
-            style={[
-              styles.focusRow,
-              material.row,
-              focusedTodo && focusedTodo.id === hiddenFlightTask ? { opacity: 0 } : null,
-              {
-                backgroundColor: matte && focusedTodo && !focusedTodo.completed ? palette.surfaceElevated : palette.surface,
-                borderColor: matte && focusedTodo && !focusedTodo.completed ? palette.brand.primaryBorder : palette.borderSubtle,
-              },
-            ]}
-          >
-            {focusedTodo ? (
-              <>
-                <Pressable accessibilityRole="button"
-                  accessibilityLabel={t(`Odak görevi: ${focusedTodo.title}. Değiştir.`, `Focus task: ${focusedTodo.title}. Change task.`)}
-                  onPress={openManualPicker} style={styles.focusTextHit}>
-                  <View style={[styles.catDot, { backgroundColor: focusedAccent }]} />
-                  <View style={styles.focusCopy}>
-                  <Text style={[styles.focusEyebrow, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '500' }]}>
-                    {t('ODAK GÖREVİ', 'FOCUS TASK')}
-                  </Text>
-                  <StrikeText key={focusedTodo.id} numberOfLines={2} done={focusedTodo.completed} motionActive={isFocusTabActive}
-                    color={palette.ink} style={[styles.linkedTitle, { fontFamily: FONTS.uiSemiBold }]}>
-                    {focusedTodo.title}
-                  </StrikeText>
-                  </View>
-                </Pressable>
-
-                <TactilePressable
-                  accessibilityRole="button"
-                  accessibilityLabel={focusedTodo.completed ? t('Görevi açık olarak işaretle', 'Mark linked task incomplete') : t('Odaklanılan görevi tamamla', 'Complete linked task')}
-                  {...OWN_SOUND}
-                  onPress={() => toggleTodo(focusedTodo.id)}
-                  sink={0.08}
-                  style={styles.quickDoneBtn}
-                >
-                  <StampCheck key={focusedTodo.id} checked={focusedTodo.completed} size={24} motionActive={isFocusTabActive} />
-                </TactilePressable>
-              </>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('Odaklanılacak görev bağla', 'Link a focus task')}
-                onPress={openManualPicker}
-                style={styles.emptyFocusHit}
-              >
-                <Text
-                  style={[
-                    styles.emptyFocusLabel,
-                    { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
-                  ]}
-                >
-                  {t('+ Görev bağla', '+ Link task')}
-                </Text>
-              </Pressable>
-            )}
-          </View>
-
-          </Animated.View>
-
-          {/* Mat Grafit / Fildişi Donanım Kadran Gövdesi */}
-          <Animated.View {...ultraSurface(palette.mode, 'hero')}
-            style={[
-              styles.heroChassis,
-              heroGlide,
-              material.card,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.borderSubtle,
-              },
-            ]}
-          >
-            {/* Gömülü Mat Kadran Kuyusu (bgSecondary inside surface) */}
-            <View {...ultraSurface(palette.mode, 'recessed')}
-              style={[
-                styles.dialWell,
-                material.well,
-                { backgroundColor: display.face },
-              ]}
-            >
-              {settings.crtEnabled && <ScreenTexture display={display} radius={insetRadius('lg', 6)} />}
-              <View ref={holdDial} collapsable={false} style={[styles.dialContainer, { width: dialSize, height: dialSize }]}>
-                {/* Çalışırken sade, neon parıltısız hassas çevre halkası */}
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.dialPerimeterRing,
-                    { width: dialSize - 8, height: dialSize - 8, borderRadius: (dialSize - 8) / 2 },
-                    dialPerimeterStyle,
-                    { borderColor: phaseAccent },
-                  ]}
-                />
-
-                <Animated.View style={[styles.dialRingWrap, dialPulseStyle]}>
-                  <FocusDial
-                    size={dialSize}
-                    progressRatio={elapsedRatio}
-                    running={isRunning || ended}
-                    held={held}
-                    wound={windable && !parked ? windedSegments(turningMinutes ?? setMinutes) : 0}
-                    windingUp={arriving}
-                    turning={turningMinutes !== null}
-                    away={dialAway}
-                    activeColor={dialAway ? palette.success : phaseAccent}
-                    paintKey={paintKey}
-                  />
-                </Animated.View>
-
-                <Pressable
-                  disabled={isRunning}
-                  onPress={handleClockPress}
-                  accessibilityRole={isRunning ? 'timer' : 'button'}
-                  accessibilityLabel={
-                    isRunning
-                      ? t(`Kalan süre ${formattedTime}`, `Time remaining ${formattedTime}`)
-                      : t(
-                          `Süre ${formattedTime}, özel dakika belirlemek için dokunun`,
-                          `Duration ${formattedTime}, tap to set custom minutes`
-                        )
-                  }
-                  style={({ pressed }) => [
-                    styles.clockOverlay,
-                    !isRunning && pressed ? styles.clockOverlayPressed : null,
-                  ]}
-                >
-                  {/* Süre seçerken basamaklar döner; sayaç işlerken her saniye dönmez, anında değişir. */}
-                  <DialClock
-                    seconds={shownSeconds}
-                    rewind={rewind}
-                    held={held}
-                    still={isRunning || turningMinutes !== null || !isFocusTabActive}
-                    ghost={settings.crtEnabled && display.texture === 'ghost'}
-                    format={formatCountdown}
-                    regular={{ height: Math.round(52 * digitScale), fontSize: Math.round(45 * digitScale) }}
-                    compact={{ height: Math.round(40 * digitScale), fontSize: Math.round(34 * digitScale), letterSpacing: 0.5 }}
-                    style={[styles.clockDigits, NUMERIC_TEXT_STYLE, material.digits, { color: display.ink, fontFamily: FONTS.numericBold }]}
-                  />
-                  <RollLabel
-                    height={15}
-                    style={{ minWidth: Math.round(dialSize * 0.62) }}
-                    text={resetConfirming ? t('Sıfırlansın mı?', 'Reset?') : ended ? t('Bitti', 'Done') : isRunning
-                      ? t(currentTab.activeTr, currentTab.activeEn)
-                      : hasActiveTimerProgress ? t('Duraklatıldı', 'Paused') : t(currentTab.idleTr, currentTab.idleEn)}
-                    textStyle={[
-                      styles.statusTag,
-                      resetConfirming ? { color: palette.isDark ? palette.danger : darken(palette.danger, 0.25), fontFamily: FONTS.monoSemiBold }
-                        : { color: isRunning ? phaseAccent : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
-                    ]}
-                  />
-                </Pressable>
-
-                <DialCrown
-                  ref={crown}
-                  size={dialSize}
-                  minutes={setMinutes}
-                  min={MIN_CUSTOM_MINUTES}
-                  max={MAX_CUSTOM_MINUTES}
-                  color={phaseAccent}
-                  blendKey={stage}
-                  available={windable}
-                  absorbMs={isRunning && !reducedMotion ? lapArrivalMs(setMinutes, ultra) : null}
-                  parked={parked}
-                  rewind={rewind}
-                  onTurn={handleTurn}
-                  onSet={handleTurnEnd}
-                  onStop={handleTurnStop}
-                />
-              </View>
-            </View>
-
-            {/* Tuşlar ekranın dışında, gövdededir. Süre önayarları (15 / 25 / 50 dk) + Özel süre çipi */}
-            <Animated.View style={[styles.presetRow, quietStyle]}>
-              {sortedPresets.map((p) => {
-                const isSelected = chosenPreset?.id === p.id;
-                const chipMinutes = getPresetMinutesForPhase(p, stage);
-                return (
-                  <SelectChip
-                    key={p.id}
-                    {...OWN_SOUND}
-                    rolls
-                    blendKey={stage}
-                    label={`${chipMinutes} ${t('dk', 'min')}`}
-                    selected={isSelected}
-                    accessibilityLabel={t(`${chipMinutes} dakika`, `${chipMinutes} minutes`)}
-                    onPress={() => handlePresetSelect(p)}
-                    accent={phaseInk}
-                    accentSoft={phaseSoft}
-                    accentBorder={phaseBorder}
-                    style={styles.presetChip}
-                    textStyle={[styles.presetText, NUMERIC_TEXT_STYLE, { fontFamily: FONTS.numeric }]}
-                  />
-                );
-              })}
-
-              <SelectChip
-                blendKey={stage}
-                label={customMinutes !== null
-                  ? t(`Özel · ${customMinutes} dk`, `Custom · ${customMinutes} min`)
-                  : t('Özel', 'Custom')}
-                selected={isCustomActive}
-                accessibilityLabel={t('Özel süre gir', 'Enter custom duration')}
-                onPress={handleToggleCustomEditor}
-                accent={phaseInk}
-                accentSoft={phaseSoft}
-                accentBorder={phaseBorder}
-                style={[styles.presetChip, styles.customChip]}
-                textStyle={[styles.presetText, NUMERIC_TEXT_STYLE, { fontFamily: FONTS.numeric }]}
-              />
-            </Animated.View>
-
-            {/* Satır içi Özel Süre Giriş Alanı */}
-            <Collapsible open={customEditorOpen} style={styles.customEditorWrap}>
-                <View style={styles.customEditorRow}>
-                  <View
-                    style={[
-                      styles.customInputBox,
-                      {
-                        backgroundColor: palette.surface,
-                        borderColor: customError ? palette.danger : phaseAccent,
-                      },
-                    ]}
-                  >
-                    <TextInput {...FRAMED_FIELD}
-                      ref={customInputRef}
-                      value={customInputText}
-                      onChangeText={(text) => {
-                        setCustomInputText(text.replace(/[^0-9]/g, '').slice(0, 3));
-                        if (customError) setCustomError(false);
-                      }}
-                      placeholder={t('dk (1-180)', 'min (1-180)')}
-                      placeholderTextColor={palette.inkSubtle}
-                      keyboardType="number-pad"
-                      returnKeyType="done"
-                      maxLength={3}
-                      onSubmitEditing={handleApplyCustomDuration}
-                      accessibilityLabel={t('Özel süre dakika girişi', 'Custom duration in minutes')}
-                      style={[
-                        styles.customInput,
-                        NUMERIC_TEXT_STYLE,
-                        { color: palette.ink, fontFamily: FONTS.numericBold },
-                      ]}
-                    />
-                  </View>
-
-                  <BevelButton
-                    accessibilityLabel={t('Özel süreyi uygula', 'Apply custom duration')}
-                    onPress={handleApplyCustomDuration}
-                    backgroundColor={phaseAccent}
-                    pressedBackgroundColor={phasePressedAccent}
-                    style={{ borderColor: phaseBorder }}
-                    contentStyle={styles.applyBtnContent}
-                  >
-                    <Text
-                      style={[
-                        styles.applyBtnText,
-                        { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
-                      ]}
-                    >
-                      {t('Uygula', 'Apply')}
-                    </Text>
-                  </BevelButton>
-
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('Özel süre girişini kapat', 'Close custom duration input')}
-                    onPress={closeCustomEditor}
-                    hitSlop={6}
-                    style={[
-                      styles.closeCustomBtn,
-                      {
-                        backgroundColor: palette.surface,
-                        borderColor: palette.borderSubtle,
-                      },
-                    ]}
-                  >
-                    <ClosePixelIcon size={12} color={palette.inkMuted} />
-                  </Pressable>
-                </View>
-
-                {customError ? (
-                  <Text
-                    style={[
-                      styles.customErrorText,
-                      NUMERIC_TEXT_STYLE,
-                      { color: palette.danger, fontFamily: FONTS.numeric },
-                    ]}
-                  >
-                    {t(
-                      `${MIN_CUSTOM_MINUTES}–${MAX_CUSTOM_MINUTES} dk arası bir sayı girin`,
-                      `Enter a number between ${MIN_CUSTOM_MINUTES}–${MAX_CUSTOM_MINUTES} min`
-                    )}
-                  </Text>
-                ) : null}
-            </Collapsible>
-
-            <View style={[styles.chassisDivider, { backgroundColor: palette.divider }]} />
-
-            {/* 4'lü Mimari Döngü Kuleleri + Bugünkü Süre */}
-            <View style={styles.cycleFooter}>
-              <View style={styles.towersWrap}>
-                <CycleTowers
-                  completed={shownTotals.cycle}
-                  total={POMODORO_CYCLE_LENGTH}
-                  activeColor={palette.success}
-                  idleColor={palette.inkSubtle}
-                  surfaceColor={palette.bgSecondary}
-                  highlightColor={palette.surfaceElevated}
-                />
-                <Text
-                  style={[
-                    styles.cycleCountText,
-                    NUMERIC_TEXT_STYLE,
-                    { color: palette.inkMuted, fontFamily: FONTS.numeric },
-                  ]}
-                >
-                  {shownTotals.cycle}/{POMODORO_CYCLE_LENGTH}
-                </Text>
-              </View>
-
-              <View style={styles.todayWrap}>
-                <Text
-                  style={[
-                    styles.todayLabel,
-                    { color: palette.inkMuted, fontFamily: FONTS.monoMedium },
-                  ]}
-                >
-                  {t('Bugün ·', 'Today ·')}
-                </Text>
-                <RollingText
-                  value={`${shownTotals.minutes} ${t('dk', 'min')}`}
-                  height={16}
-                  still={!isFocusTabActive}
-                  textStyle={[styles.todayValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numeric }]}
-                />
-              </View>
-            </View>
-          </Animated.View>
-
-          {timerStorageWarning ? (
-            <Text accessibilityLiveRegion="polite" style={{ color: palette.inkMuted, fontFamily: FONTS.ui, paddingVertical: 6 }}>
-              {t('Sayaç cihazda kaydedilemiyor. Uygulamayı kapatırsan süre kaybolabilir.', 'The timer can’t be saved on this device. Closing the app may lose your progress.')}
+    {/* Çalışılan görev sayacın üstünde görünür; yeni seans tetiklemez. */}
+    <View
+      ref={focusTaskAnchor}
+      collapsable={false}
+      {...ultraSurface(palette.mode, 'card')} testID="focus-linked-task"
+      style={[
+        styles.focusRow,
+        material.row,
+        focusedTodo && focusedTodo.id === hiddenFlightTask ? { opacity: 0 } : null,
+        {
+          backgroundColor: matte && focusedTodo && !focusedTodo.completed ? palette.surfaceElevated : palette.surface,
+          borderColor: matte && focusedTodo && !focusedTodo.completed ? palette.brand.primaryBorder : palette.borderSubtle,
+        },
+      ]}
+    >
+      {focusedTodo ? (
+        <>
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={t(`Odak görevi: ${focusedTodo.title}. Değiştir.`, `Focus task: ${focusedTodo.title}. Change task.`)}
+            onPress={openManualPicker} style={styles.focusTextHit}>
+            <View style={[styles.catDot, { backgroundColor: focusedAccent }]} />
+            <View style={styles.focusCopy}>
+            <Text style={[styles.focusEyebrow, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '500' }]}>
+              {t('ODAK GÖREVİ', 'FOCUS TASK')}
             </Text>
-          ) : null}
-          </View>
+            <StrikeText key={focusedTodo.id} numberOfLines={2} done={focusedTodo.completed} motionActive={isFocusTabActive}
+              color={palette.ink} style={[styles.linkedTitle, { fontFamily: FONTS.uiSemiBold }]}>
+              {focusedTodo.title}
+            </StrikeText>
+            </View>
+          </Pressable>
 
-          {/* Dikkat Dağıtmayan Hızlı Fikir Yakalama Çipi */}
-          <Animated.View style={aroundHero}>
           <TactilePressable
             accessibilityRole="button"
-            accessibilityLabel={t(
-              'Aklına gelen fikri hızlıca görev olarak yakala',
-              'Quickly capture a thought as a task'
-            )}
-            onPress={() => {
-              void triggerSelectHaptic(settings.hapticsEnabled);
-              setQuickCaptureOpen(true);
-            }}
-            sink={0.015}
-            backgroundColor={palette.surface}
-            pressedBackgroundColor={palette.surfaceInteractive}
-            style={[styles.quickCapturePill, { borderColor: palette.borderSubtle }]}
+            accessibilityLabel={focusedTodo.completed ? t('Görevi açık olarak işaretle', 'Mark linked task incomplete') : t('Odaklanılan görevi tamamla', 'Complete linked task')}
+            {...OWN_SOUND}
+            onPress={() => toggleTodo(focusedTodo.id)}
+            sink={0.08}
+            style={styles.quickDoneBtn}
           >
-            <Text
+            <StampCheck key={focusedTodo.id} checked={focusedTodo.completed} size={24} motionActive={isFocusTabActive} />
+          </TactilePressable>
+        </>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Odaklanılacak görev bağla', 'Link a focus task')}
+          onPress={openManualPicker}
+          style={styles.emptyFocusHit}
+        >
+          <Text
+            style={[
+              styles.emptyFocusLabel,
+              { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
+            ]}
+          >
+            {t('+ Görev bağla', '+ Link task')}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+
+    </Animated.View>
+  );
+  // Mat Grafit / Fildişi donanım kadran gövdesi
+  const hero = (
+    <Animated.View {...ultraSurface(palette.mode, 'hero')}
+      style={[
+        styles.heroChassis,
+        heroGlide,
+        material.card,
+        {
+          backgroundColor: palette.surface,
+          borderColor: palette.borderSubtle,
+        },
+      ]}
+    >
+      {/* Gömülü Mat Kadran Kuyusu (bgSecondary inside surface) */}
+      <View {...ultraSurface(palette.mode, 'recessed')}
+        style={[
+          styles.dialWell,
+          material.well,
+          { backgroundColor: display.face },
+        ]}
+      >
+        {settings.crtEnabled && <ScreenTexture display={display} radius={insetRadius('lg', 6)} />}
+        <View ref={holdDial} collapsable={false} style={[styles.dialContainer, { width: dialSize, height: dialSize }]}>
+          {/* Çalışırken sade, neon parıltısız hassas çevre halkası */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.dialPerimeterRing,
+              { width: dialSize - 8, height: dialSize - 8, borderRadius: (dialSize - 8) / 2 },
+              dialPerimeterStyle,
+              { borderColor: phaseAccent },
+            ]}
+          />
+
+          <Animated.View style={[styles.dialRingWrap, dialPulseStyle]}>
+            <FocusDial
+              size={dialSize}
+              progressRatio={elapsedRatio}
+              running={isRunning || ended}
+              held={held}
+              wound={windable && !parked ? windedSegments(turningMinutes ?? setMinutes) : 0}
+                    pastHour={windable && !parked && (turningMinutes ?? setMinutes) > 60}
+              windingUp={arriving}
+              turning={turningMinutes !== null}
+              away={dialAway}
+              activeColor={dialAway ? palette.success : phaseAccent}
+              paintKey={paintKey}
+            />
+          </Animated.View>
+
+          <Pressable
+            disabled={isRunning}
+            onPress={handleClockPress}
+            accessibilityRole={isRunning ? 'timer' : 'button'}
+            accessibilityLabel={
+              isRunning
+                ? t(`Kalan süre ${formattedTime}`, `Time remaining ${formattedTime}`)
+                : t(
+                    `Süre ${formattedTime}, özel dakika belirlemek için dokunun`,
+                    `Duration ${formattedTime}, tap to set custom minutes`
+                  )
+            }
+            style={({ pressed }) => [
+              styles.clockOverlay,
+              !isRunning && pressed ? styles.clockOverlayPressed : null,
+            ]}
+          >
+            {/* Süre seçerken basamaklar döner; sayaç işlerken her saniye dönmez, anında değişir. */}
+            <Animated.View style={[styles.clockFace, digitsStyle]}>
+            <DialClock
+              seconds={shownSeconds}
+              rewind={rewind}
+              held={held}
+              still={isRunning || turningMinutes !== null || !isFocusTabActive}
+              ghost={settings.crtEnabled && display.texture === 'ghost'}
+              format={formatCountdown}
+              regular={{ height: Math.round(52 * digitScale), fontSize: Math.round(45 * digitScale) }}
+              compact={{ height: Math.round(40 * digitScale), fontSize: Math.round(34 * digitScale), letterSpacing: 0.5 }}
+              style={[styles.clockDigits, NUMERIC_TEXT_STYLE, material.digits, { color: display.ink, fontFamily: FONTS.numericBold }]}
+            />
+            <RollLabel
+              height={15}
+              style={{ minWidth: Math.round(dialSize * 0.62) }}
+              text={resetConfirming ? t('Sıfırlansın mı?', 'Reset?') : ended ? t('Bitti', 'Done') : isRunning
+                ? t(currentTab.activeTr, currentTab.activeEn)
+                : hasActiveTimerProgress ? t('Duraklatıldı', 'Paused') : t(currentTab.idleTr, currentTab.idleEn)}
+              textStyle={[
+                styles.statusTag,
+                resetConfirming ? { color: palette.isDark ? palette.danger : darken(palette.danger, 0.25), fontFamily: FONTS.monoSemiBold }
+                  : { color: isRunning ? phaseAccent : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
+              ]}
+            />
+            </Animated.View>
+          </Pressable>
+
+          <DialCrown
+            ref={crown}
+            size={dialSize}
+            minutes={setMinutes}
+            min={MIN_CUSTOM_MINUTES}
+            max={MAX_CUSTOM_MINUTES}
+            color={phaseAccent}
+            blendKey={stage}
+            available={windable}
+            absorbMs={isRunning && !reducedMotion ? lapArrivalMs(setMinutes, ultra) : null}
+            parked={parked}
+            rewind={rewind}
+            onTurn={handleTurn}
+            onSet={handleTurnEnd}
+            onStop={handleTurnStop}
+          />
+        </View>
+      </View>
+
+      {/* Tuşlar ekranın dışında, gövdededir. Süre önayarları (15 / 25 / 50 dk) + Özel süre çipi */}
+      <Animated.View style={[styles.presetRow, quietStyle]}>
+        {sortedPresets.map((p) => {
+          const isSelected = chosenPreset?.id === p.id;
+          const chipMinutes = getPresetMinutesForPhase(p, stage);
+          return (
+            <SelectChip
+              key={p.id}
+              {...OWN_SOUND}
+              rolls
+              blendKey={stage}
+              label={`${chipMinutes} ${t('dk', 'min')}`}
+              selected={isSelected}
+              accessibilityLabel={t(`${chipMinutes} dakika`, `${chipMinutes} minutes`)}
+              onPress={() => handlePresetSelect(p)}
+              accent={phaseInk}
+              accentSoft={phaseSoft}
+              accentBorder={phaseBorder}
+              style={styles.presetChip}
+              textStyle={[styles.presetText, NUMERIC_TEXT_STYLE, { fontFamily: FONTS.numeric }]}
+            />
+          );
+        })}
+
+        <SelectChip
+          blendKey={stage}
+          label={customMinutes !== null
+            ? t(`Özel · ${customMinutes} dk`, `Custom · ${customMinutes} min`)
+            : t('Özel', 'Custom')}
+          selected={isCustomActive}
+          accessibilityLabel={t('Özel süre gir', 'Enter custom duration')}
+          onPress={handleToggleCustomEditor}
+          accent={phaseInk}
+          accentSoft={phaseSoft}
+          accentBorder={phaseBorder}
+          style={[styles.presetChip, styles.customChip]}
+          textStyle={[styles.presetText, NUMERIC_TEXT_STYLE, { fontFamily: FONTS.numeric }]}
+        />
+      </Animated.View>
+
+      {/* Satır içi Özel Süre Giriş Alanı */}
+      <Collapsible open={customEditorOpen} style={styles.customEditorWrap}>
+          <View style={styles.customEditorRow}>
+            <View
               style={[
-                styles.quickCaptureText,
-                { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
+                styles.customInputBox,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: customError ? palette.danger : phaseAccent,
+                },
               ]}
             >
-              {t('+ Aklına gelen fikri yakala', '+ Quick capture an idea')}
+              <TextInput {...FRAMED_FIELD}
+                ref={customInputRef}
+                value={customInputText}
+                onChangeText={(text) => {
+                  setCustomInputText(text.replace(/[^0-9]/g, '').slice(0, 3));
+                  if (customError) setCustomError(false);
+                }}
+                placeholder={t('dk (1-180)', 'min (1-180)')}
+                placeholderTextColor={palette.inkSubtle}
+                keyboardType="number-pad"
+                returnKeyType="done"
+                maxLength={3}
+                onSubmitEditing={handleApplyCustomDuration}
+                accessibilityLabel={t('Özel süre dakika girişi', 'Custom duration in minutes')}
+                style={[
+                  styles.customInput,
+                  NUMERIC_TEXT_STYLE,
+                  { color: palette.ink, fontFamily: FONTS.numericBold },
+                ]}
+              />
+            </View>
+
+            <BevelButton
+              accessibilityLabel={t('Özel süreyi uygula', 'Apply custom duration')}
+              onPress={handleApplyCustomDuration}
+              backgroundColor={phaseAccent}
+              pressedBackgroundColor={phasePressedAccent}
+              style={{ borderColor: phaseBorder }}
+              contentStyle={styles.applyBtnContent}
+            >
+              <Text
+                style={[
+                  styles.applyBtnText,
+                  { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
+                ]}
+              >
+                {t('Uygula', 'Apply')}
+              </Text>
+            </BevelButton>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Özel süre girişini kapat', 'Close custom duration input')}
+              onPress={closeCustomEditor}
+              hitSlop={6}
+              style={[
+                styles.closeCustomBtn,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.borderSubtle,
+                },
+              ]}
+            >
+              <ClosePixelIcon size={12} color={palette.inkMuted} />
+            </Pressable>
+          </View>
+
+          {customError ? (
+            <Text
+              style={[
+                styles.customErrorText,
+                NUMERIC_TEXT_STYLE,
+                { color: palette.danger, fontFamily: FONTS.numeric },
+              ]}
+            >
+              {t(
+                `${MIN_CUSTOM_MINUTES}–${MAX_CUSTOM_MINUTES} dk arası bir sayı girin`,
+                `Enter a number between ${MIN_CUSTOM_MINUTES}–${MAX_CUSTOM_MINUTES} min`
+              )}
             </Text>
-          </TactilePressable>
-          </Animated.View>
-        </ScrollView>
+          ) : null}
+      </Collapsible>
 
-        {/* Kontroller kaydırılan içeriğin dışında: ekran kısa olsa da başparmağın altında kalır. */}
-        <Collapsible open={instrumentMode === 'pomodoro'} style={[styles.controlDeck, { borderTopColor: palette.borderSubtle }, liquidWeb && { paddingBottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
-        <View style={styles.controlsRow}>
-          <BevelButton
-            ownSound={hasActiveTimerProgress && resetConfirming}
-            accessibilityLabel={resetConfirming ? t('Sıfırlamayı onayla', 'Confirm reset') : t('Sayacı sıfırla', 'Reset timer')}
-            disabled={!timerReady}
-            backgroundColor={resetConfirming ? palette.dangerSoft : palette.surface}
-            pressedBackgroundColor={palette.surfaceInteractive}
-            onPress={handleResetPress}
-            contentStyle={styles.sideControlBtn}
-          >
-            <ResetPixelIcon size={18} color={resetConfirming ? palette.danger : palette.ink} />
-          </BevelButton>
+      <View style={[styles.chassisDivider, { backgroundColor: palette.divider }]} />
 
-          <BevelButton
-            accessibilityLabel={
-              !timerReady ? t('Sayaç yükleniyor', 'Loading timer') : isRunning ? t('Sayacı duraklat', 'Pause timer') : hasActiveTimerProgress ? t('Sayaca devam et', 'Resume timer') : t('Sayacı başlat', 'Start timer')
-            }
-            onPressIn={() => crown.current?.settle()}
-            onPress={handleStartOrPause}
-            ownSound
-            blendKey={stage}
-            testID="focus-primary-control"
-            tourAnchor="focus-start"
-            disabled={!timerReady}
-            backgroundColor={phaseAccent}
-            pressedBackgroundColor={phasePressedAccent}
+      {/* 4'lü Mimari Döngü Kuleleri + Bugünkü Süre */}
+      <View style={styles.cycleFooter}>
+        <View style={styles.towersWrap}>
+          <CycleTowers
+            completed={shownTotals.cycle}
+            total={POMODORO_CYCLE_LENGTH}
+            activeColor={palette.success}
+            idleColor={palette.inkSubtle}
+            surfaceColor={palette.bgSecondary}
+            highlightColor={palette.surfaceElevated}
+          />
+          <Text
             style={[
-              styles.primaryBtnWrap,
-              { borderColor: phaseBorder },
+              styles.cycleCountText,
+              NUMERIC_TEXT_STYLE,
+              { color: palette.inkMuted, fontFamily: FONTS.numeric },
             ]}
-            contentStyle={styles.primaryBtn}
           >
-            <PlayPauseIcon playing={isRunning} size={17} color={palette.brand.onPrimary} />
-            <RollLabel
-              fit
-              height={20}
-              text={!timerReady ? t('Yükleniyor', 'Loading') : isRunning ? t('Duraklat', 'Pause') : hasActiveTimerProgress ? t('Devam et', 'Resume') : t('Başlat', 'Start')}
-              textStyle={[styles.primaryBtnText, { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }]}
-            />
-          </BevelButton>
-
-          <BevelButton
-            accessibilityLabel={t('Sonraki aşamaya geç', 'Skip to next phase')}
-            disabled={!timerReady}
-            backgroundColor={palette.surface}
-            pressedBackgroundColor={palette.surfaceInteractive}
-            onPress={skipPhase}
-            contentStyle={styles.sideControlBtn}
-          >
-            <SkipPixelIcon size={18} color={palette.ink} />
-          </BevelButton>
+            {shownTotals.cycle}/{POMODORO_CYCLE_LENGTH}
+          </Text>
         </View>
-          {/* Soru kadranın ortasında; ekran okuyucu tam cümleyi buradan duyar. */}
-          {resetConfirming ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.spoken}>{resetQuestion}</Text> : null}
-        </Collapsible>
+
+        <View style={styles.todayWrap}>
+          <Text
+            style={[
+              styles.todayLabel,
+              { color: palette.inkMuted, fontFamily: FONTS.monoMedium },
+            ]}
+          >
+            {t('Bugün ·', 'Today ·')}
+          </Text>
+          <RollingText
+            value={`${shownTotals.minutes} ${t('dk', 'min')}`}
+            height={16}
+            still={!isFocusTabActive}
+            textStyle={[styles.todayValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numeric }]}
+          />
+        </View>
+      </View>
+    </Animated.View>
+  );
+  const storageWarning = (
+    timerStorageWarning ? (
+      <Text accessibilityLiveRegion="polite" style={{ color: palette.inkMuted, fontFamily: FONTS.ui, paddingVertical: 6 }}>
+        {t('Sayaç cihazda kaydedilemiyor. Uygulamayı kapatırsan süre kaybolabilir.', 'The timer can’t be saved on this device. Closing the app may lose your progress.')}
+      </Text>
+    ) : null
+  );
+  // Dikkat dağıtmayan hızlı fikir yakalama
+  const capture = (
+    <Animated.View style={aroundHero}>
+    <TactilePressable
+      accessibilityRole="button"
+      accessibilityLabel={t(
+        'Aklına gelen fikri hızlıca görev olarak yakala',
+        'Quickly capture a thought as a task'
+      )}
+      onPress={() => {
+        void triggerSelectHaptic(settings.hapticsEnabled);
+        setQuickCaptureOpen(true);
+      }}
+      sink={0.015}
+      backgroundColor={palette.surface}
+      pressedBackgroundColor={palette.surfaceInteractive}
+      style={[styles.quickCapturePill, { borderColor: palette.borderSubtle }]}
+    >
+      <Text
+        style={[
+          styles.quickCaptureText,
+          { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
+        ]}
+      >
+        {t('+ Aklına gelen fikri yakala', '+ Quick capture an idea')}
+      </Text>
+    </TactilePressable>
+    </Animated.View>
+  );
+  // Kontroller kaydırılan içeriğin dışında: ekran kısa olsa da başparmağın altında kalır.
+  const deck = (
+    <Collapsible open={instrumentMode === 'pomodoro'} style={[styles.controlDeck, { borderTopColor: palette.borderSubtle }, liquidWeb && { paddingBottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
+    <View style={styles.controlsRow}>
+      <BevelButton
+        ownSound={hasActiveTimerProgress && resetConfirming}
+        accessibilityLabel={resetConfirming ? t('Sıfırlamayı onayla', 'Confirm reset') : t('Sayacı sıfırla', 'Reset timer')}
+        disabled={!timerReady}
+        backgroundColor={resetConfirming ? palette.dangerSoft : palette.surface}
+        pressedBackgroundColor={palette.surfaceInteractive}
+        onPress={handleResetPress}
+        contentStyle={styles.sideControlBtn}
+      >
+        <ResetPixelIcon size={18} color={resetConfirming ? palette.danger : palette.ink} />
+      </BevelButton>
+
+      <BevelButton
+        accessibilityLabel={
+          !timerReady ? t('Sayaç yükleniyor', 'Loading timer') : isRunning ? t('Sayacı duraklat', 'Pause timer') : hasActiveTimerProgress ? t('Sayaca devam et', 'Resume timer') : t('Sayacı başlat', 'Start timer')
+        }
+        onPressIn={() => crown.current?.settle()}
+        onPress={handleStartOrPause}
+        ownSound
+        blendKey={stage}
+        testID="focus-primary-control"
+        tourAnchor="focus-start"
+        disabled={!timerReady}
+        backgroundColor={phaseAccent}
+        pressedBackgroundColor={phasePressedAccent}
+        style={[
+          styles.primaryBtnWrap,
+          { borderColor: phaseBorder },
+        ]}
+        contentStyle={styles.primaryBtn}
+      >
+        <PlayPauseIcon playing={isRunning} size={17} color={palette.brand.onPrimary} />
+        <RollLabel
+          fit
+          height={20}
+          text={!timerReady ? t('Yükleniyor', 'Loading') : isRunning ? t('Duraklat', 'Pause') : hasActiveTimerProgress ? t('Devam et', 'Resume') : t('Başlat', 'Start')}
+          textStyle={[styles.primaryBtnText, { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }]}
+        />
+      </BevelButton>
+
+      <BevelButton
+        accessibilityLabel={t('Sonraki aşamaya geç', 'Skip to next phase')}
+        disabled={!timerReady}
+        backgroundColor={palette.surface}
+        pressedBackgroundColor={palette.surfaceInteractive}
+        onPress={skipPhase}
+        contentStyle={styles.sideControlBtn}
+      >
+        <SkipPixelIcon size={18} color={palette.ink} />
+      </BevelButton>
+    </View>
+      {/* Soru kadranın ortasında; ekran okuyucu tam cümleyi buradan duyar. */}
+      {resetConfirming ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.spoken}>{resetQuestion}</Text> : null}
+    </Collapsible>
+  );
+
+  return (
+    <View style={[styles.safeArea, !seeThrough && { backgroundColor: palette.bg }]}>
+      <SafeAreaView style={styles.safeArea} edges={sideways ? ['top', 'left', 'right'] : ['top']}>
+        {/* Telefon yatayken kadran solda, düğmeler sağda: ikisi de kaydırmadan görünür. Çevirince hiçbir parça yeniden kurulmaz. */}
+        <View style={sideways ? styles.sideways : styles.safeArea}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={sideways && styles.sideScroll}
+            contentContainerStyle={sideways ? styles.sideDial
+              : [styles.scrollContent, liquidWeb && instrumentMode === 'stopwatch' && { paddingBottom: 24 + LIQUID_DOCK_CLEARANCE }]}
+          >
+            {!sideways && header}
+            {!sideways && modeSwitch}
+            {watchPanel}
+            <View testID="pomodoro-motion-panel"
+              style={[styles.modePanel, instrumentMode === 'pomodoro' ? styles.modePanelVisible : styles.modePanelHidden]}>
+              {!sideways && aroundDial}
+              {hero}
+              {!sideways && storageWarning}
+            </View>
+            {!sideways && capture}
+          </ScrollView>
+          {sideways ? (
+            <View style={styles.sideKeys}>
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sideKeysContent}>
+                {header}
+                {modeSwitch}
+                {instrumentMode === 'pomodoro' && aroundDial}
+                {storageWarning}
+                {capture}
+              </ScrollView>
+              {deck}
+            </View>
+          ) : deck}
+        </View>
 
         <Game2048Modal visible={gameOpen} onClose={closeGame} />
 
@@ -1177,6 +1238,11 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  sideways: { flex: 1, flexDirection: 'row', width: '100%', maxWidth: 940, alignSelf: 'center' },
+  sideScroll: { flex: 1 },
+  sideDial: { flexGrow: 1, justifyContent: 'center', paddingLeft: SPACING.lg, paddingVertical: SPACING.sm },
+  sideKeys: { flex: 1.1 },
+  sideKeysContent: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, gap: 10 },
   scrollContent: {
     width: '100%',
     maxWidth: 640,
@@ -1272,6 +1338,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     gap: 3,
   },
+  clockFace: { alignItems: 'center', gap: 3 },
   clockOverlayPressed: {
     opacity: 0.72,
   },

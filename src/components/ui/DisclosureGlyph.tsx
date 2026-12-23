@@ -3,7 +3,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } 
 import Svg, { Path } from 'react-native-svg';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 
-/** Açılır bölümlerin tek işareti. Bölüm açılırken aynı sürede yarım tur döner. */
+/** Açılır bölümlerin tek işareti. Bölüm açılırken aynı sürede ters yüz olur. */
 export function DisclosureGlyph({ open, color, size = 9 }: { open: boolean; color: string; size?: number }) {
   const { reducedMotion } = useMotionPreference();
   const turn = useSharedValue(open ? 1 : 0);
@@ -13,7 +13,8 @@ export function DisclosureGlyph({ open, color, size = 9 }: { open: boolean; colo
       easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never,
     }));
   }, [open, reducedMotion, turn]);
-  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 180}deg` }] }));
+  // Piksel ok döndürülünce ara karelerde dağılır; bunun yerine ekseninde çevrilir.
+  const style = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 - 2 * turn.get() }] }));
   return (
     <Animated.View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={style}>
       <Svg width={size} height={size} viewBox="0 0 9 9">

@@ -257,7 +257,7 @@ export function ConsoleHeader({
                   <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
                     BUTINO
                   </Text>
-                  <View style={[styles.syncLed, { backgroundColor: ledColor }]} />
+                  {narrow ? null : <View style={[styles.syncLed, { backgroundColor: ledColor }]} />}
                 </View>
                 <View style={styles.pulseRow}>
                   {!compactHeader ? (<>

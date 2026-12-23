@@ -123,6 +123,12 @@ def room(x, amount, length=.5, bright=6500, sr=SR, seed=5, pre=.009):
     return out
 
 
+def full(x, drive):
+    """More body at the same peak."""
+    x = x / np.max(np.abs(x))
+    return np.tanh(drive * x) / np.tanh(drive)
+
+
 def ease(u):
     """The app's own move curve, cubic-bezier(.3, .1, .2, 1): when has the light passed this place?"""
     s = np.linspace(0, 1, 2001)
@@ -137,7 +143,7 @@ def blank(length, sr=SR):
 
 # ---- console ---------------------------------------------------------------------------------
 def ui_tap(k):
-    return ceramic((E5, E5 * .965, E5 * 1.032)[k], .066, seed=11 + k, bright=(1, .86, 1.08)[k])
+    return ceramic((E5, E5 * .989, E5 * 1.011)[k], .066, seed=11 + k, bright=(1, .86, 1.08)[k])
 
 
 def toggle(up):
@@ -166,17 +172,17 @@ def dial_stop():
     x = blank(.095)
     # a phone cannot play the 196 Hz of the knock; the partials above it let the ear add it back
     put(x, hit([(196, .5, .06), (392, .9, .055), (588, .8, .045), (784, .45, .035), (1240, .2, .02)], .09, (.24, 900, 3000, .003), 51), 0)
-    return x
+    return full(x, 2.4)
 
 
 def focus_start():
     """The mechanism lets go: a latch, the light ticking once around the dial (680 ms), two warm notes as it closes."""
-    x = blank(1.15)
+    x = blank(1.26)
     put(x, ceramic(A4, .09, 1.0, 61, .9), 0)
     for i in range(1, 24):
         put(x, tick(1650 + 46 * i, .022, .13 + .10 * np.sin(np.pi * i / 24), 70 + i), ease(i / 24) * .68)
-    put(x, mallet(E5, .55, .34), .40)
-    put(x, mallet(A5, .62, .46), .525)
+    put(x, mallet(E5, .60, .34), .50)
+    put(x, mallet(A5, .60, .46), .65)      # the first slice lights here
     return room(x, .12, .35)
 
 
@@ -199,13 +205,14 @@ def timer_resume():
 def rewind(kind):
     """The dial runs back: teeth slow down with the knob, then it seats."""
     x = blank(.56)
-    for i in range(15):
-        at = .42 * ease(i / 14) if i else 0
+    for i in range(8):      # few enough to hear each tooth: closer than 30 ms they turn into a buzz
+        at = .40 * ease(i / 8) if i else 0
+        f = 1860 - 67 * i
         if kind == 'console':
-            put(x, tick(2500 - 58 * i, .024, .62 - .018 * i, 100 + i), at)
+            put(x, tick(f, .024, .62 - .03 * i, 100 + i), at)
         else:
-            put(x, glass(A6 * 1.5 - 62 * i, .05, .36 - .01 * i), at)
-    put(x, ceramic(A4, .09, 1.05, 120, .6) if kind == 'console' else glass(A5, .14, .8), .435)
+            put(x, glass(f, .05, .34 - .015 * i), at)
+    put(x, ceramic(E5, .09, 1.5, 120, .6) if kind == 'console' else glass(A5, .14, .8), .435)
     return x
 
 
@@ -266,15 +273,15 @@ def land(kind):
 
 
 def catch(kind):
-    """The tab catches a thought."""
+    """The tab catches a thought: a step up, not the closing step of a finished task."""
     x = blank(.26)
     if kind == 'console':
-        put(x, ceramic(E5, .05, .5, 191, .6), 0)
-        put(x, mallet(E5, .16, .40, .003), .004)
-        put(x, mallet(A5, .21, .56, .003), .050)
+        put(x, ceramic(CS5, .05, .5, 191, .6), 0)
+        put(x, mallet(CS5, .16, .40, .003), .004)
+        put(x, mallet(E5, .21, .56, .003), .050)
     else:
-        put(x, glass(E6, .19, .5), 0)
-        put(x, glass(A6, .20, .55), .055)
+        put(x, glass(CS6, .19, .5), 0)
+        put(x, glass(E6, .20, .55), .055)
     return x
 
 
@@ -321,7 +328,7 @@ def slide():
 
 # ---- crystal ---------------------------------------------------------------------------------
 def crystal_tap(k):
-    f = (A6, A6 * .968, A6 * 1.03)[k]
+    f = (A6, A6 * .989, A6 * 1.011)[k]
     return glass(f, .10, ring=4.4, bright=(1, .85, 1.1)[k])
 
 
@@ -343,7 +350,7 @@ def crystal_start():
     scale = (A5, B5, CS6, E6, FS6, A6, CS7, E7)
     for i in range(1, 24):
         put(x, glass(scale[min(7, i // 3)] * (1 + .003 * (i % 3)), .16, .10 + .10 * np.sin(np.pi * i / 24), bright=.8), ease(i / 24) * 1.05)
-    for f, at, w in ((A4, .30, .42), (E5, .42, .40), (CS6, .56, .30), (A5, .66, .34)):
+    for f, at, w in ((A4, .30, .40), (CS6, .52, .28), (E5, .78, .36), (A5, 1.03, .42)):
         put(x, glass(f, 1.75 - at, w, .20, 3.1, bright=.35), at)
     return room(x, .20, .7, 9000)
 
@@ -426,7 +433,7 @@ def crystal_seal():
     put(x, hit([(110, .55, .12), (220, .42, .09)], .2, (.16, 3000, 9000, .002), 402), 0)
     for i, f in enumerate((A4, E5, A5, CS6, E6, A6, CS7)):
         put(x, glass(f, 1.9 - i * .021, .40 - .035 * i, .002, 3.4), i * .021)
-    return room(x, .22, 1.1, 10000)
+    return full(room(x, .22, 1.1, 10000), 1.6)
 
 
 # name: (samples, peak, rate)
@@ -458,27 +465,27 @@ def catalogue():
     add('uncheck', uncheck(), .140)
     add('remove', remove(), .190)
     add('restore', restore(), .180)
-    add('land', land('console'), .190)
-    add('catch', catch('console'), .200)
+    add('land', land('console'), .290)
+    add('catch', catch('console'), .150)
     add('theme_scan', theme_scan(), .150)
-    add('theme_bloom', theme_bloom(), .150)
+    add('theme_bloom', theme_bloom(), .095)
     add('countdown_saved', countdown_saved(), .185)
     add('lap_marked', lap_marked(), .200)
-    add('slide', slide(), .110)
+    add('slide', slide(), .070)
     add('focus_seal', focus_seal(), .300)
     add('crystal_start', crystal_start(), .220)
     add('crystal_pause', crystal_pause(), .160)
     add('crystal_resume', crystal_resume(), .145)
     add('crystal_rewind', rewind('crystal'), .150)
     add('crystal_complete', crystal_complete(), .220)
-    add('crystal_uncheck', crystal_uncheck(), .115)
+    add('crystal_uncheck', crystal_uncheck(), .075)
     add('crystal_land', land('crystal'), .150)
-    add('crystal_catch', catch('crystal'), .160)
-    add('crystal_seal', crystal_seal(), .280)
+    add('crystal_catch', catch('crystal'), .125)
+    add('crystal_seal', crystal_seal(), .300)
     add('pomodoro_done', chime(FOCUS, 3.3, bar, .20, ((.80, A4 / 2, .10), (.95, E5 / 2, .07))), .350, CHIME_SR)
     add('break_done', chime(BREAK, 2.65, bar, .20, ((.9, A4 / 2, .09),)), .300, CHIME_SR)
     add('countdown_done', chime(COUNT, 3.85, bar, .18), .340, CHIME_SR)
-    add('crystal_focus_done', chime(up(FOCUS), 3.3, rim, .26, ((.80, A4 / 2, .14), (.95, E5 / 2, .09))), .330, CHIME_SR)
+    add('crystal_focus_done', chime(up(FOCUS), 3.3, rim, .26, ((.80, A4 / 2, .08), (.95, E5 / 2, .05))), .330, CHIME_SR)
     add('crystal_break_done', chime(up(BREAK), 2.65, rim, .26, ((.9, A4 / 2, .12),)), .290, CHIME_SR)
     add('crystal_countdown_done', chime(up(COUNT), 3.85, rim, .24), .320, CHIME_SR)
     return cues
