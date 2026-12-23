@@ -292,11 +292,22 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     await p.cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }); await addTask(p, 'Çevrimdışı görev'); await p.tap('Odak sekmesi', { wait: 500 }); await p.tap(START, { wait: 500 }); await p.tap('Geri Sayım sekmesi', { wait: 500 }); await p.tap('Profil sekmesi', { wait: 700 }); const t = await p.text(); p.check('every screen works offline', t.length > 80); p.check('the task is saved', (await titles(p)).includes('Çevrimdışı görev'));
   });
 
-  scene('web-shell-offline', { build: 'pages', path: '/focusflow/', limit: 80000 }, async (p) => {
+  scene('web-shell-without-net', { build: 'pages', path: '/focusflow/', limit: 80000 }, async (p) => {
     const cached = await p.js(`(async()=>{if(!('serviceWorker' in navigator))return 'none';await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(r,20000))]);const names=await caches.keys();return names.length?(await(await caches.open(names[0])).keys()).length:0})()`); p.note('files kept for offline use', cached);
     await addTask(p, 'İnternet varken'); p.network(false);
     for (const path of ['/focusflow/', '/focusflow/pomodoro', '/focusflow/countdown/', '/focusflow/profile']) { await p.go(path); p.check(`${path} opens without a connection`, Boolean(await p.find('Liste sekmesi')), (await p.allText()).slice(0, 120)); }
     await p.go('/focusflow/'); p.check('tasks are there', (await p.text()).includes('İnternet varken')); await addTask(p, 'İnternet yokken'); await p.go('/focusflow/'); p.check('a task added without a connection stays', (await titles(p)).includes('İnternet yokken')); p.network(true);
+  });
+
+  scene('game-hammer', { path: '/pomodoro', timer: running(600000) }, async (p) => {
+    await p.tap('2048', { wait: 700 }).catch(() => p.tap('Mini oyun', { wait: 700 })).catch((e) => p.note('open', e.message)); await p.shot(); for (let i = 0; i < 120; i++) { const [k, c] = [['ArrowLeft', 37], ['ArrowUp', 38], ['ArrowRight', 39], ['ArrowDown', 40]][(i * 7 + (i >> 2)) % 4]; await p.key(k, k, c); await sleep(12 + (i % 4) * 25); }
+    const board = await p.js(`[...document.querySelectorAll('[data-testid^="2048-cell"]')].map(e=>e.textContent)`); p.check('the board holds sixteen cells with valid numbers', board.length === 16 && board.every((v) => v === '' || (Number(v) >= 2 && Number.isInteger(Math.log2(Number(v))))), board); await p.key('Escape', 'Escape', 27); await sleep(500); p.check('the timer behind it kept running', (await timer(p)).endTimestamp > 0);
+  });
+  scene('many-subtasks', { local: { [KEYS.todos]: [task('a', { subtasks: Array.from({ length: 80 }, (_, k) => ({ id: 's' + k, title: 'Adım ' + k, done: false })) }), task('b')] } }, async (p) => {
+    await p.tap('Görevi düzenle: Görev a', { wait: 700 }); await p.tap('Görevi kaydet', { wait: 900 }); p.check('eighty steps survive an edit', (await p.read(KEYS.todos)).find((x) => x.id === 'a').subtasks.length === 80, (await p.read(KEYS.todos)).find((x) => x.id === 'a').subtasks?.length); await p.shot();
+  });
+  scene('language-while-running', { path: '/pomodoro', timer: running(600000, { focusedTodoId: 'a' }) }, async (p) => {
+    const before = await timer(p); await p.tap('Sistem ayarları', { wait: 700 }); await p.tap('English', { wait: 900 }).catch(() => p.tap('EN', { wait: 900 })); const after = await timer(p); p.check('the session keeps its end time and task', after.endTimestamp === before.endTimestamp && after.focusedTodoId === 'a', { before, after }); p.check('the screen is English', /Pause/.test(await p.allText()));
   });
 
   // --- Long life -----------------------------------------------------------------------------------
@@ -358,7 +369,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
 
   for (const theme of ['klasik', 'bios']) scene('first-run-walk-' + theme, { fresh: true, boot: false, limit: 80000, local: { [KEYS.settings]: { themeMode: theme, liquidGlass: false, crtEnabled: true, hapticsEnabled: true, soundEnabled: false, motionMode: 'smooth', language: 'tr' } } }, async (p) => {
     await p.until(() => p.find('Buti').catch(() => null), 20000); await sleep(500); await p.tap('Buti', { wait: 300 }); await p.tap('Devam', { wait: 1500 }); const seen = [];
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 26; i++) {
       const state = await p.js(`(()=>{const d=[...document.querySelectorAll('[role=dialog],[aria-modal=true]')].at(-1);if(!d)return null;const bg=getComputedStyle(d).backgroundColor;const solid=[d,...d.querySelectorAll(':scope > *')].some(e=>{const c=getComputedStyle(e).backgroundColor,r=e.getBoundingClientRect();return !/, 0\\)$|transparent/.test(c)&&r.width>=innerWidth-2&&r.height>=innerHeight-2});return{label:d.getAttribute('aria-label'),bg,solid,text:d.innerText.replace(/\\s+/g,' ').slice(0,70)}})()`);
       if (!state) break; seen.push(state); await p.shot(String(i).padStart(2, '0')); if (state.label === 'Butino tanıtımı') p.check(`welcome page ${i + 1} covers the app behind it`, state.solid, state);
       const b = await p.js(`(()=>{const d=[...document.querySelectorAll('[role=dialog],[aria-modal=true]')].at(-1);const all=[...d.querySelectorAll('[role=button],button')].filter(e=>/^(Devam|Başlayalım|Buti ile gez|İleri|Sonraki|Anladım|Bitir|Tamam|Evet|Bu temayla|Başla)/.test((e.getAttribute('aria-label')||e.textContent).trim())&&e.getAttribute('aria-disabled')!=='true');const e=${theme === 'bios'} && all.find(e=>e.textContent.trim()==='Buti ile gez')||all.at(-1);if(!e)return null;const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,t:e.textContent.trim()}})()`);
