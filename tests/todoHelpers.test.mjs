@@ -38,6 +38,21 @@ test('filterTodos handles Turkish case-insensitive search, category, and status'
   assert.equal(filterTodos(todos, { status: 'tumu', category: 'is', query: '' }).length, 1);
 });
 
+test('search finds a word whichever way its i was typed', () => {
+  const list = ['Inbox temizliği', 'INTERVIEW prep', 'İstanbul gezisi', 'Işık ayarı', 'ılık süt'].map((title, i) => ({
+    id: String(i), title, category: 'genel', priority: 'orta', completed: false, createdAt: i,
+  }));
+  const find = (query) => filterTodos(list, { status: 'tumu', category: 'hepsi', query }).map(({ title }) => title);
+  assert.deepEqual(find('inbox'), ['Inbox temizliği']);
+  assert.deepEqual(find('INBOX'), ['Inbox temizliği']);
+  assert.deepEqual(find('interview'), ['INTERVIEW prep']);
+  assert.deepEqual(find('istanbul'), ['İstanbul gezisi']);
+  assert.deepEqual(find('İSTANBUL'), ['İstanbul gezisi']);
+  assert.deepEqual(find('ışık'), ['Işık ayarı']);
+  assert.deepEqual(find('ILIK'), ['ılık süt']);
+  assert.deepEqual(find('i\u0307stanbul'), ['İstanbul gezisi'], 'typed on a keyboard that sends the dot separately');
+});
+
 test('sortTodos places active tasks first ordered by priority and completed tasks last', () => {
   const now = 1_700_000_000_000;
   const unsorted = [
