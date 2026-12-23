@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Yarın gelince Bugün olur:** Yarına bırakılan görev günü gelince Bugün’de görünür.
 - **Mola süresi ayrı:** Molayı değiştirmek odak süresine dokunmaz.
 - **Çift dokunuş:** Pencere kapanırken gelen ikinci dokunuş arkadaki ekrana düşmez.
+- **Web sürümü internetsiz açılır:** Bir kez açtıktan sonra bağlantı yokken de çalışır.
 - **Android geri tuşu:** Önce Liste’ye döner, uygulamadan oradan çıkar.
 - **Küçük düzeltmeler:** Seri 14 günde durmaz, arama I, İ, ı ve i’yi aynı sayar, yedekte geri sayımlar da var.
 - **Güvenli silme:** Geri sayımda Sil’e çift dokunmak artık onay düğmesine denk gelip silmez. Görev silme kaydedilemezse kart yerine geri gelir.
@@ -73,6 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Tomorrow becomes Today:** A task planned for tomorrow shows under Today when the day comes.
 - **Breaks have their own length:** Changing a break leaves the focus length alone.
 - **Double taps:** A second tap while a window closes no longer lands on the screen behind it.
+- **The web version opens offline:** After one visit it works without a connection too.
 - **Android back button:** It returns to the List first and leaves the app from there.
 - **Smaller fixes:** Streaks no longer stop at 14 days, search treats I, İ, ı and i alike, and the backup includes countdowns.
 - **Safer deletes:** Double-tapping Delete on a countdown no longer lands on the confirm button. If a task delete cannot be saved, the card slides back.

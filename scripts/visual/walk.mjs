@@ -80,8 +80,8 @@ export default async (scene) => {
     say('hammer-break', await p.js(clockText), await p.js(`Object.values(JSON.parse(sessionStorage.getItem('@butino/pomodoro_timer_v1'))).slice(0,2).join()`), 'log', await p.js(`JSON.parse(localStorage.getItem('@ps1_gorev_karti/session_log_v1')).length`)); await p.still('hizli-bitis');
   });
   await plain('e-hizli-sifirla', { path: P }, async (p, go) => {
-    await go('Sayacı başlat', 1600); await go('Sayacı sıfırla', 150); await go('Sıfırlamayı onayla', 60); await go('Sayacı başlat', 60); await go('Sayacı duraklat', 60); await go('Sayaca devam', 700);
-    say('rewind-start', await p.js(clockText)); await go('50', 60).catch(() => {}); await go('Sayacı sıfırla', 150); await go('Sıfırlamayı onayla', 30); await go('50 dakika', 40); await go('15 dakika', 40); await go('25 dakika', 900); say('presets', await p.js(clockText)); await p.still('hizli-sifirla');
+    await go('Sayacı başlat', 1600); await go('Sayacı sıfırla', 150); await go('Sıfırlamayı onayla', 60); await go('Sayacı başlat', 60); await go('Sayacı duraklat', 60); await go('Sayacı başlat', 1500);
+    say('rewind-start', await p.js(clockText)); await go('Sayacı sıfırla', 150); await go('Sıfırlamayı onayla', 30); await go('50 dakika', 40); await go('15 dakika', 40); await go('25 dakika', 900); say('presets', await p.js(clockText)); await p.still('hizli-sifirla');
   });
   await plain('e-hizli-krono', { path: P }, async (p, go) => {
     await go('Kronometre', 60); await go('Pomodoro', 60); await go('Kronometre', 700); await go('Başlat', 1200); await go('Tur kaydet', 40); await go('Tur kaydet', 40); await go('Duraklat', 60); await go('Kronometreyi sıfırla', 80); await go('Başlat', 900); await p.still('hizli-krono');
@@ -94,7 +94,7 @@ export default async (scene) => {
   for (const [theme, glass] of [['klasik', false], ['bios', false], ['klasik', true], ['bios', true], ['liquid', true], ['ultra-liquid', false], ['ultra-liquid-light', false], ['amber', false], ['sage', false], ['lilac', true], ['peach', false], ['rose', true]]) {
     const id = theme + (glass ? '-cam' : '');
     await plain('e-ilk-' + id, { first: true, ready: 'Butino tanıtımı', theme, glass }, async (p) => {
-      await p.sleep(900); const seen = await p.js(`(()=>{const e=document.querySelector('[aria-label="Butino tanıtımı"]');let n=document.elementFromPoint(195,300),c=[];while(n){const b=getComputedStyle(n).backgroundColor;if(!/, 0\)|transparent/.test(b))c.push(b);n=n.parentElement}return c.slice(0,3).join(' | ')})()`); say('A1', id, seen);
+      await p.sleep(900); const seen = await p.js(`(()=>{const e=document.querySelector('[aria-label="Butino tanıtımı"]');let n=document.elementFromPoint(195,300),c=[];while(n){const b=getComputedStyle(n).backgroundColor;if(!b.endsWith(', 0)'))c.push(b);n=n.parentElement}return c.slice(0,3).join(' | ')})()`); say('A1', id, seen);
       for (let i = 0; i < 5; i++) { await p.still(`ilk-${id}-${i}`); await p.drag(320, 520, 80, 520, { ms: 220 }); await p.sleep(850); }
     });
   }

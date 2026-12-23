@@ -251,7 +251,8 @@ export function ConsoleHeader({
                   <MascotAvatar id={mascotId} size={40} still={!isActive || reducedMotion} />
                 </View>
               </Pressable>
-              <View style={styles.brandTextWrap}>
+              {/* Dar sütunda ad düğmelerin altına girmez; maskot yeter. */}
+              {narrow && width < 740 ? null : <View style={styles.brandTextWrap}>
                 <View style={styles.brandTitleRow}>
                   <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
                     BUTINO
@@ -308,7 +309,7 @@ export function ConsoleHeader({
                     </Text>
                   )}
                 </View>
-              </View>
+              </View>}
             </Animated.View>
 
             <View style={[styles.actions, stackedHeader && styles.actionsStacked]}>

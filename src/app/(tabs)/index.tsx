@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   containerSide: { flexDirection: 'row', maxWidth: 980, columnGap: SPACING.lg },
-  rail: { flexGrow: 0, flexShrink: 0, width: '38%', maxWidth: 340 },
+  rail: { flexGrow: 0, flexShrink: 0, width: '39%', maxWidth: 340 },
   main: { flex: 1, minWidth: 0 },
   // Ekle düğmesi satırların sağında kendi boşluğunda durur.
   listSide: { paddingRight: 56 + SPACING.md },
