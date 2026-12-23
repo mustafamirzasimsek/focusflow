@@ -1,15 +1,25 @@
+export type VoiceLane = 'main' | 'touch' | 'layer';
+
+interface Voice { node: AudioBufferSourceNode; gain: GainNode; lane: VoiceLane }
+
+/** Kesilen ses tık diye kopmaz, bu kadar sürede söner. */
+const RELEASE_S = 0.014;
+const TOUCH_VOICES = 4;
+
 /** One audio context for all short cues. Unlock it on an actual user gesture. */
 export function createWebSoundPlayer(
   createContext: () => AudioContext | undefined,
   loadBytes: (source: number) => Promise<ArrayBuffer>,
 ) {
   let context: AudioContext | undefined;
-  let active: AudioBufferSourceNode | undefined;
+  let voices: Voice[] = [];
   const buffers = new Map<number, Promise<AudioBuffer>>();
+  const decoded = new Map<number, AudioBuffer>();
 
   function getContext() {
     if (!context || context.state === 'closed') {
       buffers.clear();
+      decoded.clear();
       context = createContext();
     }
     return context;
@@ -25,7 +35,10 @@ export function createWebSoundPlayer(
   function load(ctx: AudioContext, source: number) {
     let result = buffers.get(source);
     if (!result) {
-      result = loadBytes(source).then((bytes) => ctx.decodeAudioData(bytes)).catch((error: unknown) => {
+      result = loadBytes(source).then((bytes) => ctx.decodeAudioData(bytes)).then((buffer) => {
+        if (buffers.get(source) === result) decoded.set(source, buffer);
+        return buffer;
+      }).catch((error: unknown) => {
         if (buffers.get(source) === result) buffers.delete(source);
         throw error;
       });
@@ -39,37 +52,57 @@ export function createWebSoundPlayer(
     if (ctx) for (const source of sources) void load(ctx, source).catch(() => {});
   }
 
-  function stop() {
-    if (!active) return;
-    const previous = active;
-    active = undefined;
-    try { previous.stop(); } catch { /* Already ended. */ }
-    previous.disconnect();
+  function release(voice: Voice) {
+    voices = voices.filter((item) => item !== voice);
+    try {
+      const at = context?.currentTime ?? 0;
+      voice.gain.gain.setValueAtTime(voice.gain.gain.value, at);
+      voice.gain.gain.linearRampToValueAtTime(0, at + RELEASE_S);
+      voice.node.stop(at + RELEASE_S);
+    } catch { /* Already ended. */ }
   }
 
-  async function play(source: number, allowed: () => boolean) {
+  function stop(lane?: VoiceLane) {
+    for (const voice of voices) if (!lane || voice.lane === lane) release(voice);
+  }
+
+  function begin(ctx: AudioContext, buffer: AudioBuffer, lane: VoiceLane) {
+    const node = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    node.buffer = buffer;
+    if (lane === 'main') { stop('main'); stop('touch'); }
+    if (lane === 'touch') {
+      const touches = voices.filter((voice) => voice.lane === 'touch');
+      if (touches.length >= TOUCH_VOICES) release(touches[0]);
+    }
+    const voice: Voice = { node, gain, lane };
+    node.connect(gain);
+    gain.connect(ctx.destination);
+    node.onended = () => {
+      voices = voices.filter((item) => item !== voice);
+      node.disconnect();
+      gain.disconnect();
+    };
+    voices.push(voice);
+    try { node.start(); } catch (error) { release(voice); throw error; }
+  }
+
+  /** Ses hazırsa aynı karede başlar; değilse yüklenince, hâlâ geçerliyse. */
+  async function play(source: number, allowed: () => boolean, lane: VoiceLane = 'main') {
     const ctx = context;
     if (!ctx || ctx.state === 'closed' || !allowed()) return false;
-    let candidate: AudioBufferSourceNode | undefined;
     try {
+      const ready = decoded.get(source);
+      if (ready && ctx.state === 'running') {
+        begin(ctx, ready, lane);
+        return true;
+      }
       const buffer = await load(ctx, source);
       if (ctx !== context || ctx.state !== 'running' || !allowed()) return false;
-      const node = ctx.createBufferSource();
-      candidate = node;
-      node.buffer = buffer;
-      stop();
-      node.connect(ctx.destination);
-      node.onended = () => {
-        if (active === node) active = undefined;
-        node.disconnect();
-      };
-      active = node;
-      node.start();
+      begin(ctx, buffer, lane);
       return true;
     } catch {
       // A slow, failed tap must not stop a newer timer alert.
-      if (candidate && active === candidate) stop();
-      else candidate?.disconnect();
       return false;
     }
   }

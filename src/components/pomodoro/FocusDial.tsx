@@ -2,63 +2,79 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
+  Easing,
   interpolate,
   ReduceMotion,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { lightLayer } from '@/theme/material';
-import { MOTION_CURVES, useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { withAlpha } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { isUltraTheme } from '@/types/todo';
-import { DIAL_SEGMENTS, litSegments, nextDialStep } from '@/utils/dialSteps';
-import { WIND_UP_MS, windUpTime } from '@/utils/dialTurn';
-import { LightTrail, prismTrail, SegmentDial, spectrum } from './SegmentDial';
+import { heldWaveMs, repainted, sliceLight } from '@/utils/dialLight';
+import { DIAL_SEGMENTS, litSegments } from '@/utils/dialSteps';
+import { REWIND_MS, WIND_UP_MS, windUpEase } from '@/utils/dialTurn';
+import { LightTrail, LitSlice, prismTrail, SegmentDial, spectrum } from './SegmentDial';
 
-const STEP_MS = 20;
-const SWEEP_MS = 680;
-const PRISM_SWEEP_MS = 1050;
+/** Başlat'ta ışığın kadranı dolaşma süresi. Kol ve ses de bu süreye göre çalışır. */
+export const LAP_MS = 680;
+export const PRISM_LAP_MS = 1050;
+const REPAINT_MS = 300;
 const DEGREES = 360 / DIAL_SEGMENTS;
+const never = { reduceMotion: ReduceMotion.Never } as const;
 
-/**
- * Başlat'a basınca kadranı bir tur dolaşan ışık. Dilimlere oturarak ilerler, bir kez çalışır.
- * Ultra'da beyaz ışık yolda renklerine ayrılır: kuyruk daha uzun ve renklidir.
- */
-function IgnitionSweep({ size, colors, running, prism }: {
-  size: number; colors: readonly string[]; running: boolean; prism: boolean;
+interface DialValues {
+  lit: SharedValue<number>;
+  wound: SharedValue<number>;
+  level: SharedValue<number>;
+  wave: SharedValue<number>;
+  comet: SharedValue<number>;
+  melt: SharedValue<number>;
+  paint: SharedValue<number>;
+}
+
+/** Bir dilimin ışığı. Hareket bütünüyle UI iş parçacığındadır; dilim yeniden çizilmez, yalnız parlaklığı değişir. */
+const Slice = React.memo(function Slice({ index, values, size, color, dark, cut, role }: {
+  index: number;
+  values: DialValues;
+  size: number;
+  color: string;
+  dark: boolean;
+  cut: boolean;
+  /** Aşama değişirken giden renk ile gelen renk aynı ışığı paylaşır. */
+  role: 'only' | 'coming' | 'going';
 }) {
-  const { reducedMotion } = useMotionPreference();
-  const lap = useSharedValue(1);
-  const before = useRef(running);
-  useEffect(() => {
-    const started = running && !before.current;
-    before.current = running;
-    cancelAnimation(lap);
-    if (!started || reducedMotion) {
-      lap.set(1);
-      return;
-    }
-    lap.set(0);
-    lap.set(withTiming(1, {
-      duration: prism ? PRISM_SWEEP_MS : SWEEP_MS, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never,
-    }));
-  }, [lap, prism, reducedMotion, running]);
-
-  const orbit = useAnimatedStyle(() => {
-    const value = lap.get();
-    return {
-      opacity: interpolate(value, [0, 0.06, 0.8, 1], [0, 1, 1, 0]),
-      transform: [{ rotate: `${prism ? value * 360 : Math.round(value * DIAL_SEGMENTS) * DEGREES}deg` }],
-    };
-  }, [prism]);
+  const { lit, wound, level, wave, comet, melt, paint } = values;
+  const glow = useAnimatedStyle(() => {
+    const light = sliceLight(index, {
+      lit: lit.get(), wound: wound.get(), level: level.get(), wave: wave.get(), comet: comet.get(), melt: melt.get(),
+    });
+    if (role === 'only') return { opacity: light };
+    const share = repainted(index, paint.get());
+    return { opacity: light * (role === 'coming' ? share : 1 - share) };
+  }, [index, role]);
   return (
-    <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, orbit]}>
-      <LightTrail size={size} colors={colors} long={prism} />
+    <Animated.View style={[StyleSheet.absoluteFill, glow]} testID="precision-dial-slice">
+      <LitSlice size={size} index={index} color={color} light="#FFFFFF" dark={dark} cut={cut} />
     </Animated.View>
   );
-}
+});
+
+const SLICES = Array.from({ length: DIAL_SEGMENTS }, (_, index) => index);
+
+const Ring = React.memo(function Ring({ colors, ...slice }: Omit<React.ComponentProps<typeof Slice>, 'index' | 'color'> & {
+  colors: string | readonly string[];
+}) {
+  return SLICES.map((index) => (
+    <Slice key={index} index={index} color={typeof colors === 'string' ? colors : colors[index]} {...slice} />
+  ));
+});
 
 /** Ultra: oda kısılınca ışık kadranda toplanır ve seans ilerledikçe güçlenir. */
 function PrismPool({ running, progress, color, strength }: { running: boolean; progress: number; color: string; strength: number }) {
@@ -66,8 +82,8 @@ function PrismPool({ running, progress, color, strength }: { running: boolean; p
   const level = useSharedValue(0);
   const target = running ? 0.5 + progress * 0.5 : 0;
   useEffect(() => {
-    level.set(reducedMotion ? target : withTiming(target, { duration: 1400, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }));
-  }, [level, reducedMotion, target]);
+    level.set(reducedMotion ? target : withTiming(target, { duration: running ? 1400 : 360, easing: MOTION_CURVES.move, ...never }));
+  }, [level, reducedMotion, running, target]);
   const style = useAnimatedStyle(() => ({ opacity: level.get() }));
   return (
     <Animated.View pointerEvents="none" aria-hidden style={[
@@ -78,50 +94,167 @@ function PrismPool({ running, progress, color, strength }: { running: boolean; p
   );
 }
 
-/** Sayaç kadranı: Başlat'ta bir tur ışık, sıfırlama ve süre değişiminde dilim dilim geçiş. */
-export const FocusDial = React.memo(function FocusDial({ size, progressRatio, running, wound = 0, windingUp = false, activeColor }: {
+type Stage = 'set' | 'running' | 'held';
+
+/**
+ * Sayaç kadranı. Tek ışık vardır ve hep saat yönünde ilerler:
+ * Başlat'ta kadranı dolaşan ışık kurulmuş dilimleri toplayarak geçer; duraklatınca dilimler baştan 12'ye
+ * doğru kısılır, sürdürünce aynı yoldan parlar; sıfırlayınca dolu dilimler kurulu ışığa iner ve kolla birlikte
+ * kurulu süreye döner.
+ */
+export const FocusDial = React.memo(function FocusDial({
+  size, progressRatio, running, held = false, wound = 0, windingUp = false, turning = false, away = false, activeColor, paintKey,
+}: {
   size: number;
   progressRatio: number;
   running: boolean;
+  /** Süre başlamış ama duraklatılmış. */
+  held?: boolean;
   /** Kurulu süre, dilim olarak. Sayaç işlerken 0 verilir. */
   wound?: number;
   /** Açılıştaki ilk kurulum: dilimler kolun hızına uyar. */
   windingUp?: boolean;
+  /** Parmak kolu çeviriyor: dilimler beklemeden izler. */
+  turning?: boolean;
+  /** Kadran bitiş penceresinde. Dönünce dolu kadrandan devam eder. */
+  away?: boolean;
   activeColor: string;
+  /** Aşama. Değişince renk 12'den başlayıp kolla yolculuk eder; tema değişiminde beklemez. */
+  paintKey?: string;
 }) {
   const { reducedMotion } = useMotionPreference();
   const { palette } = useAppTheme();
   const prism = isUltraTheme(palette.mode);
   const { isDark } = palette;
   const { idle } = palette.display;
-  // Kadran yalnızca dilim değişince yeniden çizilir; kronometre saniyede yirmi kez yenilenir.
-  const colors = useMemo(() => ({
-    lit: prism ? spectrum(isDark) : activeColor, idle, light: '#FFFFFF', dark: isDark,
-  }), [activeColor, idle, isDark, prism]);
-  const sweep = useMemo(() => prism ? prismTrail(isDark) : [activeColor], [activeColor, isDark, prism]);
-  const target = litSegments(progressRatio);
-  const [shown, setShown] = useState(target);
-  if (shown !== target && (reducedMotion || Math.abs(shown - target) === 1)) setShown(target);
-  const [armed, setArmed] = useState(wound);
-  if (armed !== wound && (reducedMotion || (!windingUp && Math.abs(armed - wound) === 1))) setArmed(wound);
+  const setLevel = isDark ? 0.5 : 0.44;
+  const lapMs = prism ? PRISM_LAP_MS : LAP_MS;
 
+  const stage: Stage = running ? 'running' : held ? 'held' : 'set';
+  // Yarıda duran seans da en az bir dilim gösterir; duraklatınca ışık kaybolmaz.
+  const target = stage === 'set' ? 0 : Math.max(1, litSegments(progressRatio));
+  const lit = useSharedValue(target);
+  const woundLight = useSharedValue(wound);
+  const level = useSharedValue(setLevel);
+  const wave = useSharedValue(stage === 'held' ? 1 : 0);
+  const comet = useSharedValue(-1);
+  const melt = useSharedValue(0);
+  const values = useMemo<DialValues>(() => ({ lit, wound: woundLight, level, wave, comet, melt, paint: comet }), [comet, level, lit, melt, wave, woundLight]);
+
+  // Aşama rengi: eski renk bir an daha kalır, yenisi üstünden geçer.
+  const [ink, setInk] = useState<{ key: string | undefined; color: string; from: string | null; turn: number }>(
+    { key: paintKey, color: activeColor, from: null, turn: 0 });
+  if (ink.key !== paintKey) {
+    setInk({ key: paintKey, color: activeColor, from: !prism && !reducedMotion && ink.color !== activeColor ? ink.color : null, turn: ink.turn + 1 });
+  } else if (ink.color !== activeColor) setInk({ ...ink, color: activeColor, from: null });
+  const { from: leaving, turn } = ink;
+  const painted = useSharedValue(turn);
+  const paint = useSharedValue(1);
   useEffect(() => {
-    if (shown === target && armed === wound) return;
-    const next = nextDialStep(armed, wound);
-    const pause = windingUp && wound > 0
-      ? WIND_UP_MS * (windUpTime(next / wound) - windUpTime(armed / wound)) : STEP_MS;
-    const timer = setTimeout(() => {
-      setShown((current) => nextDialStep(current, target));
-      setArmed(next);
-    }, pause);
-    return () => clearTimeout(timer);
-  }, [armed, shown, target, windingUp, wound]);
+    if (leaving === null) return;
+    painted.set(turn);
+    paint.set(0);
+    paint.set(withTiming(1, { duration: REPAINT_MS, easing: MOTION_CURVES.move, ...never }));
+    const done = setTimeout(() => setInk((now) => now.turn === turn ? { ...now, from: null } : now), REPAINT_MS + 60);
+    return () => { clearTimeout(done); cancelAnimation(paint); paint.set(1); };
+  }, [leaving, paint, painted, turn]);
+  const inked = useMemo(() => ({ ...values, paint }), [paint, values]);
+
+  const before = useRef<{ stage: Stage; wound: number; target: number; away: boolean; level: number }>({ stage, wound, target, away, level: setLevel });
+  useEffect(() => {
+    const last = before.current;
+    before.current = { stage, wound, target, away, level: setLevel };
+    const settle = () => {
+      for (const value of [lit, woundLight, level, wave, comet, melt]) cancelAnimation(value);
+      comet.set(-1);
+      melt.set(0);
+      level.set(setLevel);
+      wave.set(stage === 'held' ? 1 : 0);
+      lit.set(target);
+      woundLight.set(wound);
+    };
+    if (reducedMotion) { settle(); return; }
+    // Kadran pencereye uçtu: buradaki ışık dönüşe kadar olduğu gibi durur.
+    if (away) return;
+    if (last.level !== setLevel && stage === 'set') level.set(setLevel);
+    const landed = last.away;
+
+    if (stage === 'running' && (last.stage === 'set' || landed)) {
+      // Yeni seans: ışık bir tur atar, geçtiği kurulu dilimleri toplar, tur kapanınca ilk dilimde kalır.
+      if (landed) { woundLight.set(DIAL_SEGMENTS); level.set(1); lit.set(0); }
+      cancelAnimation(woundLight);
+      cancelAnimation(melt); melt.set(0);
+      cancelAnimation(wave); wave.set(0);
+      cancelAnimation(lit); lit.set(0);
+      comet.set(0);
+      comet.set(withTiming(DIAL_SEGMENTS + 3, { duration: lapMs * 1.09, easing: MOTION_CURVES.move, ...never }, (finished) => {
+        if (!finished) return;
+        woundLight.set(0);
+        comet.set(-1);
+      }));
+      lit.set(withDelay(lapMs - 40, withTiming(target, { duration: 110, easing: MOTION_CURVES.enter, ...never })));
+      return;
+    }
+    if (stage === 'set' && (last.stage !== 'set' || landed)) {
+      // Sıfırlama ya da pencereden dönüş: dolu dilimler kurulu ışığa iner, sınır kolla birlikte yürür.
+      const reached = landed ? DIAL_SEGMENTS : last.target;
+      cancelAnimation(comet); comet.set(-1);
+      cancelAnimation(woundLight); woundLight.set(reached);
+      if (landed) { lit.set(reached); level.set(setLevel); }
+      woundLight.set(withTiming(wound, { duration: REWIND_MS, easing: MOTION_CURVES.move, ...never }));
+      melt.set(withTiming(1, { duration: 160, easing: MOTION_CURVES.enter, ...never }, (finished) => {
+        if (!finished) return;
+        lit.set(0); melt.set(0); wave.set(0);
+      }));
+      return;
+    }
+    if (stage !== last.stage) {
+      if (comet.get() >= 0) {
+        cancelAnimation(comet);
+        comet.set(-1);
+        woundLight.set(0);
+        cancelAnimation(lit);
+        lit.set(target);
+      }
+      const span = heldWaveMs(target);
+      wave.set(withTiming(stage === 'held' ? 1 : 0, {
+        duration: stage === 'held' ? span : Math.min(240, span), easing: Easing.linear, ...never,
+      }));
+      return;
+    }
+    if (stage !== 'set') {
+      if (target !== last.target) lit.set(withTiming(target, { duration: Math.abs(target - last.target) > 1 ? REWIND_MS : 180, easing: MOTION_CURVES.move, ...never }));
+      return;
+    }
+    if (wound === last.wound) return;
+    woundLight.set(windingUp ? withTiming(wound, { duration: WIND_UP_MS, easing: windUpEase, ...never })
+      : turning ? withTiming(wound, { duration: 60, easing: Easing.linear, ...never })
+        : withSpring(wound, { ...MOTION_SPRINGS.gentle, overshootClamping: true, ...never }));
+  }, [away, comet, lapMs, level, lit, melt, reducedMotion, setLevel, stage, target, turning, wave, windingUp, wound, woundLight]);
+
+  const base = useMemo(() => ({ lit: idle, idle, light: '#FFFFFF', dark: isDark }), [idle, isDark]);
+  const trail = useMemo(() => prism ? prismTrail(isDark) : [activeColor], [activeColor, isDark, prism]);
+  const prismColors = useMemo(() => spectrum(isDark), [isDark]);
+  const orbit = useAnimatedStyle(() => {
+    const at = comet.get();
+    return {
+      opacity: at < 0 ? 0 : interpolate(at, [0, 1.4, DIAL_SEGMENTS - 4, DIAL_SEGMENTS], [0, 1, 1, 0], 'clamp'),
+      transform: [{ rotate: `${(prism ? at : Math.round(at)) * DEGREES}deg` }],
+    };
+  }, [prism]);
 
   return (
     <View style={{ width: size, height: size }}>
-      {prism && <PrismPool running={running} progress={shown / DIAL_SEGMENTS} color={palette.primary} strength={isDark ? 0.34 : 0.17} />}
-      <SegmentDial size={size} lit={shown} wound={armed} cut={prism} colors={colors} />
-      <IgnitionSweep size={size} colors={sweep} running={running} prism={prism} />
+      {prism && <PrismPool running={running} progress={target / DIAL_SEGMENTS} color={palette.primary} strength={isDark ? 0.34 : 0.17} />}
+      <SegmentDial size={size} lit={0} wound={0} cut={prism} colors={base} />
+      <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
+        {leaving !== null && <Ring colors={leaving} values={inked} size={size} dark={isDark} cut={prism} role="going" />}
+        <Ring colors={prism ? prismColors : activeColor} values={inked} size={size} dark={isDark} cut={prism}
+          role={leaving === null ? 'only' : 'coming'} />
+      </View>
+      <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, orbit]}>
+        <LightTrail size={size} colors={trail} long={prism} />
+      </Animated.View>
     </View>
   );
 });

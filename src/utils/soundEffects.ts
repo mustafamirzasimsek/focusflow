@@ -2,43 +2,100 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-aud
 import { AppState, Platform } from 'react-native';
 import { Asset } from 'expo-asset';
 import { isAudibleUiControl, soundPriority } from './uiTapPolicy';
-import { createWebSoundPlayer } from './webSoundPlayer';
+import { createWebSoundPlayer, type VoiceLane } from './webSoundPlayer';
 import { createSoundPlaybackGate } from './soundPlaybackGate';
 
-export type SoundEffectKey = 'complete' | 'pomodoroDone' | 'breakDone' | 'countdownDone' | 'countdownSaved' | 'lapMarked' | 'uiTap' | 'dialTick' | 'focusStart';
+export type SoundEffectKey =
+  | 'uiTap' | 'dialTick' | 'dialDetent' | 'dialStop' | 'toggleOn' | 'toggleOff'
+  | 'focusStart' | 'timerPause' | 'timerResume' | 'rewind'
+  | 'check' | 'complete' | 'uncheck' | 'remove' | 'restore' | 'land' | 'catch' | 'slide'
+  | 'themeScan' | 'themeBloom' | 'countdownSaved' | 'lapMarked'
+  | 'focusSeal' | 'pomodoroDone' | 'breakDone' | 'countdownDone';
 /** Ultra Liquid Glass kendi cam sesleriyle çalışır; karşılığı olmayan sesler ortaktır. */
 export type SoundSet = 'console' | 'crystal';
-interface Cue { source: number; lengthMs: number }
 
-const SOUNDS: Record<Exclude<SoundEffectKey, 'focusStart'>, Cue> = {
-  dialTick: { source: require('../../assets/sounds/dial_tick.wav'), lengthMs: 24 },
-  uiTap: { source: require('../../assets/sounds/ui_tap.wav'), lengthMs: 78 },
-  complete: { source: require('../../assets/sounds/complete.wav'), lengthMs: 145 },
-  pomodoroDone: { source: require('../../assets/sounds/pomodoro_done.wav'), lengthMs: 3300 },
-  breakDone: { source: require('../../assets/sounds/break_done.wav'), lengthMs: 2650 },
-  countdownSaved: { source: require('../../assets/sounds/countdown_saved.wav'), lengthMs: 182 },
-  lapMarked: { source: require('../../assets/sounds/lap_marked.wav'), lengthMs: 112 },
-  countdownDone: { source: require('../../assets/sounds/countdown_done.wav'), lengthMs: 3850 },
+/**
+ * Bir sesin çeşitleri. Sık duyulan sesler tek dosya değildir: dokunuşlar sırayla değişir, kadranın tıkı ve
+ * alt adımlar basamak basamak incelir. Hepsi `scripts/render-sound-cues.py` ile üretilir.
+ */
+type Takes = readonly number[];
+
+/** Yeni bir olay sesi öncekini ancak bu kadar sonra kesebilir; kuyruğu beklenmez. */
+const EVENT_HOLD_MS = 130;
+const ALERTS: Partial<Record<SoundEffectKey, number>> = { pomodoroDone: 3300, breakDone: 2650, countdownDone: 3850 };
+const TOUCHES: ReadonlySet<SoundEffectKey> = new Set(['uiTap', 'dialTick', 'dialDetent', 'dialStop', 'toggleOn', 'toggleOff', 'slide']);
+/** Bir uyarının üstüne binen vurgular. */
+const LAYERS: ReadonlySet<SoundEffectKey> = new Set(['focusSeal']);
+
+const SOUNDS: Record<SoundEffectKey, Takes> = {
+  uiTap: [require('../../assets/sounds/ui_tap_1.wav'), require('../../assets/sounds/ui_tap_2.wav'), require('../../assets/sounds/ui_tap_3.wav')],
+  dialTick: [
+    require('../../assets/sounds/dial_tick_1.wav'), require('../../assets/sounds/dial_tick_2.wav'), require('../../assets/sounds/dial_tick_3.wav'),
+    require('../../assets/sounds/dial_tick_4.wav'), require('../../assets/sounds/dial_tick_5.wav'),
+  ],
+  dialDetent: [require('../../assets/sounds/dial_detent_1.wav'), require('../../assets/sounds/dial_detent_2.wav')],
+  dialStop: [require('../../assets/sounds/dial_stop.wav')],
+  toggleOn: [require('../../assets/sounds/toggle_on.wav')],
+  toggleOff: [require('../../assets/sounds/toggle_off.wav')],
+  focusStart: [require('../../assets/sounds/focus_start.wav')],
+  timerPause: [require('../../assets/sounds/timer_pause.wav')],
+  timerResume: [require('../../assets/sounds/timer_resume.wav')],
+  rewind: [require('../../assets/sounds/rewind.wav')],
+  check: [require('../../assets/sounds/check_1.wav'), require('../../assets/sounds/check_2.wav'), require('../../assets/sounds/check_3.wav')],
+  complete: [require('../../assets/sounds/complete.wav')],
+  uncheck: [require('../../assets/sounds/uncheck.wav')],
+  remove: [require('../../assets/sounds/remove.wav')],
+  restore: [require('../../assets/sounds/restore.wav')],
+  land: [require('../../assets/sounds/land.wav')],
+  catch: [require('../../assets/sounds/catch.wav')],
+  slide: [require('../../assets/sounds/slide.wav')],
+  themeScan: [require('../../assets/sounds/theme_scan.wav')],
+  themeBloom: [require('../../assets/sounds/theme_bloom.wav')],
+  countdownSaved: [require('../../assets/sounds/countdown_saved.wav')],
+  lapMarked: [require('../../assets/sounds/lap_marked.wav')],
+  focusSeal: [require('../../assets/sounds/focus_seal.wav')],
+  pomodoroDone: [require('../../assets/sounds/pomodoro_done.wav')],
+  breakDone: [require('../../assets/sounds/break_done.wav')],
+  countdownDone: [require('../../assets/sounds/countdown_done.wav')],
 };
 
-const CRYSTAL: Partial<Record<SoundEffectKey, Cue>> = {
-  uiTap: { source: require('../../assets/sounds/crystal_tap.wav'), lengthMs: 90 },
-  dialTick: { source: require('../../assets/sounds/crystal_tick.wav'), lengthMs: 34 },
-  complete: { source: require('../../assets/sounds/crystal_complete.wav'), lengthMs: 520 },
-  focusStart: { source: require('../../assets/sounds/crystal_start.wav'), lengthMs: 1150 },
-  pomodoroDone: { source: require('../../assets/sounds/crystal_focus_done.wav'), lengthMs: 3300 },
-  breakDone: { source: require('../../assets/sounds/crystal_break_done.wav'), lengthMs: 2650 },
+const CRYSTAL: Partial<Record<SoundEffectKey, Takes>> = {
+  uiTap: [require('../../assets/sounds/crystal_tap_1.wav'), require('../../assets/sounds/crystal_tap_2.wav'), require('../../assets/sounds/crystal_tap_3.wav')],
+  dialTick: [
+    require('../../assets/sounds/crystal_tick_1.wav'), require('../../assets/sounds/crystal_tick_2.wav'), require('../../assets/sounds/crystal_tick_3.wav'),
+    require('../../assets/sounds/crystal_tick_4.wav'), require('../../assets/sounds/crystal_tick_5.wav'),
+  ],
+  dialDetent: [require('../../assets/sounds/crystal_detent_1.wav'), require('../../assets/sounds/crystal_detent_2.wav')],
+  focusStart: [require('../../assets/sounds/crystal_start.wav')],
+  timerPause: [require('../../assets/sounds/crystal_pause.wav')],
+  timerResume: [require('../../assets/sounds/crystal_resume.wav')],
+  rewind: [require('../../assets/sounds/crystal_rewind.wav')],
+  check: [require('../../assets/sounds/crystal_check_1.wav'), require('../../assets/sounds/crystal_check_2.wav'), require('../../assets/sounds/crystal_check_3.wav')],
+  complete: [require('../../assets/sounds/crystal_complete.wav')],
+  uncheck: [require('../../assets/sounds/crystal_uncheck.wav')],
+  land: [require('../../assets/sounds/crystal_land.wav')],
+  catch: [require('../../assets/sounds/crystal_catch.wav')],
+  focusSeal: [require('../../assets/sounds/crystal_seal.wav')],
+  pomodoroDone: [require('../../assets/sounds/crystal_focus_done.wav')],
+  breakDone: [require('../../assets/sounds/crystal_break_done.wav')],
+  countdownDone: [require('../../assets/sounds/crystal_countdown_done.wav')],
 };
 let soundSet: SoundSet = 'console';
 
-function cueFor(key: SoundEffectKey): Cue | undefined {
-  return (soundSet === 'crystal' ? CRYSTAL[key] : undefined) ?? (key === 'focusStart' ? undefined : SOUNDS[key]);
+const takesFor = (key: SoundEffectKey): Takes => (soundSet === 'crystal' ? CRYSTAL[key] : undefined) ?? SOUNDS[key];
+const turn = new Map<SoundEffectKey, number>();
+
+/** `step` verilirse o basamak, verilmezse sıradaki çeşit. */
+function pickTake(key: SoundEffectKey, step?: number): number {
+  const takes = takesFor(key);
+  if (step !== undefined) return takes[Math.max(0, Math.min(takes.length - 1, step))];
+  const next = ((turn.get(key) ?? -1) + 1) % takes.length;
+  turn.set(key, next);
+  return takes[next];
 }
 
-const players = new Map<number, AudioPlayer>();
 const gate = createSoundPlaybackGate();
 let audioMode: Promise<unknown> | undefined;
-let active: AudioPlayer | undefined;
 
 const webPlayer = createWebSoundPlayer(
   () => {
@@ -55,15 +112,14 @@ const webPlayer = createWebSoundPlayer(
     return response.arrayBuffer();
   },
 );
-/** Yalnız kullanılan takım indirilir. */
-const webSources = () => [...new Set([...Object.keys(SOUNDS), 'focusStart']
-  .map((key) => cueFor(key as SoundEffectKey)?.source).filter((source) => source !== undefined))];
+/** Yalnız kullanılan takım indirilir, önce parmağın değdiği sesler. */
+const cuesInUse = () => (Object.keys(SOUNDS) as SoundEffectKey[]).flatMap((key) => [...takesFor(key)]);
 let webUnlocked = false;
 
 export function setSoundSet(next: SoundSet): void {
   if (soundSet === next) return;
   soundSet = next;
-  if (webUnlocked) webPlayer.prepare(webSources());
+  if (webUnlocked) webPlayer.prepare(cuesInUse());
 }
 
 /** Listen only while sounds are enabled; never start a cue during unlocking. */
@@ -73,7 +129,7 @@ export function listenForWebAudioGesture() {
     if (document.hidden) return;
     void webPlayer.unlock();
     webUnlocked = true;
-    webPlayer.prepare(webSources());
+    webPlayer.prepare(cuesInUse());
   };
   const playButton = (event: MouseEvent) => {
     if (isAudibleUiControl(event)) void playSoundEffect('uiTap', true);
@@ -107,86 +163,127 @@ function inForeground(): boolean {
   return AppState.currentState == null || AppState.currentState === 'active';
 }
 
-function pauseActive(): void {
-  try { active?.pause(); } catch { /* Sound is optional. */ }
-  active = undefined;
+/**
+ * Yerel ses: her dosyanın bir çalıcısı vardır, sık duyulanların iki. Çalıcı susunca kendini başa sarar;
+ * sonraki dokunuşta beklemeden başlar.
+ */
+interface NativeVoice { player: AudioPlayer; busy: boolean; rewind?: ReturnType<typeof setTimeout> }
+const voices = new Map<number, NativeVoice[]>();
+let mainVoice: NativeVoice | undefined;
+
+function voiceFor(source: number, spare: boolean): NativeVoice {
+  const pool = voices.get(source) ?? [];
+  voices.set(source, pool);
+  const idle = pool.find((voice) => !voice.busy);
+  if (idle) return idle;
+  if (pool.length > 0 && (!spare || pool.length > 1)) return pool[0];
+  const voice: NativeVoice = { player: createAudioPlayer(source), busy: false };
+  pool.push(voice);
+  return voice;
+}
+
+function quiet(voice: NativeVoice | undefined): void {
+  if (!voice) return;
+  try { voice.player.pause(); } catch { /* Sound is optional. */ }
+}
+
+function pauseMain(): void {
+  quiet(mainVoice);
+  mainVoice = undefined;
+}
+
+async function startNative(source: number, lane: VoiceLane, lengthMs: number, canPlay: () => boolean): Promise<boolean> {
+  audioMode ??= setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => undefined);
+  await audioMode;
+  if (!canPlay()) return false;
+  if (lane === 'main') pauseMain();
+  const voice = voiceFor(source, lane === 'touch');
+  if (voice.busy) {
+    clearTimeout(voice.rewind);
+    await voice.player.seekTo(0);
+    if (!canPlay()) return false;
+  }
+  voice.busy = true;
+  if (lane === 'main') mainVoice = voice;
+  voice.player.play();
+  voice.rewind = setTimeout(() => {
+    if (mainVoice === voice) mainVoice = undefined;
+    quiet(voice);
+    void voice.player.seekTo(0).then(() => { voice.busy = false; }).catch(() => undefined);
+  }, lengthMs + 80);
+  return true;
+}
+
+/** Sık duyulan seslerin çalıcıları önceden kurulur; ilk dokunuş da gecikmez. */
+export function warmSoundEffects(enabled: boolean): void {
+  if (!enabled || Platform.OS === 'web') return;
+  try {
+    for (const key of ['uiTap', 'dialTick', 'dialDetent', 'focusStart', 'complete'] as const) for (const source of takesFor(key)) voiceFor(source, false);
+  } catch { /* Sound is optional. */ }
 }
 
 export function setSoundPlaybackEnabled(enabled: boolean): void {
   gate.setEnabled(enabled);
-  if (!enabled) { pauseActive(); webPlayer.stop(); }
+  if (!enabled) { pauseMain(); webPlayer.stop(); }
 }
 
-export async function playSoundEffect(key: SoundEffectKey, enabled: boolean, preview = false): Promise<boolean> {
-  return playCue(key, enabled, preview, false);
+export interface PlayOptions {
+  preview?: boolean;
+  /** Basamaklı seslerde hangi basamak: kadranın dakikası, biten alt adım sayısı. */
+  step?: number;
+}
+
+export async function playSoundEffect(key: SoundEffectKey, enabled: boolean, options: PlayOptions = {}): Promise<boolean> {
+  return playCue(key, enabled, options, false);
 }
 
 /** Only timer expiry can play while a web tab is hidden. Never wakes a suspended browser. */
 export function playWebPomodoroAlarm(key: 'pomodoroDone' | 'breakDone', enabled: boolean): Promise<boolean> {
-  return playCue(key, enabled, false, Platform.OS === 'web');
+  return playCue(key, enabled, {}, Platform.OS === 'web');
 }
 
-async function playCue(key: SoundEffectKey, enabled: boolean, preview: boolean, webBackground: boolean): Promise<boolean> {
+async function playCue(key: SoundEffectKey, enabled: boolean, { preview = false, step }: PlayOptions, webBackground: boolean): Promise<boolean> {
   const audible = () => webBackground || inForeground();
   if (!enabled || !audible()) return false;
-  const cue = cueFor(key);
-  if (!cue) return false;
-  const { source, lengthMs } = cue;
-  const isAlert = key === 'pomodoroDone' || key === 'breakDone' || key === 'countdownDone';
-  const ticket = gate.request(soundPriority(isAlert, key === 'uiTap' || key === 'dialTick', preview), lengthMs);
+  const alertMs = ALERTS[key];
+  const lane: VoiceLane = preview ? 'main' : LAYERS.has(key) ? 'layer' : TOUCHES.has(key) ? 'touch' : 'main';
+  const ticket = lane === 'layer' ? OPEN_TICKET
+    : gate.request(soundPriority(alertMs !== undefined, lane === 'touch', preview), alertMs ?? EVENT_HOLD_MS);
   if (!ticket) return false;
+  const source = pickTake(key, step);
+  const canPlay = () => ticket.canPlay() && audible();
+  let played = false;
   if (Platform.OS === 'web') {
     if (preview) await previewUnlock();
-    const played = await webPlayer.play(source, () => ticket.canPlay() && audible());
-    if (played) ticket.played(); else ticket.failed();
-    return played;
-  }
-  pauseActive();
-  try {
-    audioMode ??= setAudioModeAsync({
-      playsInSilentMode: false,
-      interruptionMode: 'mixWithOthers',
-    }).catch(() => undefined);
-    await audioMode;
-    if (!ticket.canPlay() || !inForeground()) {
-      ticket.failed();
-      return false;
+    played = await webPlayer.play(source, canPlay, lane);
+  } else {
+    try {
+      played = await startNative(source, lane, alertMs ?? (lane === 'touch' ? LONGEST_TOUCH_MS : LONGEST_CUE_MS), canPlay);
+    } catch {
+      // Native audio routes and silent mode are controlled by the device.
     }
-    const existing = players.get(source);
-    const player = existing ?? createAudioPlayer(source);
-    players.set(source, player);
-    if (existing) await player.seekTo(0);
-    if (!ticket.canPlay() || !inForeground()) {
-      ticket.failed();
-      return false;
-    }
-    active = player;
-    ticket.played();
-    player.play();
-    return true;
-  } catch {
-    ticket.failed();
-    // Native audio routes and silent mode are controlled by the device.
-    return false;
   }
+  if (played) ticket.played(); else ticket.failed();
+  return played;
 }
+
+const OPEN_TICKET = { canPlay: () => gate.open(), played() {}, failed() {} };
+/** Uyarılar dışındaki en uzun ses (`crystal_seal`); çalıcı bundan sonra başa sarılır. */
+const LONGEST_CUE_MS = 1900;
+const LONGEST_TOUCH_MS = 125;
 
 /** Web uses trusted DOM activation; shared native controls call this directly. */
 export function playNativeUiTap(enabled: boolean) {
   if (Platform.OS !== 'web') void playSoundEffect('uiTap', enabled);
 }
 
-/** Kadran çevrilirken her dakikada bir kısa tık. Hızlı çevirmede sesler üst üste binmez. */
-export function playDialTick(enabled: boolean) {
-  void playSoundEffect('dialTick', enabled);
-}
-
 export function releaseSoundEffects(): void {
   gate.invalidate();
   webPlayer.stop();
-  pauseActive();
-  for (const player of players.values()) {
-    try { player.release(); } catch { /* Already released. */ }
+  pauseMain();
+  for (const pool of voices.values()) for (const voice of pool) {
+    clearTimeout(voice.rewind);
+    try { voice.player.release(); } catch { /* Already released. */ }
   }
-  players.clear();
+  voices.clear();
 }

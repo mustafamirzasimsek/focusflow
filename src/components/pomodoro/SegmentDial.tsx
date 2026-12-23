@@ -74,6 +74,25 @@ export const SegmentDial = React.memo(function SegmentDial({ size, lit, wound, c
   );
 });
 
+/** Tek bir yanan dilimin kendi küçük tuvali; kadranın tamamı kadar resim tutmaz. */
+const SLICE = { x: 92, y: 4, w: 16, h: 25 };
+export const LitSlice = React.memo(function LitSlice({ size, index, color, light, dark, cut }: {
+  size: number; index: number; color: string; light: string; dark: boolean; cut: boolean;
+}) {
+  const unit = size / 200;
+  return (
+    <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${index * STEP}deg` }] }]}>
+      <Svg width={SLICE.w * unit} height={SLICE.h * unit} viewBox={`${SLICE.x} ${SLICE.y} ${SLICE.w} ${SLICE.h}`}
+        style={{ position: 'absolute', left: SLICE.x * unit, top: SLICE.y * unit }}>
+        <Path d={SHAPES.halo} fill={color} opacity={dark ? 0.2 : 0.1} />
+        <Path d={cut ? SHAPES.facet : SHAPES.body} fill={color} stroke={color} strokeWidth={cut ? 0.6 : 1.1} strokeLinejoin="round" />
+        {cut && <Path d={SHAPES.bright} fill={light} opacity={0.34} />}
+        <Path d={cut ? SHAPES.edge : SHAPES.tip} fill={light} opacity={dark ? 0.62 : 0.42} />
+      </Svg>
+    </View>
+  );
+});
+
 const TRAIL = [1, 0.52, 0.24] as const;
 const PRISM_TRAIL = [1, 0.86, 0.7, 0.54, 0.38, 0.22, 0.1] as const;
 

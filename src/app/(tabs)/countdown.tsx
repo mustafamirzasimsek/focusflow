@@ -498,8 +498,8 @@ export default function CountdownScreen({
                 <View ref={countdownRemainingAnchor} collapsable={false}><TimerFace targetMs={active.targetMs} compact={width < 400} stacked={stackDigits} active={isActive} /></View>
                 <View>
                 {onFocusFromCountdown && active.targetMs > sortTime ? (
-                  <Collapsible open={deleteId !== active.id} style={styles.focusLinkWrap}>
-                  <View style={[styles.focusLink, { borderBottomColor: p.divider }]}>
+                  // Silme sorulurken de yerinde kalır: altındaki tuşlar kaymaz, onay parmağın altına gelmez.
+                  <View style={[styles.focusLink, styles.focusLinkWrap, { borderBottomColor: p.divider }]}>
                     <View style={styles.focusLinkCopy}>
                       <Text style={[styles.focusLinkLabel, { color: p.ink, fontFamily: FONTS.uiSemiBold }]}>
                         {hasCurrentFocus ? t('Mevcut tur', 'Current session') : t('Bu tarihe hazırlan', 'Prepare for this date')}
@@ -513,7 +513,6 @@ export default function CountdownScreen({
                     <Action label={hasCurrentFocus ? t('Odak’a dön', 'Return to Focus') : t('Odaklan', 'Focus')}
                       primary onPress={onFocusFromCountdown} disabled={saving} />
                   </View>
-                  </Collapsible>
                 ) : null}
                 <View style={styles.wrap}>
                   <Action label={t('Düzenle', 'Edit')} icon="edit" onPress={() => openEdit(active)} disabled={saving} />

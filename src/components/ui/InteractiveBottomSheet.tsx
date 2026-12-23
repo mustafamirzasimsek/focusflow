@@ -1,7 +1,7 @@
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { LIQUID_GLASS_FILL } from '@/theme/glassTokens';
 import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -103,6 +103,12 @@ export function InteractiveBottomSheet({
     void triggerSelectHaptic(settings.hapticsEnabled);
   }, [settings.hapticsEnabled]);
 
+  // Sayfa açıkken üst bileşen yeniden çizilebilir (işleyen sayaç, açılan klavye). Kapanış işlevi yenilenir,
+  // açılış hareketi baştan oynamaz.
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
+  const shown = useRef(false);
+
   const finishCloseIfCurrent = useCallback(
     (token: number, notifyParent: boolean) => {
       if (token !== lifecycleToken.get()) return;
@@ -110,10 +116,10 @@ export function InteractiveBottomSheet({
       passedThreshold.set(0);
       setMounted(false);
       if (notifyParent) {
-        onClose();
+        close.current();
       }
     },
-    [isDismissing, lifecycleToken, onClose, passedThreshold]
+    [isDismissing, lifecycleToken, passedThreshold]
   );
 
   const finishGestureDismiss = useCallback(
@@ -182,6 +188,8 @@ export function InteractiveBottomSheet({
 
   useEffect(() => {
     if (visible) {
+      if (shown.current) return;
+      shown.current = true;
       lifecycleToken.set(lifecycleToken.get() + 1);
       isDismissing.set(0);
       passedThreshold.set(0);
@@ -204,8 +212,9 @@ export function InteractiveBottomSheet({
         );
         translateY.set(withSpring(0, MOTION_SPRINGS.sheet));
       }
-    } else if (mounted) {
-      animateClosed(false);
+    } else {
+      shown.current = false;
+      if (mounted) animateClosed(false);
     }
   }, [
     animateClosed,

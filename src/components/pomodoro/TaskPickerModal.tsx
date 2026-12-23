@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CursorTriangleIcon,
@@ -26,13 +26,16 @@ interface TaskPickerModalProps {
 export function TaskPickerModal({
   visible,
   todos,
-  selectedId,
+  selectedId: linkedId,
   onSelect,
   onClose,
 }: TaskPickerModalProps) {
   const { palette, settings } = useAppTheme();
   const material = useMaterial();
   const { lang, t } = useI18n();
+  // Seçim yapılınca sayfa kapanırken içeriği değişmez; alt düğme belirip sayfayı zıplatmaz.
+  const [selectedId, setSelectedId] = useState(linkedId);
+  if (visible && selectedId !== linkedId) setSelectedId(linkedId);
   const activeTodos = todos.filter((item) => !item.completed);
 
   return (

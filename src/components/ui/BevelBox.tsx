@@ -171,5 +171,6 @@ const styles = StyleSheet.create({
   },
   inner: { borderRadius: insetRadius('md', 1) },
   face: { borderRadius: insetRadius('md', 1), overflow: 'hidden' },
-  held: { ...StyleSheet.absoluteFill, borderRadius: insetRadius('md', 1) },
+  // Web'de konumlu katman, konumsuz simgenin üstüne çizilir; tuşun yüzeyi her zaman simgenin altında kalır.
+  held: { ...StyleSheet.absoluteFill, zIndex: -1, borderRadius: insetRadius('md', 1) },
 });

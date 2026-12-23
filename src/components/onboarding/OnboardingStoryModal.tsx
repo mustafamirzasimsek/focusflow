@@ -417,7 +417,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
         StyleSheet.absoluteFill,
         styles.overlayRoot,
         rootAnimatedStyle,
-        { paddingTop: topPad, paddingBottom: bottomPad },
+        { backgroundColor: palette.bg, paddingTop: topPad, paddingBottom: bottomPad },
       ]}
     >
       <View style={[styles.shell, compact && styles.shellCompact]}>
