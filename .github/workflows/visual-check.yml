@@ -1,0 +1,173 @@
+name: Visual check (temporary, polish branch)
+
+on:
+  push:
+    branches: ['claude/butino-ui-polish-b4pmr4']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    if: ${{ !contains(github.event.head_commit.message, '[no-checks]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high | head -80 || true
+      - name: Typecheck, lint and tests
+        run: |
+          set +e
+          npx tsc --noEmit; a=$?
+          npx eslint . --ignore-pattern 'scripts/visual/**' --max-warnings=0; b=$?
+          npm test > /tmp/tests.txt 2>&1; c=$?
+          grep -E '^(not ok|# (tests|pass|fail))' /tmp/tests.txt
+          [ $c = 0 ] || grep -B2 -A30 '^not ok' /tmp/tests.txt | head -200
+          echo "RESULT tsc=$a eslint=$b tests=$c"
+          EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 npx expo export --platform android --platform ios --output-dir /tmp/native > /tmp/n.txt 2>&1; echo "RESULT native-bundle=$?"; tail -6 /tmp/n.txt
+
+  override:
+    if: contains(github.event.head_commit.message, '[plist]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: |
+          set +e
+          cp package-lock.json /tmp/before.json
+          node -e "const f=require('fs');const p=JSON.parse(f.readFileSync('package.json'));p.overrides.plist='^5.0.1';f.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          npm install --package-lock-only --ignore-scripts > /tmp/i.txt 2>&1; echo "RESULT lock=$?"; tail -5 /tmp/i.txt
+          echo "===LOCK-BEGIN==="; diff -u /tmp/before.json package-lock.json; echo "===LOCK-END==="
+          npm ci > /tmp/c.txt 2>&1; echo "RESULT ci=$?"; tail -5 /tmp/c.txt
+          npm audit --audit-level=high > /tmp/a.txt; echo "RESULT audit=$?"; tail -8 /tmp/a.txt
+          node -e "const p=require('simple-plist');console.log('RESULT simple-plist', JSON.stringify(p.parse(p.stringify({a:1,b:['x',true]}))))"
+          EXPO_NO_TELEMETRY=1 CI=1 npx expo prebuild -p ios --no-install > /tmp/p.txt 2>&1; echo "RESULT prebuild=$?"; tail -15 /tmp/p.txt; ls ios/*/Info.plist && head -12 ios/*/Info.plist
+
+  theme:
+    if: contains(github.event.head_commit.message, '[theme]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export web build
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+        run: npx expo export --platform web
+      - run: (sudo apt-get install -y -q ffmpeg webp python3-numpy python3-pil || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg webp python3-numpy python3-pil)) > /tmp/apt.txt 2>&1
+      - run: SCENES=./theme-audit.mjs SEEDS_OUT=/tmp/seeds.json node scripts/visual/capture.mjs dist /tmp/theme || echo "RESULT theme-capture failed"
+        timeout-minutes: 14
+      - run: python3 scripts/visual/theme_frames.py /tmp/theme /tmp/pack || echo "RESULT theme-frames failed"
+      - name: WebKit
+        continue-on-error: true
+        timeout-minutes: 16
+        run: |
+          mkdir -p /tmp/tools && (cd /tmp/tools && npm init -y > /dev/null && npm i --no-audit --no-fund playwright > /tmp/pw.txt 2>&1 && npx playwright install --with-deps webkit >> /tmp/pw.txt 2>&1) || tail -20 /tmp/pw.txt
+          node scripts/visual/theme-webkit.mjs dist /tmp/webkit /tmp/tools /tmp/seeds.json || echo "RESULT webkit failed"
+          python3 scripts/visual/theme_video.py /tmp/webkit /tmp/pack || echo "RESULT webkit-frames failed"
+      - name: Pictures as text
+        run: |
+          echo "===PACK-BEGIN==="
+          tar cf - -C /tmp/pack . | base64 -w 6000
+          echo "===PACK-END==="
+  video:
+    if: contains(github.event.head_commit.message, '[video]') || contains(github.event.head_commit.message, '[walk]')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[walk]') && '[{"name":"walk","only":"^a-"},{"name":"walk","only":"^b-"},{"name":"walk","only":"^c-"},{"name":"walk","only":"^d-"}]' || '[{"name":"video","only":""}]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export web build
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+        run: npx expo export --platform web
+      - run: (sudo apt-get install -y -q ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)) > /tmp/apt.txt 2>&1
+      - run: SCENES=./${{ matrix.name }}.mjs node scripts/visual/capture.mjs dist /tmp/video '${{ matrix.only }}' || echo "RESULT video failed"
+        timeout-minutes: 20
+      - run: node scripts/visual/pack-video.mjs /tmp/video /tmp/pack
+        env:
+          CRF: ${{ matrix.name == 'walk' && '21' || '15' }}
+      - name: Pictures as text
+        run: |
+          echo "===PACK-BEGIN==="
+          tar cf - -C /tmp/pack . | base64 -w 6000
+          echo "===PACK-END==="
+  capture:
+    if: ${{ !contains(github.event.head_commit.message, '[no-capture]') }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[before]') && '[{"name":"before","ref":"e624e91"},{"name":"after","ref":""}]' || '[{"name":"after","ref":""}]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Use the app source under test
+        if: matrix.ref != ''
+        run: git checkout ${{ matrix.ref }} -- src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export web build
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+        run: npx expo export --platform web
+      - run: node scripts/visual/capture.mjs dist /tmp/shots
+        env:
+          SCENES: ${{ contains(github.event.head_commit.message, '[looks]') && './looks.mjs' || './scenes.mjs' }}
+        timeout-minutes: 14
+      - name: Encode clips
+        run: |
+          sudo apt-get install -y -q ffmpeg webp > /tmp/apt.txt 2>&1 || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg webp) > /tmp/apt.txt 2>&1
+          bash scripts/visual/pack.sh /tmp/shots /tmp/pack
+      - name: Pictures as text
+        run: |
+          echo "===PACK-BEGIN==="
+          tar cf - -C /tmp/pack . | base64 -w 6000
+          echo "===PACK-END==="
+      - name: Web build as text
+        if: matrix.ref == '' && contains(github.event.head_commit.message, '[build]')
+        run: |
+          du -sh dist
+          echo "===BUILD-BEGIN==="
+          tar czf - -C dist . | base64 -w 6000
+          echo "===BUILD-END==="
