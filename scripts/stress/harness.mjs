@@ -21,8 +21,9 @@ for (const [name, dist] of Object.entries(DISTS)) if (dist) createServer(async (
       const body = await readFile(file);
       res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
       return res.end(body);
-    } catch {}
+    } catch (error) { if (!/ENOENT|EISDIR|ENOTDIR/.test(error.code)) console.log('server', file, error.code); }
   }
+  console.log('server 404', path);
   res.writeHead(404); res.end();
 }).listen(PORTS[name]);
 

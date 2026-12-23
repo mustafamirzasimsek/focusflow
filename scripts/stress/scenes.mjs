@@ -141,7 +141,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     const all = await titles(p); p.check('a double tap while editing makes no copy', all.length === 3, all);
   });
   scene('double-capture', { path: '/pomodoro' }, async (p) => {
-    for (const gap of [90, 200, 320]) { let tries = 0; for (; tries < 3; tries++) { await p.tap('Aklına gelen fikri', { wait: 200 }); if (await p.until(() => p.find('Hızlı yakala metin'), 900)) break; } await sleep(550); if (tries) p.note('taps that did not open the sheet, gap ' + gap, tries); await p.fill('Hızlı yakala metin', 'Fikir ' + gap); const b = await p.find('Listeye Ekle'); await p.tapAt(b.x, b.y, 15); await sleep(gap); await p.tapAt(b.x, b.y, 15); await sleep(1200); }
+    for (const gap of [90, 200, 320]) { let tries = 0; for (; tries < 3; tries++) { await p.tap('Aklına gelen fikri', { wait: 200 }); if (await p.until(() => p.find('Hızlı yakala metin'), 900)) break; } await sleep(550); if (tries) p.note('taps that did not open the sheet, gap ' + gap, tries); await p.fill('Hızlı yakala metin', 'Fikir ' + gap); const b = await p.find('Listeye Ekle'); await p.tapAt(b.x, b.y, 15); await sleep(gap); await p.tapAt(b.x, b.y, 15); await sleep(1200); const path = await p.js('location.pathname'); p.check(`gap ${gap}: the second tap does not land on the tab bar behind`, path === '/pomodoro', path); if (path !== '/pomodoro') await p.tap('Odak sekmesi', { wait: 700 }); }
     const all = (await titles(p)).filter((x) => x.startsWith('Fikir')); p.check('quick capture adds each idea once', all.length === 3, all);
   });
   scene('start-hammer', { path: '/pomodoro' }, async (p) => {
@@ -155,7 +155,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   });
   scene('delete-many-undo', { local: { [KEYS.todos]: Array.from({ length: 8 }, (_, i) => task('t' + i, { createdAt: Date.now() - i * 1000 })) } }, async (p) => {
     const n = async () => (await p.read(KEYS.todos)).length;
-    for (let i = 0; i < 3; i++) { const b = await p.find('Görevi sil', 0); await p.tapAt(b.x, b.y, 8); await sleep(330); }
+    for (let i = 0; i < 3; i++) { const b = await p.find('Görevi sil', 0); await p.tapAt(b.x, b.y, 8); await sleep(480); }
     await sleep(500); const left = await n(); await p.tap('Son silme işlemini geri al', { wait: 700 }); const back = await n();
     p.check('three quick deletes delete three', left === 5, left); p.check('undo brings back everything the user just deleted', back === 8, back);
   });
@@ -183,7 +183,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     p.check('a failed undo can be tried again', Boolean(await p.find('Son silme işlemini geri al'))); await p.tap('Son silme işlemini geri al', { wait: 700 }); p.check('and brings the task back', (await titles(p)).length === 5, await titles(p));
   });
   scene('backup-has-everything', { path: '/profile', local: { '@butino/subscription_v1': undefined, [KEYS.countdowns]: [{ id: '1', title: 'Final', kind: 'exam', targetMs: Date.now() + 9e8 }] }, before: `(()=>{const c=URL.createObjectURL;URL.createObjectURL=(b)=>{b.text().then(t=>window.__backup=t);return c.call(URL,b)}})();` }, async (p) => {
-    await p.tap('Ayarları aç', { wait: 700 }).catch(() => p.tap('Ayarlar', { wait: 700 })); await p.tap('Verileri', { wait: 900 }).catch((e) => p.note('button', e.message)); await p.shot(); const raw = await p.js('window.__backup??null'); const d = raw && JSON.parse(raw); p.check('tasks and countdowns are in the file', d?.todos?.length === 3 && d?.countdowns?.length === 1, raw?.slice(0, 300) ?? (await p.allText()).slice(-400));
+    await p.tap('Sistem ayarları', { wait: 700 }); await p.tap('Verileri', { wait: 900 }).catch((e) => p.note('button', e.message)); await p.shot(); const raw = await p.js('window.__backup??null'); const d = raw && JSON.parse(raw); p.check('tasks and countdowns are in the file', d?.todos?.length === 3 && d?.countdowns?.length === 1, raw?.slice(0, 300) ?? (await p.allText()).slice(-400));
   });
   scene('long-streak', { path: '/profile', local: { [KEYS.history]: Object.fromEntries(Array.from({ length: 30 }, (_, n) => [day(-n), { minutes: 25, sessions: 1 }])) } }, async (p) => { const t = await p.text(); p.check('a thirty day streak reads thirty', /30\s*gün/i.test(t), t.match(/.{0,20}\d+\s*gün.{0,20}/gi)); });
   scene('clock-back-stopwatch', { path: '/pomodoro' }, async (p) => {
@@ -341,6 +341,20 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   });
   scene('account-stalled', { ...me, accounts: { delay: { 'grant_type=password': 20000 } } }, async (p) => {
     await p.fill('E-posta adresi', 'a@butino.test'); await p.fill('Şifre', 'parola-a-123'); await p.tap('E-posta ile giriş', { wait: 600 }); await p.tap('Liste sekmesi', { wait: 600 }); await addTask(p, 'Giriş beklerken'); p.check('a slow sign-in does not hold up tasks', (await titles(p)).includes('Giriş beklerken'));
+  });
+
+  for (const theme of ['klasik', 'bios']) scene('first-run-walk-' + theme, { fresh: true, boot: false, limit: 80000, local: { [KEYS.settings]: { themeMode: theme, liquidGlass: false, crtEnabled: true, hapticsEnabled: true, soundEnabled: false, motionMode: 'smooth', language: 'tr' } } }, async (p) => {
+    await p.until(() => p.find('Buti').catch(() => null), 20000); await sleep(500); await p.tap('Buti', { wait: 300 }); await p.tap('Devam', { wait: 1500 }); const seen = [];
+    for (let i = 0; i < 16; i++) {
+      const state = await p.js(`(()=>{const d=[...document.querySelectorAll('[role=dialog]')].at(-1);if(!d)return null;let see=true;for(let e=d;e&&see;e=e.parentElement){}const bg=getComputedStyle(d).backgroundColor;const solid=[d,...d.querySelectorAll(':scope > *')].some(e=>{const c=getComputedStyle(e).backgroundColor,r=e.getBoundingClientRect();return !/, 0\\)$|transparent/.test(c)&&r.width>=innerWidth-2&&r.height>=innerHeight-2});return{label:d.getAttribute('aria-label'),bg,solid,text:d.innerText.replace(/\\s+/g,' ').slice(0,70)}})()`);
+      if (!state) break; seen.push(state); await p.shot(String(i).padStart(2, '0')); if (state.label === 'Butino tanıtımı') p.check(`welcome page ${i + 1} covers the app behind it`, state.solid, state);
+      const b = await p.js(`(()=>{const d=[...document.querySelectorAll('[role=dialog]')].at(-1);const all=[...d.querySelectorAll('[role=button],button')].filter(e=>/^(Devam|Başlayalım|Buti ile gez|İleri|Sonraki|Anladım|Bitir|Tamam|Kullanmaya|Hadi|Turu|Başla)/.test((e.getAttribute('aria-label')||e.textContent).trim())&&e.getAttribute('aria-disabled')!=='true');const e=all.at(-1);if(!e)return null;const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,t:e.textContent.trim()}})()`);
+      if (!b) { p.note('no way on from', state); break; } await p.tapAt(b.x, b.y); await sleep(1300);
+    }
+    p.note('pages', seen.map((s) => s.text)); await p.shot('end'); await p.tap('Yeni görev ekle', { wait: 600 }).catch((e) => p.check('the app is usable after the tour', false, e.message)); await p.reload(); p.check('the welcome does not come back', !(await p.js(`document.querySelector('[role=dialog]')`)) && Boolean(await p.find('Liste sekmesi')));
+  });
+  scene('tomorrow-arrives', { local: { [KEYS.todos]: [task('a', { schedule: 'tomorrow', plannedOn: day(0) }), task('b')] } }, async (p) => {
+    p.check('it says Yarın today', (await p.text()).includes('Yarın')); await p.js('__shift(24*3600000)'); await p.js(`document.dispatchEvent(new Event('visibilitychange'))`); await sleep(1200); p.check('the label is gone the next day, without reopening', !(await p.text()).includes('Yarın')); await p.tap('Bugün', { wait: 500 }); p.check('and it is under Bugün', (await p.text()).includes('Görev a'));
   });
 
   // --- First run -----------------------------------------------------------------------------------
