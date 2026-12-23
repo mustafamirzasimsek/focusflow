@@ -39,7 +39,7 @@ import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
 import { THEME_STAGE_CSS } from '@/theme/themeStage';
 import { ThemeCurtain } from '@/components/ui/ThemeCurtain';
 import { isProThemeMode, type ThemeMode } from '@/types/todo';
-import { releaseSoundEffects, setSoundSet } from '@/utils/soundEffects';
+import { releaseSoundEffects, setSoundSet, warmSoundEffects } from '@/utils/soundEffects';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -170,12 +170,13 @@ function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boo
 }
 
 
-function useUltraTheme(mode: ThemeMode, loaded: boolean) {
+function useUltraTheme(mode: ThemeMode, loaded: boolean, sound: boolean) {
   const active = isUltraTheme(mode);
   const variant = mode === 'ultra-liquid-light' ? 'light' : 'dark';
   useEffect(() => {
     setSoundSet(active && loaded ? 'crystal' : 'console');
-  }, [active, loaded]);
+    if (loaded) warmSoundEffects(sound);
+  }, [active, loaded, sound]);
   // html-local scope purposefully encloses React Native Web modal portals as well.
   useLayoutEffect(() => {
     if (Platform.OS !== 'web' || !loaded || !active) return;
@@ -197,7 +198,7 @@ function useUltraTheme(mode: ThemeMode, loaded: boolean) {
 
 function RootShell() {
   const { palette, settings, settingsLoaded, setThemeMode } = useAppTheme();
-  useUltraTheme(settings.themeMode, settingsLoaded);
+  useUltraTheme(settings.themeMode, settingsLoaded, settings.soundEnabled);
   useWebAccessibility(settings.language, palette.mode, settings.liquidGlass);
   const { isHydrated: subscriptionHydrated, isPro } = useSubscription();
 

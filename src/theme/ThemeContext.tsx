@@ -28,6 +28,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/todoStor
 import { glassPalette } from '@/theme/surfaceRecipes';
 import { PALETTES, type Palette } from '@/theme/tokens';
 import { applyThemeFinish, shouldReduceMotion, type MotionMode, type SystemSettings, type ThemeMode } from '@/types/todo';
+import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { listenForWebAudioGesture, setSoundPlaybackEnabled } from '@/utils/soundEffects';
 
@@ -189,14 +190,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     (mode: ThemeMode, liquidGlass?: boolean) => {
       const next = applyThemeFinish(settings, mode, liquidGlass);
       if (requestedLook.current === lookKey(next)) return;
-      void triggerSelectHaptic(settings.hapticsEnabled);
+      feel(next.liquidGlass || isUltraTheme(next.themeMode) ? 'bloom' : 'scan', settings);
       changeTheme(next, () => updateSettings((prev) => applyThemeFinish(prev, mode, liquidGlass)));
     },
     [changeTheme, settings, updateSettings]
   );
 
   const toggleThemeMode = useCallback(() => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
+    // Mat temada ekran satır satır yenilenir, camda ışık yayılır; ses de o hareketi anlatır.
+    feel(settings.liquidGlass || isUltraTheme(settings.themeMode) ? 'bloom' : 'scan', settings);
     const opposite = (state: SystemSettings, light: ThemeMode, dark: ThemeMode) => applyThemeFinish(state, isUltraTheme(state.themeMode)
       ? (state.themeMode === 'ultra-liquid' ? 'ultra-liquid-light' : 'ultra-liquid')
       : PALETTES[state.themeMode].isDark ? light : dark);
@@ -205,25 +207,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [changeTheme, darkMode, lightMode, settings, updateSettings]);
 
   const toggleCrt = useCallback(() => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
+    feel(settings.crtEnabled ? 'toggleOff' : 'toggleOn', settings);
     updateSettings((prev) => ({ ...prev, crtEnabled: !prev.crtEnabled }));
-  }, [settings.hapticsEnabled, updateSettings]);
+  }, [settings, updateSettings]);
 
   const toggleHaptics = useCallback(() => {
-    updateSettings((prev) => {
-      const nextEnabled = !prev.hapticsEnabled;
-      if (nextEnabled) {
-        void triggerSelectHaptic(true);
-      }
-      return { ...prev, hapticsEnabled: nextEnabled };
-    });
-  }, [updateSettings]);
+    const hapticsEnabled = !settings.hapticsEnabled;
+    feel(hapticsEnabled ? 'toggleOn' : 'toggleOff', { ...settings, hapticsEnabled });
+    updateSettings((prev) => ({ ...prev, hapticsEnabled }));
+  }, [settings, updateSettings]);
 
   const toggleSound = useCallback(() => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
-    if (settings.soundEnabled) setSoundPlaybackEnabled(false);
-    updateSettings((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
-  }, [settings.hapticsEnabled, settings.soundEnabled, updateSettings]);
+    const soundEnabled = !settings.soundEnabled;
+    // Açılırken ilk ses anahtarın kendisidir; kapanırken çalan ses hemen susar.
+    setSoundPlaybackEnabled(soundEnabled);
+    feel(soundEnabled ? 'toggleOn' : 'toggleOff', { ...settings, soundEnabled });
+    updateSettings((prev) => ({ ...prev, soundEnabled }));
+  }, [settings, updateSettings]);
 
   const setMotionMode = useCallback((motionMode: MotionMode) => {
     if (settings.motionMode === motionMode) return;

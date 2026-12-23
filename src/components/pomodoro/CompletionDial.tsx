@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -15,6 +15,7 @@ import { MOTION_CURVES, MOTION_SPRINGS, useMotionPreference } from '@/theme/moti
 import { useAppTheme } from '@/theme/ThemeContext';
 import { isUltraTheme } from '@/types/todo';
 import { DIAL_SEGMENTS } from '@/utils/dialSteps';
+import { sealFace } from './DialFlight';
 import { LightTrail, prismTrail, SegmentDial, spectrum } from './SegmentDial';
 
 const START_MS = 180;
@@ -49,8 +50,10 @@ const Rays = React.memo(function Rays({ size, colors }: { size: number; colors: 
  * Biten turun anı. Kadran sayaçtaki gibi dolu başlar; ışık son bir tur atar, geçtiği dilimler tamamlandı
  * rengine döner, tur kapanınca onay işareti damga gibi iner. Ultra'da o anda ışık renklerine ayrılıp dağılır.
  */
-export function CompletionDial({ size, held = false, prompt = false }: {
+export function CompletionDial({ size, held = false, prompt = false, onSeal }: {
   size: number;
+  /** Damganın indiği an. */
+  onSeal?: () => void;
   /** Sayacın kadranı buraya uçarken bekler; konunca aynı yerden devam eder. */
   held?: boolean;
   /** Uçuştan sonra ışık beklemeden yola çıkar. */
@@ -62,6 +65,8 @@ export function CompletionDial({ size, held = false, prompt = false }: {
   const [step, setStep] = useState(0);
   const passed = reducedMotion ? DIAL_SEGMENTS : step;
   const full = passed >= DIAL_SEGMENTS;
+  const sealed = useRef(onSeal);
+  useEffect(() => { sealed.current = onSeal; }, [onSeal]);
   const stamp = useSharedValue(0);
   const burst = useSharedValue(0);
   const { idle } = palette.display;
@@ -82,6 +87,7 @@ export function CompletionDial({ size, held = false, prompt = false }: {
 
   useEffect(() => {
     if (!full) return;
+    sealed.current?.();
     if (reducedMotion) stamp.set(1);
     else {
       stamp.set(withSpring(1, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }));
@@ -120,7 +126,7 @@ export function CompletionDial({ size, held = false, prompt = false }: {
         </View>
       )}
       <View style={styles.center}>
-        <Animated.View style={[{ width: core, height: core, borderRadius: core / 2, backgroundColor: prism ? (isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(46, 80, 142, 0.1)') : palette.successSoft }, styles.core, face]} />
+        <Animated.View style={[{ width: core, height: core, borderRadius: core / 2, backgroundColor: sealFace(palette, prism) }, styles.core, face]} />
         <Animated.View style={[styles.mark, mark]}>
           <CheckPixelIcon size={Math.round(size * 0.3)} color={prism ? palette.ink : success} />
         </Animated.View>

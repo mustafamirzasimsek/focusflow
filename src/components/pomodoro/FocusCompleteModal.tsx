@@ -7,6 +7,8 @@ import { DialFlight, type DialSpot } from '@/components/pomodoro/DialFlight';
 import { MotionReveal, useDialogMotion } from '@/components/ui/MotionReveal';
 import { StampCheck } from '@/components/ui/StampCheck';
 import { TactilePressable } from '@/components/ui/TactilePressable';
+import { feel } from '@/utils/feel';
+import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
@@ -35,16 +37,22 @@ export interface FocusCompleteModalProps {
   findDial: (found: (spot: DialSpot | null) => void) => void;
   /** Kadran yerinden kalktı: sayaçtaki kopyası gizlenir. */
   onDialLift: () => void;
+  /** Dönen kadran yerine oturdu; sayaçtaki kopya altında belirir. */
+  onDialSeat: () => void;
+  /** Kadran yerinde: ışık buradan devam eder. `starting`, molanın hemen başlayacağını söyler. */
+  onDialHome: (starting: boolean) => void;
 }
 
 function FocusCompleteContent({
-  summary, onDismiss, onStartBreak, onCompleteLinkedTodo, dialOnScreen, findDial, onDialLift,
-  motion,
+  summary, onDismiss, onStartBreak, onCompleteLinkedTodo, dialOnScreen, findDial, onDialLift, onDialSeat, onDialHome,
+  motion, onLeave,
 }: Omit<FocusCompleteModalProps, 'summary'> & {
   summary: CompletedSessionSummary;
   motion: ReturnType<typeof useDialogMotion>;
+  /** Pencere çekilmeye başlar; `false` gelince kapanış bitmiştir. */
+  onLeave: (leaving: boolean) => void;
 }) {
-  const { palette: p } = useAppTheme();
+  const { palette: p, settings } = useAppTheme();
   const { t } = useI18n();
   const { height } = useWindowDimensions();
   const dialSize = Math.min(148, Math.max(104, Math.round(height * 0.18)));
@@ -52,15 +60,21 @@ function FocusCompleteContent({
   // Kadran sayaçtan pencereye uçar: önce yeri bulunur, uçuş bitince pencerenin kadranı devralır.
   // Yazılar kadran üstlerinden geçtikten sonra gelir.
   const [flies] = useState(dialOnScreen && !motion.reducedMotion);
-  const [flight, setFlight] = useState<{ from: DialSpot; to: DialSpot } | 'waiting' | 'done'>(flies ? 'waiting' : 'done');
+  const [flight, setFlight] = useState<{ from: DialSpot; to: DialSpot; starting?: boolean } | 'waiting' | 'done'>(flies ? 'waiting' : 'done');
   const text = flies ? { from: 0, title: 290, summary: 330, actions: 380 } : { from: 0.55, title: 0, summary: 55, actions: 110 };
   const land = useCallback(() => setFlight('done'), []);
+  const spot = useRef<DialSpot | null>(null);
+  const lifted = useRef(false);
   const prepareFlight = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    // Pencerenin içeriği değişince kadranın yeri de değişir; dönüş hep son yerinden başlar.
+    const to = { x: layout.x + layout.width / 2, y: layout.y + 1 + SPACING.xl + HEADER_TOP + dialSize / 2, size: dialSize };
+    spot.current = to;
     if (looking.current || flight !== 'waiting') return;
     looking.current = true;
     findDial((from) => {
       if (!from) { land(); return; }
-      setFlight((now) => now !== 'waiting' ? now : { from, to: { x: layout.x + layout.width / 2, y: layout.y + 1 + SPACING.xl + HEADER_TOP + dialSize / 2, size: dialSize } });
+      lifted.current = true;
+      setFlight((now) => now !== 'waiting' ? now : { from, to });
       onDialLift();
     });
   };
@@ -73,7 +87,6 @@ function FocusCompleteContent({
   const [completed, setCompleted] = useState(summary.todoAlreadyCompleted);
   const [taskStatus, setTaskStatus] = useState<'idle' | 'saving' | 'error'>('idle');
   const submitting = useRef(false);
-  const starting = useRef(false);
   const longBreak = summary.nextPhase === 'uzun_mola';
   const duration = t(`${summary.minutes} dk`, `${summary.minutes} min`);
   const breakLabel = longBreak
@@ -96,14 +109,55 @@ function FocusCompleteContent({
     }
   };
 
+  // Kadran geldiği yere döner: pencere çekilir, dolu kadran yuvasına oturur, sonra mola başlar ya da
+  // kadran yeni süreye kurulur. Sayaç görünmüyorsa pencere doğrudan kapanır.
+  const closing = useRef(false);
+  const queued = useRef<boolean | null>(null);
+  const finish = useCallback((starting: boolean) => {
+    if (lifted.current) onDialHome(starting);
+    if (starting) onStartBreak(); else onDismiss();
+    closing.current = false;
+  }, [onDialHome, onDismiss, onStartBreak]);
+  const leave = useCallback((starting: boolean) => {
+    if (closing.current) return;
+    // Kadran daha pencereye uçuyor: konar konmaz geri döner.
+    if (typeof flight === 'object') { queued.current = starting; return; }
+    closing.current = true;
+    const from = spot.current;
+    const direct = () => { onDialSeat(); finish(starting); };
+    if (!lifted.current || !from || motion.reducedMotion) { direct(); return; }
+    findDial((to) => {
+      if (!to) { direct(); return; }
+      onLeave(true);
+      setFlight({ from, to, starting });
+    });
+  }, [findDial, finish, flight, motion.reducedMotion, onDialSeat, onLeave]);
+  useEffect(() => {
+    if (flight !== 'done' || queued.current === null) return;
+    const starting = queued.current;
+    queued.current = null;
+    leave(starting);
+  }, [flight, leave]);
+  const home = useCallback(() => {
+    if (typeof flight !== 'object' || flight.starting === undefined) return;
+    const { starting } = flight;
+    onDialSeat();
+    // İki kadran bir an üst üste durur; aradan boş kare geçmez.
+    setTimeout(() => {
+      finish(starting);
+      setFlight('done');
+      onLeave(false);
+    }, 34);
+  }, [finish, flight, onDialSeat, onLeave]);
+
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onDismiss}>
+    <Modal visible transparent animationType="none" onRequestClose={() => leave(false)}>
       <View style={styles.backdrop}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim }, motion.scrim]} />
         <Pressable accessibilityRole="button" focusable={false} tabIndex={-1} aria-hidden accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           accessibilityLabel={t('Kapanış penceresini kapat', 'Close completion modal')}
-          onPress={onDismiss} style={StyleSheet.absoluteFill} />
+          onPress={() => leave(false)} style={StyleSheet.absoluteFill} />
 
         {/* Kadranın yeri bulunana kadar pencere görünmez; sayaçtaki kadran bir an bile kaybolmaz. */}
         <View onLayout={prepareFlight} style={[styles.dialogWrap, flight === 'waiting' && styles.unseen]}>
@@ -112,7 +166,7 @@ function FocusCompleteContent({
             <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(230, height * 0.87) }}
               contentContainerStyle={styles.inner}>
               <View style={styles.header}>
-                <CompletionDial size={dialSize} held={flight !== 'done'} prompt={flies} />
+                <CompletionDial size={dialSize} held={flight !== 'done'} prompt={flies} onSeal={() => feel('seal', settings)} />
                 <MotionReveal delay={text.title} from={text.from} duration={220} travel={6}>
                   <Text accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
                     {t('Odak turu tamamlandı', 'Focus session complete')}
@@ -142,7 +196,7 @@ function FocusCompleteContent({
                     <TactilePressable accessibilityRole="button"
                       accessibilityLabel={completed ? t('Görev tamamlandı', 'Task completed') : t('Görevi tamamla', 'Complete task')}
                       accessibilityState={{ busy: saving, disabled: saving || completed }} accessibilityLiveRegion="polite"
-                      disabled={saving || completed} onPress={() => void completeTask()} sink={0.02}
+                      {...OWN_SOUND} disabled={saving || completed} onPress={() => void completeTask()} sink={0.02}
                       backgroundColor={completed ? p.successSoft : p.surface} pressedBackgroundColor={p.surfaceInteractive}
                       style={[styles.taskButton, { borderColor: completed ? p.success : p.borderSubtle }]}>
                       <StampCheck checked={completed} size={20} restBackground={p.surface} />
@@ -166,12 +220,12 @@ function FocusCompleteContent({
                   {t('Mola sen başlatınca başlar.', 'Your break starts when you choose.')}
                 </Text>
                 <BevelButton accessibilityRole="button" accessibilityLabel={breakLabel}
-                  onPress={() => { if (!starting.current) { starting.current = true; onStartBreak(); } }}
+                  ownSound onPress={() => leave(true)}
                   backgroundColor={p.brand.primary} pressedBackgroundColor={p.brand.primaryPressed}
                   contentStyle={styles.breakButton}>
                   <Text style={{ color: p.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 15 }}>{breakLabel}</Text>
                 </BevelButton>
-                <Pressable accessibilityRole="button" onPress={onDismiss} style={({ pressed }) => [styles.dismiss, { opacity: pressed ? 0.7 : 1 }]}>
+                <Pressable accessibilityRole="button" onPress={() => leave(false)} style={({ pressed }) => [styles.dismiss, { opacity: pressed ? 0.7 : 1 }]}>
                   <Text style={{ color: p.inkMuted, fontFamily: FONTS.uiSemiBold }}>{t('Şimdilik kapat', 'Dismiss for now')}</Text>
                 </Pressable>
               </MotionReveal>
@@ -179,19 +233,23 @@ function FocusCompleteContent({
           </BevelBox>
         </Animated.View>
         </View>
-        {typeof flight === 'object' && <DialFlight from={flight.from} to={flight.to} onLand={land} />}
+        {typeof flight === 'object' && (
+          <DialFlight key={flight.starting === undefined ? 'out' : 'home'} from={flight.from} to={flight.to}
+            home={flight.starting !== undefined} onLand={flight.starting === undefined ? land : home} />
+        )}
       </View>
     </Modal>
   );
 }
 
 export function FocusCompleteModal({ summary, ...props }: FocusCompleteModalProps) {
-  const motion = useDialogMotion(summary !== null);
+  const [leaving, setLeaving] = useState(false);
+  const motion = useDialogMotion(summary !== null && !leaving);
   // Pencere kapanırken özetin yazıları ekranda kalsın diye son özet tutulur.
   const [shown, setShown] = useState(summary);
   if (summary && summary !== shown) setShown(summary);
-  if (!motion.mounted || !shown) return null;
-  return <FocusCompleteContent key={`${shown.todoId}-${shown.nextPhase}`} summary={shown} motion={motion} {...props} />;
+  if ((!motion.mounted && !leaving) || !shown) return null;
+  return <FocusCompleteContent key={`${shown.todoId}-${shown.nextPhase}`} summary={shown} motion={motion} onLeave={setLeaving} {...props} />;
 }
 
 const styles = StyleSheet.create({

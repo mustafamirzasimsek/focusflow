@@ -1,42 +1,68 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   ReduceMotion,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { ColorBlend } from '@/components/ui/ColorBlend';
 import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
-import { MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { DEGREES_PER_MINUTE, dialAngle, minuteAt, turnBetween, WIND_UP_MS, windUpEase } from '@/utils/dialTurn';
+import {
+  type Coast, coastEase, coastFrom, DEGREES_PER_MINUTE, dialAngle, minuteAt, REWIND_MS, rewindFrom, turnBetween, WIND_UP_MS, windUpEase,
+} from '@/utils/dialTurn';
 
 const HIT = 48;
 /** Kol, dilimlerin ortasından geçen çemberde durur. */
 const ORBIT = 0.42;
 const KNOB = 26;
+/** Uçta kol en fazla bu kadar esner. */
+const GIVE_DEGREES = 12;
+/** Parmak bırakmadan önce bu kadar durduysa kol süzülmez. */
+const STILL_MS = 70;
+
+export interface CrownHandle {
+  /** Süzülen kolu gösterdiği dakikada durdurur. */
+  settle: () => void;
+}
+
+/** Kol, geçen sürenin ucundan (derece) kurulu süreye geri döner. `id` değişince oynar. */
+export interface DialRewind { id: number; degrees: number }
 
 /**
  * Kurma kolu. Süre, mutfak saati gibi kadranın kenarı çevrilerek kurulur: bir tur bir saattir, beşin
- * katlarında hafifçe tutunur. Kol yalnız kendi üzerindeki dokunuşu alır; kadranın üstünden sayfa kayar.
+ * katlarında hafifçe tutunur. Hızlı bırakılınca biraz daha süzülür ve bir dakikaya oturur. Kol yalnız kendi
+ * üzerindeki dokunuşu alır; kadranın üstünden sayfa kayar.
  */
-export function DialCrown({ size, minutes, min, max, color, available, parked, onTurn, onSet }: {
+export function DialCrown({ size, minutes, min, max, color, blendKey, available, absorbMs, parked, rewind, onTurn, onSet, onStop, ref }: {
   size: number;
   minutes: number;
   min: number;
   max: number;
   color: string;
+  /** Aşama. Değişince kolun rengi eskisinden yenisine geçer. */
+  blendKey: string;
   /** Sayaç işlerken ya da duraklatılmışken kol çekilir. */
   available: boolean;
+  /** Başlat'ta kadranı dolaşan ışığın kola vardığı an; kol o anda ışığa karışır. Başka durumda `null`. */
+  absorbMs: number | null;
   /** Uygulama yeni açıldı: kol sıfırda bekler, sonra kurulu süreye döner. */
   parked: boolean;
+  rewind: DialRewind | null;
   onTurn: (minutes: number) => void;
   onSet: (minutes: number) => void;
+  /** Kol en kısa ya da en uzun sürenin ucuna dayandı. */
+  onStop: () => void;
+  ref?: React.Ref<CrownHandle>;
 }) {
   const { palette } = useAppTheme();
   const material = useMaterial();
@@ -51,26 +77,69 @@ export function DialCrown({ size, minutes, min, max, color, available, parked, o
   const lastAngle = useSharedValue(0);
   const raw = useSharedValue(0);
   const current = useSharedValue(minutes);
+  const coasting = useSharedValue(false);
+  const unset = useSharedValue(false);
+  const stopped = useSharedValue(false);
+  const movedAt = useSharedValue(0);
   const knob = useRef<React.ComponentRef<typeof View>>(null);
 
   const waited = useRef(parked);
+  const rewound = useRef(rewind?.id);
   // Hazır süre seçilince kol yeni yerine en kısa yoldan değil, çevrilerek gider.
   useEffect(() => {
     const first = waited.current && !parked;
     waited.current = parked;
+    const back = rewind && rewind.id !== rewound.current ? rewind.degrees : null;
+    rewound.current = rewind?.id;
     if (dragging.get()) return;
+    coasting.set(false);
+    unset.set(false);
     current.set(minutes);
     const next = parked ? 0 : minutes * DEGREES_PER_MINUTE;
     cancelAnimation(turned);
-    turned.set(reducedMotion ? next
-      : first ? withTiming(next, { duration: WIND_UP_MS, easing: windUpEase, reduceMotion: ReduceMotion.Never })
-        : withSpring(next, MOTION_SPRINGS.gentle));
-  }, [current, dragging, minutes, parked, reducedMotion, turned]);
+    if (reducedMotion) { turned.set(next); return; }
+    if (back !== null) {
+      turned.set(rewindFrom(back, next));
+      turned.set(withTiming(next, { duration: REWIND_MS, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }));
+      return;
+    }
+    turned.set(first ? withTiming(next, { duration: WIND_UP_MS, easing: windUpEase, reduceMotion: ReduceMotion.Never })
+      : withSpring(next, MOTION_SPRINGS.gentle));
+  }, [coasting, current, dragging, minutes, parked, reducedMotion, rewind, turned, unset]);
 
   useEffect(() => {
     const next = available ? 1 : 0;
-    shown.set(reducedMotion ? next : withTiming(next, { duration: MOTION_DURATIONS.normal, reduceMotion: ReduceMotion.Never }));
-  }, [available, reducedMotion, shown]);
+    cancelAnimation(shown);
+    if (reducedMotion) { shown.set(next); return; }
+    const change = withTiming(next, {
+      duration: next ? MOTION_DURATIONS.fast : MOTION_DURATIONS.instant,
+      easing: next ? MOTION_CURVES.enter : MOTION_CURVES.exit, reduceMotion: ReduceMotion.Never,
+    });
+    shown.set(next === 0 && absorbMs !== null ? withDelay(absorbMs, change) : change);
+  }, [absorbMs, available, reducedMotion, shown]);
+
+  // Süzülürken geçilen her dakika sayılır ve duyulur.
+  useAnimatedReaction(
+    () => coasting.get() ? Math.max(min, Math.min(max, Math.round(turned.get() / DEGREES_PER_MINUTE))) : -1,
+    (minute) => {
+      if (minute < 0 || minute === current.get()) return;
+      current.set(minute);
+      scheduleOnRN(onTurn, minute);
+    },
+    [max, min, onTurn],
+  );
+
+  useImperativeHandle(ref, () => ({
+    settle: () => {
+      if (!coasting.get()) return;
+      coasting.set(false);
+      unset.set(false);
+      const minute = current.get();
+      cancelAnimation(turned);
+      turned.set(withTiming(minute * DEGREES_PER_MINUTE, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter }));
+      onSet(minute);
+    },
+  }), [coasting, current, onSet, turned, unset]);
 
   const pan = useMemo(() => Gesture.Pan()
     .enabled(available)
@@ -78,6 +147,8 @@ export function DialCrown({ size, minutes, min, max, color, available, parked, o
     .hitSlop(4)
     .onBegin((event) => {
       cancelAnimation(turned);
+      coasting.set(false);
+      stopped.set(false);
       const angle = (turned.get() * Math.PI) / 180;
       const orbit = size * ORBIT;
       // Kadranın ortası, kolun bilinen yerinden bulunur; ekran ölçülmez.
@@ -92,20 +163,51 @@ export function DialCrown({ size, minutes, min, max, color, available, parked, o
       const angle = dialAngle(event.absoluteX - originX.get(), event.absoluteY - originY.get());
       const next = raw.get() + turnBetween(lastAngle.get(), angle);
       lastAngle.set(angle);
-      raw.set(Math.max((min - 1) * DEGREES_PER_MINUTE, Math.min((max + 1) * DEGREES_PER_MINUTE, next)));
+      movedAt.set(Date.now());
+      const low = min * DEGREES_PER_MINUTE;
+      const high = max * DEGREES_PER_MINUTE;
+      raw.set(Math.max(low - 60, Math.min(high + 60, next)));
+      const past = raw.get() < low ? raw.get() - low : raw.get() > high ? raw.get() - high : 0;
       const minute = minuteAt(raw.get(), min, max);
-      // Kol dakikaya oturur; tutunma parmağın altında da hissedilir.
-      turned.set(withSpring(minute * DEGREES_PER_MINUTE, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }));
-      if (minute === current.get()) return;
-      current.set(minute);
-      scheduleOnRN(onTurn, minute);
+      // Kol dakikaya oturur; tutunma parmağın altında da hissedilir. Uçta esner ama ilerlemez.
+      const give = past === 0 ? 0 : Math.sign(past) * GIVE_DEGREES * (1 - Math.exp(-Math.abs(past) / 30));
+      turned.set(withSpring(minute * DEGREES_PER_MINUTE + give, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }));
+      if (minute !== current.get()) {
+        current.set(minute);
+        unset.set(true);
+        scheduleOnRN(onTurn, minute);
+      }
+      const atEnd = Math.abs(past) > 3;
+      if (atEnd && !stopped.get()) scheduleOnRN(onStop);
+      stopped.set(atEnd);
     })
-    .onFinalize(() => {
+    .onFinalize((event, success) => {
       held.set(withSpring(0, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.System }));
-      if (!dragging.get()) return;
+      const moved = dragging.get();
       dragging.set(false);
-      scheduleOnRN(onSet, current.get());
-    }), [available, current, dragging, held, lastAngle, max, min, onSet, onTurn, originX, originY, raw, size, turned]);
+      if (!moved && !unset.get()) return;
+      const angle = (raw.get() * Math.PI) / 180;
+      const speed = !moved || !success || reducedMotion || Date.now() - movedAt.get() > STILL_MS ? 0
+        : ((event.velocityX * Math.cos(angle) + event.velocityY * Math.sin(angle)) / (size * ORBIT)) * (180 / Math.PI);
+      const coast: Coast | null = coastFrom(turned.get(), speed, min, max);
+      if (coast === null) {
+        turned.set(withSpring(current.get() * DEGREES_PER_MINUTE, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }));
+        unset.set(false);
+        scheduleOnRN(onSet, current.get());
+        return;
+      }
+      unset.set(true);
+      coasting.set(true);
+      turned.set(withTiming(coast.target * DEGREES_PER_MINUTE, {
+        duration: coast.duration, easing: (time) => { 'worklet'; return coastEase(time, coast); }, reduceMotion: ReduceMotion.Never,
+      }, (finished) => {
+        'worklet';
+        if (!finished || !coasting.get()) return;
+        coasting.set(false);
+        unset.set(false);
+        scheduleOnRN(onSet, coast.target);
+      }));
+    }), [available, coasting, current, dragging, held, lastAngle, max, min, movedAt, onSet, onStop, onTurn, originX, originY, raw, reducedMotion, size, stopped, turned, unset]);
 
   const nudge = useCallback((step: number) => {
     const next = Math.max(min, Math.min(max, minutes + step));
@@ -166,6 +268,7 @@ export function DialCrown({ size, minutes, min, max, color, available, parked, o
           style={[styles.hit, Platform.OS === 'web' && GRAB]}
         >
           <Animated.View style={[styles.knob, material.float, { backgroundColor: color }, grip]}>
+            <ColorBlend blendKey={blendKey} color={color} style={styles.tint} />
             <View style={[styles.eye, { backgroundColor: palette.isDark ? palette.display.ink : '#FFFFFF' }]} />
           </Animated.View>
         </View>
@@ -180,5 +283,6 @@ const styles = StyleSheet.create({
   seat: { position: 'absolute', width: HIT, height: HIT },
   hit: { width: HIT, height: HIT, borderRadius: HIT / 2, alignItems: 'center', justifyContent: 'center' },
   knob: { width: KNOB, height: KNOB, borderRadius: KNOB / 2, alignItems: 'center', justifyContent: 'center' },
+  tint: { borderRadius: KNOB / 2 },
   eye: { width: 7, height: 7, borderRadius: 3.5, opacity: 0.92 },
 });

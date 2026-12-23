@@ -48,7 +48,9 @@ import {
 } from '@/theme/tokens';
 import { SHOW_SUBSCRIPTIONS, type SubscriptionTier } from '@/types/subscription';
 import { isProThemeMode, THEME_MODES, type ThemeMode } from '@/types/todo';
+import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
+import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { playSoundEffect, type SoundEffectKey } from '@/utils/soundEffects';
 import type { MemoryStats } from '@/utils/todoHelpers';
 import { openPrivacyNotice } from '@/utils/legalLinks';
@@ -116,12 +118,19 @@ function WebPomodoroNotificationSetting() {
 
 const SOUND_PREVIEWS: readonly [SoundEffectKey, string, string][] = [
   ['uiTap', 'Tuş sesi', 'Button tap'],
+  ['dialDetent', 'Kadran çevirme', 'Dial turn'],
+  ['focusStart', 'Odak başlangıcı', 'Focus started'],
+  ['timerPause', 'Duraklatma', 'Pause'],
+  ['rewind', 'Sıfırlama', 'Reset'],
   ['pomodoroDone', 'Odak bitişi', 'Focus finished'],
   ['breakDone', 'Mola bitişi', 'Break finished'],
   ['complete', 'Görev tamamlama', 'Task completed'],
+  ['check', 'Alt adım', 'Subtask done'],
+  ['remove', 'Görev silme', 'Task deleted'],
   ['countdownSaved', 'Geri sayım kaydı', 'Countdown saved'],
   ['countdownDone', 'Geri sayım bitişi', 'Countdown finished'],
   ['lapMarked', 'Kronometre turu', 'Stopwatch lap'],
+  ['themeScan', 'Tema değişimi', 'Theme change'],
 ];
 
 function SoundPreviews() {
@@ -132,7 +141,7 @@ function SoundPreviews() {
   const previewId = useRef(0);
   const preview = async (sound: SoundEffectKey) => {
     const id = ++previewId.current;
-    const started = await playSoundEffect(sound, settings.soundEnabled, true);
+    const started = await playSoundEffect(sound, settings.soundEnabled, { preview: true });
     if (id === previewId.current) setResult(started ? 'started' : 'blocked');
   };
   return (
@@ -148,7 +157,7 @@ function SoundPreviews() {
       </Pressable>
       <Collapsible open={open}>
         {SOUND_PREVIEWS.map(([key, tr, en]) => (
-          <Pressable key={key} accessibilityRole="button" onPress={() => void preview(key)}
+          <Pressable key={key} accessibilityRole="button" {...OWN_SOUND} onPress={() => void preview(key)}
             accessibilityLabel={t(`${tr} sesini çal`, `Play ${en.toLowerCase()} sound`)}
             style={({ pressed }) => [styles.toggleRow, { minHeight: MIN_TOUCH_TARGET },
               pressed && { backgroundColor: palette.surfaceInteractive }]}>
@@ -596,11 +605,12 @@ export function SettingsModal({
                     </Text>
                     <Pressable
                       testID="optical-demo-toggle"
+                      {...OWN_SOUND}
                       accessibilityRole="switch"
                       accessibilityLabel={t('Demo arayüz', 'Demo interface')}
                       accessibilityState={{ checked: demoEnabled }}
                       aria-checked={demoEnabled}
-                      onPress={() => setDemoEnabled(!demoEnabled)}
+                      onPress={() => { feel(demoEnabled ? 'toggleOff' : 'toggleOn', settings); setDemoEnabled(!demoEnabled); }}
                       style={[styles.demoAppearanceToggle, material.key, { backgroundColor: demoEnabled ? palette.brand.primary : palette.surface, borderColor: palette.borderSubtle }]}
                     >
                       <Text style={[styles.toggleTitle, { color: demoEnabled ? palette.brand.onPrimary : palette.ink, fontFamily: FONTS.uiSemiBold }]}>
@@ -728,6 +738,7 @@ export function SettingsModal({
                         <View style={[styles.divider, { backgroundColor: palette.divider }]} />
                       ) : null}
                       <Pressable
+                        {...OWN_SOUND}
                         accessibilityRole="switch"
                         accessibilityState={{ checked: item.enabled }} aria-checked={item.enabled}
                         accessibilityLabel={item.title}

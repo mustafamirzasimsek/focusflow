@@ -44,9 +44,9 @@ import {
   type TodoItem,
   type TodoSchedule,
   type TodoSubtask,
+  isUltraTheme,
 } from '@/types/todo';
 import {
-  triggerImpactHaptic,
   triggerSelectHaptic,
   triggerSuccessHaptic,
 } from '@/utils/haptics';
@@ -62,6 +62,7 @@ import {
   restorePomodoroTimer,
   type PomodoroTimerSnapshot,
 } from '@/utils/pomodoroHelpers';
+import { feel } from '@/utils/feel';
 import { playSoundEffect, playWebPomodoroAlarm } from '@/utils/soundEffects';
 import {
   primeWebPomodoroNotification, showWebPomodoroNotification,
@@ -146,7 +147,7 @@ interface AppDataContextValue {
   resetTimer: () => void;
   skipPhase: () => void;
   selectPhase: (phase: PomodoroPhase) => void;
-  selectPreset: (preset: PomodoroPreset) => void;
+  selectPreset: (preset: PomodoroPreset, quiet?: boolean) => void;
   /** `quiet`: süre zaten ekranda çevrilerek kuruldu, ayrıca bildirim gösterilmez. */
   setCustomPhaseDuration: (minutes: number, quiet?: boolean) => void;
   logManualFocusMinutes: (minutes: number) => boolean;
@@ -524,15 +525,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         completedAt: item.completed ? undefined : Date.now(),
       });
     }, (_, next) => {
-      if (inlineFeedback) return;
+      if (inlineFeedback) {
+        if (next.find((item) => item.id === id)?.completed) feel('stamp', settings);
+        return;
+      }
       if (next.find((item) => item.id === id)?.completed) {
-        void playSoundEffect('complete', settings.soundEnabled);
-        confirmTodoSaved(translateText(settings.language, 'Görev tamamlandı', 'Task completed'));
+        feel('stamp', settings);
+        showToast(translateText(settings.language, 'Görev tamamlandı', 'Task completed'));
       } else {
-        void triggerSelectHaptic(settings.hapticsEnabled);
+        feel('unstamp', settings);
       }
     }, inlineFeedback);
-  }, [commitTodos, confirmTodoSaved, settings.hapticsEnabled, settings.language, settings.soundEnabled]);
+  }, [commitTodos, settings, showToast]);
 
   const toggleSubtask = useCallback((todoId: string, subtaskId: string) => {
     void commitTodos((prev) => {
@@ -541,17 +545,21 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         ...item,
         subtasks: toggleSubtaskInList(item.subtasks ?? [], subtaskId),
       });
-    }, () => {
-      void triggerSelectHaptic(settings.hapticsEnabled);
+    }, (_, next) => {
+      // Her biten alt adım bir basamak yukarıdan ses verir.
+      const steps = next.find((item) => item.id === todoId)?.subtasks ?? [];
+      const done = steps.filter((subtask) => subtask.done).length;
+      if (steps.find((subtask) => subtask.id === subtaskId)?.done) feel('step', settings, done - 1);
+      else feel('unstamp', settings);
     });
-  }, [commitTodos, settings.hapticsEnabled]);
+  }, [commitTodos, settings]);
 
   const announceDeletion = useCallback((previous: TodoItem[], next: TodoItem[], message: string) => {
     const ids = new Set(next.map((item) => item.id));
     undoSnapshotRef.current = previous.map((item, index) => ({ item, index })).filter(({ item }) => !ids.has(item.id));
-    void triggerImpactHaptic(settings.hapticsEnabled);
+    feel('remove', settings);
     showToast(message, true);
-  }, [settings.hapticsEnabled, showToast]);
+  }, [settings, showToast]);
 
   const deleteTodo = useCallback((id: string) => {
     return commitTodos((prev) => prev.some((item) => item.id === id) ? prev.filter((item) => item.id !== id) : prev,
@@ -574,13 +582,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (undoSnapshotRef.current === deleted) {
         finishToast();
       }
-      void triggerSelectHaptic(settings.hapticsEnabled);
+      feel('restore', settings);
     }).then((saved) => {
       if (!saved && undoSnapshotRef.current === deleted) {
         showToast(translateText(settings.language, 'Geri alma kaydedilemedi.', 'Undo could not be saved.'), true);
       }
     });
-  }, [commitTodos, finishToast, settings.hapticsEnabled, settings.language, showToast]);
+  }, [commitTodos, finishToast, settings, showToast]);
 
   // --- Pomodoro Completion & Tick ---
   const applyPhaseCompletion = useCallback(
@@ -922,9 +930,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    void triggerSelectHaptic(settings.hapticsEnabled);
-
     if (isRunning && pausedRemaining !== null) {
+      feel('pause', settings);
       setRemainingSeconds(pausedRemaining);
       endTimestampRef.current = null;
       setIsRunning(false);
@@ -933,6 +940,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         remainingSeconds > 0
           ? remainingSeconds
           : getPhaseDurationSeconds(phase, preset, customDurationMinutes);
+      const fresh = safeRemaining >= getPhaseDurationSeconds(phase, preset, customDurationMinutes);
+      feel(!fresh ? 'resume' : isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
       endTimestampRef.current = Date.now() + safeRemaining * 1000;
       setRemainingSeconds(safeRemaining);
       setIsRunning(true);
@@ -944,18 +953,21 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     phase,
     preset,
     customDurationMinutes,
-    settings.hapticsEnabled,
+    settings,
     timerReady,
     setRemainingSeconds,
   ]);
 
   const resetTimer = useCallback(() => {
     if (!timerReady || deadlineWritePending.current !== null) return;
-    void triggerImpactHaptic(settings.hapticsEnabled);
+    // Geri sarılacak bir şey varsa kadran, rakamlar ve ses birlikte geri kurulur.
+    const full = getPhaseDurationSeconds(phase, preset, customDurationMinutes);
+    if (isRunning || remainingSeconds < full) feel('rewind', settings);
+    else void triggerSelectHaptic(settings.hapticsEnabled);
     endTimestampRef.current = null;
     setIsRunning(false);
-    setRemainingSeconds(getPhaseDurationSeconds(phase, preset, customDurationMinutes));
-  }, [phase, preset, customDurationMinutes, settings.hapticsEnabled, timerReady, setRemainingSeconds]);
+    setRemainingSeconds(full);
+  }, [phase, preset, customDurationMinutes, isRunning, remainingSeconds, settings, timerReady, setRemainingSeconds]);
 
   const skipPhase = useCallback(() => {
     completeCurrentPhase(false);
@@ -976,9 +988,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const selectPreset = useCallback(
-    (nextPreset: PomodoroPreset) => {
+    (nextPreset: PomodoroPreset, quiet = false) => {
       if (!timerReady || deadlineWritePending.current !== null) return;
-      void triggerSelectHaptic(settings.hapticsEnabled);
+      if (!quiet) void triggerSelectHaptic(settings.hapticsEnabled);
       endTimestampRef.current = null;
       setIsRunning(false);
       setCustomPhaseDurations({});
@@ -993,7 +1005,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (!timerReady || deadlineWritePending.current !== null) return;
       const validMinutes = clampCustomMinutes(minutes);
       if (validMinutes === null) return;
-      void triggerSelectHaptic(settings.hapticsEnabled);
+      if (!quiet) void triggerSelectHaptic(settings.hapticsEnabled);
       endTimestampRef.current = null;
       setIsRunning(false);
       setCustomPhaseDurations((prev) => ({
@@ -1001,16 +1013,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         [phase]: validMinutes,
       }));
       setRemainingSeconds(validMinutes * 60);
-      if (quiet) return;
-      showToast(
-        translateText(
-          settings.language,
-          `Özel süre · ${validMinutes} dk`,
-          `Custom duration · ${validMinutes} min`
-        )
-      );
     },
-    [phase, settings.language, settings.hapticsEnabled, showToast, timerReady, setRemainingSeconds]
+    [phase, settings.hapticsEnabled, timerReady, setRemainingSeconds]
   );
 
   const logManualFocusMinutes = useCallback(
@@ -1030,8 +1034,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         soundEnabled,
       } = latestRef.current;
 
-      void triggerSuccessHaptic(hapticsEnabled);
-      void playSoundEffect('complete', soundEnabled);
+      feel('stamp', { hapticsEnabled, soundEnabled });
 
       const todayKey = getLocalDateKey();
       setDailyStats((prev) => {
@@ -1110,7 +1113,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       phase: curPhase,
       preset: curPreset,
       customPhaseDurations: curCustomDurations,
-      hapticsEnabled,
     } = latestRef.current;
     // A stale card must never start an unrelated phase or replace a running timer.
     setCompletedSessionPrompt(null);
@@ -1124,8 +1126,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     endTimestampRef.current = Date.now() + duration * 1000;
     setRemainingSeconds(duration);
     setIsRunning(true);
-    void triggerSelectHaptic(hapticsEnabled);
-  }, [completedSessionPrompt, timerReady, setRemainingSeconds]);
+    feel(isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
+  }, [completedSessionPrompt, settings, timerReady, setRemainingSeconds]);
 
   const exportBackupJson = useCallback(() => {
     if (!todosReady.current) throw new Error('Task storage is not available');

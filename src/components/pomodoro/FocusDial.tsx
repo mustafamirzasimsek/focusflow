@@ -19,7 +19,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { isUltraTheme } from '@/types/todo';
 import { heldWaveMs, repainted, sliceLight } from '@/utils/dialLight';
 import { DIAL_SEGMENTS, litSegments } from '@/utils/dialSteps';
-import { REWIND_MS, WIND_UP_MS, windUpEase } from '@/utils/dialTurn';
+import { DEGREES_PER_MINUTE, moveTime, REWIND_MS, WIND_UP_MS, windUpEase } from '@/utils/dialTurn';
 import { LightTrail, LitSlice, prismTrail, SegmentDial, spectrum } from './SegmentDial';
 
 /** Başlat'ta ışığın kadranı dolaşma süresi. Kol ve ses de bu süreye göre çalışır. */
@@ -27,6 +27,15 @@ export const LAP_MS = 680;
 export const PRISM_LAP_MS = 1050;
 const REPAINT_MS = 300;
 const DEGREES = 360 / DIAL_SEGMENTS;
+/** Işığın başı, sönen kuyruğu da kadrandan çıksın diye üç dilim fazla gider. */
+const LAP_SLICES = DIAL_SEGMENTS + 3;
+const LAP_STRETCH = 1.09;
+
+/** Işık kurulu dakikadaki kola başlattıktan kaç milisaniye sonra varır. */
+export function lapArrivalMs(minutes: number, prism: boolean): number {
+  const slice = ((minutes * DEGREES_PER_MINUTE) % 360 || 360) / DEGREES;
+  return Math.round((prism ? PRISM_LAP_MS : LAP_MS) * LAP_STRETCH * moveTime(slice / LAP_SLICES));
+}
 const never = { reduceMotion: ReduceMotion.Never } as const;
 
 interface DialValues {
@@ -160,10 +169,10 @@ export const FocusDial = React.memo(function FocusDial({
   }, [leaving, paint, painted, turn]);
   const inked = useMemo(() => ({ ...values, paint }), [paint, values]);
 
-  const before = useRef<{ stage: Stage; wound: number; target: number; away: boolean; level: number }>({ stage, wound, target, away, level: setLevel });
+  const before = useRef({ stage, wound, target, away, level: setLevel, session: paintKey });
   useEffect(() => {
     const last = before.current;
-    before.current = { stage, wound, target, away, level: setLevel };
+    before.current = { stage, wound, target, away, level: setLevel, session: paintKey };
     const settle = () => {
       for (const value of [lit, woundLight, level, wave, comet, melt]) cancelAnimation(value);
       comet.set(-1);
@@ -179,7 +188,7 @@ export const FocusDial = React.memo(function FocusDial({
     if (last.level !== setLevel && stage === 'set') level.set(setLevel);
     const landed = last.away;
 
-    if (stage === 'running' && (last.stage === 'set' || landed)) {
+    if (stage === 'running' && (last.stage === 'set' || landed || last.session !== paintKey)) {
       // Yeni seans: ışık bir tur atar, geçtiği kurulu dilimleri toplar, tur kapanınca ilk dilimde kalır.
       if (landed) { woundLight.set(DIAL_SEGMENTS); level.set(1); lit.set(0); }
       cancelAnimation(woundLight);
@@ -187,7 +196,7 @@ export const FocusDial = React.memo(function FocusDial({
       cancelAnimation(wave); wave.set(0);
       cancelAnimation(lit); lit.set(0);
       comet.set(0);
-      comet.set(withTiming(DIAL_SEGMENTS + 3, { duration: lapMs * 1.09, easing: MOTION_CURVES.move, ...never }, (finished) => {
+      comet.set(withTiming(LAP_SLICES, { duration: lapMs * LAP_STRETCH, easing: MOTION_CURVES.move, ...never }, (finished) => {
         if (!finished) return;
         woundLight.set(0);
         comet.set(-1);
@@ -200,7 +209,8 @@ export const FocusDial = React.memo(function FocusDial({
       const reached = landed ? DIAL_SEGMENTS : last.target;
       cancelAnimation(comet); comet.set(-1);
       cancelAnimation(woundLight); woundLight.set(reached);
-      if (landed) { lit.set(reached); level.set(setLevel); }
+      cancelAnimation(level); level.set(setLevel);
+      if (landed) lit.set(reached);
       woundLight.set(withTiming(wound, { duration: REWIND_MS, easing: MOTION_CURVES.move, ...never }));
       melt.set(withTiming(1, { duration: 160, easing: MOTION_CURVES.enter, ...never }, (finished) => {
         if (!finished) return;
@@ -222,6 +232,19 @@ export const FocusDial = React.memo(function FocusDial({
       }));
       return;
     }
+    if (stage === 'running' && target < last.target) {
+      // Kronometrede dakika doldu: dolu halka söner, yeni dakika 12'den başlar.
+      woundLight.set(last.target);
+      level.set(1);
+      level.set(withTiming(0, { duration: 160, easing: MOTION_CURVES.move, ...never }, (finished) => {
+        if (!finished) return;
+        woundLight.set(0);
+        level.set(setLevel);
+      }));
+      cancelAnimation(lit);
+      lit.set(target);
+      return;
+    }
     if (stage !== 'set') {
       if (target !== last.target) lit.set(withTiming(target, { duration: Math.abs(target - last.target) > 1 ? REWIND_MS : 180, easing: MOTION_CURVES.move, ...never }));
       return;
@@ -230,7 +253,7 @@ export const FocusDial = React.memo(function FocusDial({
     woundLight.set(windingUp ? withTiming(wound, { duration: WIND_UP_MS, easing: windUpEase, ...never })
       : turning ? withTiming(wound, { duration: 60, easing: Easing.linear, ...never })
         : withSpring(wound, { ...MOTION_SPRINGS.gentle, overshootClamping: true, ...never }));
-  }, [away, comet, lapMs, level, lit, melt, reducedMotion, setLevel, stage, target, turning, wave, windingUp, wound, woundLight]);
+  }, [away, comet, paintKey, lapMs, level, lit, melt, reducedMotion, setLevel, stage, target, turning, wave, windingUp, wound, woundLight]);
 
   const base = useMemo(() => ({ lit: idle, idle, light: '#FFFFFF', dark: isDark }), [idle, isDark]);
   const trail = useMemo(() => prism ? prismTrail(isDark) : [activeColor], [activeColor, isDark, prism]);

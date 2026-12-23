@@ -2,19 +2,19 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import {
   CheckPixelIcon,
-  PausePixelIcon,
-  PlayPixelIcon,
   Ps2SegmentDial,
   ResetPixelIcon,
   TimerPixelIcon,
 } from '@/components/icons/RetroIcons';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
+import { HeldInk } from '@/components/pomodoro/DialClock';
 import { FocusDial } from '@/components/pomodoro/FocusDial';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { TactilePressable } from '@/components/ui/TactilePressable';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { PlayPauseIcon } from '@/components/icons/PlayPauseIcon';
+import { RollLabel } from '@/components/ui/RollLabel';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
@@ -24,10 +24,10 @@ import {
   NUMERIC_TEXT_STYLE,
   RADIUS,
 } from '@/theme/tokens';
-import {
-  triggerImpactHaptic,
-  triggerSelectHaptic,
-} from '@/utils/haptics';
+import { useMotionPreference } from '@/theme/motion';
+import { isUltraTheme } from '@/types/todo';
+import { moveEase, REWIND_MS } from '@/utils/dialTurn';
+import { feel } from '@/utils/feel';
 import {
   elapsedMsToFocusMinutes,
   findExtremeLapIds,
@@ -103,6 +103,33 @@ export function StopwatchPanel({
   const startedAtRef = useRef<number | null>(null);
   const accumulatedMsRef = useRef(0);
   const lastLapTotalMsRef = useRef(0);
+  const { reducedMotion } = useMotionPreference();
+
+  // Sıfırlayınca süre bir anda silinmez: rakamlar ve ışık 420 ms'de sıfıra akar.
+  const [rewindingFrom, setRewindingFrom] = useState<number | null>(null);
+  useEffect(() => {
+    if (rewindingFrom === null) return;
+    let frame = 0;
+    let started: number | undefined;
+    const tick = (now: number) => {
+      started ??= now;
+      const time = (now - started) / REWIND_MS;
+      setElapsedMs(time >= 1 ? 0 : Math.round(rewindingFrom * (1 - moveEase(time))));
+      if (time < 1) frame = requestAnimationFrame(tick);
+      else setRewindingFrom(null);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [rewindingFrom]);
+  const clear = useCallback((from: number) => {
+    startedAtRef.current = null;
+    accumulatedMsRef.current = 0;
+    lastLapTotalMsRef.current = 0;
+    setIsRunning(false);
+    setLaps([]);
+    if (from > 0 && !reducedMotion) setRewindingFrom(from);
+    else setElapsedMs(0);
+  }, [reducedMotion]);
 
   useEffect(() => {
     if (!isRunning || !displayActive) return;
@@ -166,7 +193,9 @@ export function StopwatchPanel({
   }, [isRunning]);
 
   const handleToggleRun = useCallback(() => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
+    // Geri sarılırken yeniden başlatılırsa sıfırdan başlar.
+    setRewindingFrom(null);
+    feel(isRunning ? 'pause' : accumulatedMsRef.current > 0 ? 'resume' : isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
 
     if (isRunning) {
       const currentTotal = getCurrentElapsedMs();
@@ -178,12 +207,11 @@ export function StopwatchPanel({
       startedAtRef.current = Date.now();
       setIsRunning(true);
     }
-  }, [getCurrentElapsedMs, isRunning, settings.hapticsEnabled]);
+  }, [getCurrentElapsedMs, isRunning, settings]);
 
   const handleRecordLap = useCallback(() => {
     if (!isRunning) return;
-    void triggerSelectHaptic(settings.hapticsEnabled);
-    if (displayActive) void playSoundEffect('lapMarked', settings.soundEnabled);
+    feel('lap', displayActive ? settings : { ...settings, soundEnabled: false });
 
     const currentTotal = getCurrentElapsedMs();
     const splitMs = Math.max(0, currentTotal - lastLapTotalMsRef.current);
@@ -198,17 +226,12 @@ export function StopwatchPanel({
       },
       ...prev,
     ]);
-  }, [displayActive, getCurrentElapsedMs, isRunning, settings.hapticsEnabled, settings.soundEnabled]);
+  }, [displayActive, getCurrentElapsedMs, isRunning, settings]);
 
   const handleReset = useCallback(() => {
-    void triggerImpactHaptic(settings.hapticsEnabled);
-    startedAtRef.current = null;
-    accumulatedMsRef.current = 0;
-    lastLapTotalMsRef.current = 0;
-    setIsRunning(false);
-    setElapsedMs(0);
-    setLaps([]);
-  }, [settings.hapticsEnabled]);
+    if (accumulatedMsRef.current > 0) feel('rewind', settings);
+    clear(accumulatedMsRef.current);
+  }, [clear, settings]);
 
   const saveableMinutes = elapsedMsToFocusMinutes(elapsedMs);
 
@@ -219,18 +242,17 @@ export function StopwatchPanel({
 
     if (!onSaveFocusMinutes(minutes)) return;
 
-    startedAtRef.current = null;
-    accumulatedMsRef.current = 0;
-    lastLapTotalMsRef.current = 0;
-    setIsRunning(false);
-    setElapsedMs(0);
-    setLaps([]);
+    clear(currentTotal);
   }, [
+    clear,
     getCurrentElapsedMs,
     onSaveFocusMinutes,
   ]);
 
-  const extremeLaps = useMemo(() => findExtremeLapIds(laps), [laps]);
+  // Tablo kapanırken satırları yerinde kalsın diye son turlar tutulur.
+  const [shownLaps, setShownLaps] = useState(laps);
+  if (laps.length > 0 && shownLaps !== laps) setShownLaps(laps);
+  const extremeLaps = useMemo(() => findExtremeLapIds(shownLaps), [shownLaps]);
 
   if (!isPro) {
     return (
@@ -335,20 +357,16 @@ export function StopwatchPanel({
   const formattedClock = formatStopwatchMs(elapsedMs);
   const isLongFormat = formattedClock.length > 8;
   const sweepRatio = (elapsedMs % DIAL_SWEEP_MS) / DIAL_SWEEP_MS;
-  const dialProgress = isRunning
-    ? Math.max(sweepRatio, 1 / 24)
-    : elapsedMs > 0
-    ? Math.max(sweepRatio, 1 / 24)
-    : 0;
+  const held = !isRunning && elapsedMs > 0 && rewindingFrom === null;
 
   const statusText = isRunning
     ? t('Ölçülüyor', 'Running')
-    : elapsedMs > 0
+    : held
     ? t('Duraklatıldı', 'Paused')
     : t('Hazır', 'Ready');
   const statusColor = isRunning
     ? palette.brand.primary
-    : elapsedMs > 0
+    : held
     ? palette.warning
     : palette.display.ink;
 
@@ -369,12 +387,13 @@ export function StopwatchPanel({
           <View style={styles.dialContainer}>
             <FocusDial
               size={216}
-              progressRatio={dialProgress}
+              progressRatio={sweepRatio}
               running={isRunning}
+              held={held}
               activeColor={palette.brand.primary}
             />
             <View pointerEvents="none" style={styles.dialOverlay}>
-              <View>
+              <HeldInk held={held}>
                 {settings.crtEnabled && palette.display.texture === 'ghost' ? (
                   <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={[
                     styles.clockText, isLongFormat && styles.clockTextLong, NUMERIC_TEXT_STYLE, styles.ghostClock,
@@ -398,15 +417,9 @@ export function StopwatchPanel({
                 >
                   {formattedClock}
                 </Text>
-              </View>
-              <Text
-                style={[
-                  styles.dialStatus,
-                  { color: statusColor, fontFamily: FONTS.monoSemiBold },
-                ]}
-              >
-                {statusText}
-              </Text>
+              </HeldInk>
+              <RollLabel height={15} style={{ minWidth: 134 }} text={statusText}
+                textStyle={[styles.dialStatus, { color: statusColor, fontFamily: FONTS.monoSemiBold }]} />
             </View>
           </View>
         </BevelBox>
@@ -420,6 +433,7 @@ export function StopwatchPanel({
             }
             disabled={!isRunning && elapsedMs === 0 && laps.length === 0}
             onPress={isRunning ? handleRecordLap : handleReset}
+            ownSound
             backgroundColor={palette.surfaceSecondary}
             pressedBackgroundColor={palette.surfaceInteractive}
             style={styles.secondaryControl}
@@ -430,47 +444,24 @@ export function StopwatchPanel({
                 : undefined,
             ]}
           >
-            {isRunning ? (
-              <TimerPixelIcon size={15} color={palette.ink} />
-            ) : (
-              <ResetPixelIcon size={15} color={palette.inkMuted} />
-            )}
-            <Text
-              style={[
-                styles.secondaryBtnText,
-                { color: palette.ink, fontFamily: FONTS.uiBold },
-              ]}
-            >
-              {isRunning ? t('Tur', 'Lap') : t('Sıfırla', 'Reset')}
-            </Text>
+            {isRunning ? <TimerPixelIcon size={15} color={palette.ink} /> : <ResetPixelIcon size={15} color={palette.inkMuted} />}
+            <RollLabel fit height={19} text={isRunning ? t('Tur', 'Lap') : t('Sıfırla', 'Reset')}
+              textStyle={[styles.secondaryBtnText, { color: palette.ink, fontFamily: FONTS.uiBold }]} />
           </BevelButton>
 
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={isRunning ? t('Duraklat', 'Pause') : t('Başlat', 'Start')}
             onPress={handleToggleRun}
+            ownSound
             backgroundColor={palette.brand.primary}
             pressedBackgroundColor={palette.brand.primaryPressed}
             style={styles.primaryControl}
             contentStyle={styles.controlContent}
           >
-            {isRunning ? (
-              <PausePixelIcon size={15} color={palette.brand.onPrimary} />
-            ) : (
-              <PlayPixelIcon size={15} color={palette.brand.onPrimary} />
-            )}
-            <Text
-              style={[
-                styles.primaryBtnText,
-                { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
-              ]}
-            >
-              {isRunning
-                ? t('Duraklat', 'Pause')
-                : elapsedMs > 0
-                ? t('Devam et', 'Resume')
-                : t('Başlat', 'Start')}
-            </Text>
+            <PlayPauseIcon playing={isRunning} size={15} color={palette.brand.onPrimary} />
+            <RollLabel fit height={20} text={isRunning ? t('Duraklat', 'Pause') : held ? t('Devam et', 'Resume') : t('Başlat', 'Start')}
+              textStyle={[styles.primaryBtnText, { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }]} />
           </BevelButton>
         </View>
 
@@ -506,6 +497,7 @@ export function StopwatchPanel({
       </BevelBox>
 
       {/* Görev Bağlantı Kartı */}
+      <View>
       <BevelBox
         variant="raised"
         backgroundColor={palette.surface}
@@ -554,7 +546,7 @@ export function StopwatchPanel({
       </BevelBox>
 
       {/* Tur Kaydı Listesi */}
-      {laps.length > 0 ? (
+      <Collapsible open={laps.length > 0} style={styles.lapsReveal}>
         <BevelBox
           variant="raised"
           backgroundColor={palette.surface}
@@ -590,12 +582,13 @@ export function StopwatchPanel({
             </Text>
           </View>
 
-          {laps.map((lap, idx) => (
+          {shownLaps.map((lap, idx) => (
             <LapRow key={lap.id} id={lap.id} splitMs={lap.splitMs} totalMs={lap.totalMs} divided={idx > 0}
               mark={lap.id === extremeLaps.fastestId ? 'fastest' : lap.id === extremeLaps.slowestId ? 'slowest' : null} />
           ))}
         </BevelBox>
-      ) : null}
+      </Collapsible>
+      </View>
     </View>
   );
 }
@@ -605,6 +598,7 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: 12,
   },
+  lapsReveal: { paddingTop: 12 },
   lockedHousing: {
     padding: 16,
     gap: 14,

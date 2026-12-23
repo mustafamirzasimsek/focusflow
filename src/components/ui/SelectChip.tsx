@@ -1,7 +1,8 @@
-import React, { useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import React, { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { ColorBlend } from '@/components/ui/ColorBlend';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
@@ -20,9 +21,43 @@ export interface SelectChipProps extends Omit<PressableProps, 'style' | 'childre
   dotColor?: string;
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** Yazı değişince (25 dk → 5 dk) basamak gibi döner. */
+  rolls?: boolean;
+  /** Seçili rengin anlamı değişince eski renk söner. */
+  blendKey?: string;
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
   ref?: React.Ref<React.ComponentRef<typeof Pressable>>;
+}
+
+/** Yerinde değişen çip yazısı: eskisi yukarı çıkar, yenisi alttan gelir. */
+function RollingLabel({ label, style }: { label: string; style: React.ComponentProps<typeof Animated.Text>['style'] }) {
+  const { reducedMotion } = useMotionPreference();
+  const [face, setFace] = useState({ label, previous: '', turn: 0 });
+  if (face.label !== label) setFace({ label, previous: face.label, turn: face.turn + 1 });
+  const { previous, turn } = face;
+  const settled = useSharedValue(turn);
+  useEffect(() => {
+    settled.set(reducedMotion ? turn : withTiming(turn, { duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }));
+  }, [reducedMotion, settled, turn]);
+  const incoming = useAnimatedStyle(() => {
+    const left = reducedMotion ? 0 : Math.max(0, Math.min(1, turn - settled.get()));
+    return { opacity: 1 - left, transform: [{ translateY: left * 14 }] };
+  }, [reducedMotion, turn]);
+  const outgoing = useAnimatedStyle(() => {
+    const left = reducedMotion ? 0 : Math.max(0, Math.min(1, turn - settled.get()));
+    return { opacity: left * left, transform: [{ translateY: (left - 1) * 14 }] };
+  }, [reducedMotion, turn]);
+  return (
+    <View style={styles.window}>
+      <Animated.View style={incoming}><Animated.Text numberOfLines={1} style={style}>{label}</Animated.Text></Animated.View>
+      {previous !== '' ? (
+        <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.leaving, outgoing]}>
+          <Animated.Text numberOfLines={1} style={style}>{previous}</Animated.Text>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
 }
 
 /**
@@ -30,7 +65,7 @@ export interface SelectChipProps extends Omit<PressableProps, 'style' | 'childre
  * çip genişliği aynı kalır ve yanındaki çipler yerinden oynamaz.
  */
 export function SelectChip({
-  label, selected, accent, accentSoft, accentBorder, restBackground, restColor, dotColor, leading, trailing,
+  label, selected, accent, accentSoft, accentBorder, restBackground, restColor, dotColor, leading, trailing, rolls = false, blendKey,
   style, textStyle, disabled, onPressIn, onPressOut, ref, ...rest
 }: SelectChipProps) {
   const { palette } = useAppTheme();
@@ -88,9 +123,11 @@ export function SelectChip({
       }}
       style={[styles.chip, material.key, style, surface]}
     >
+      {blendKey !== undefined && selected ? <ColorBlend blendKey={blendKey} color={soft} style={styles.blend} /> : null}
       {leading}
       {dotColor ? <Animated.View style={[styles.dot, { backgroundColor: dotColor }, dot]} /> : null}
-      <Animated.Text style={[styles.label, { fontFamily: FONTS.uiSemiBold }, textStyle, text]}>{label}</Animated.Text>
+      {rolls ? <RollingLabel label={label} style={[styles.label, { fontFamily: FONTS.uiSemiBold }, textStyle, text]} />
+        : <Animated.Text style={[styles.label, { fontFamily: FONTS.uiSemiBold }, textStyle, text]}>{label}</Animated.Text>}
       {trailing}
     </AnimatedPressable>
   );
@@ -110,6 +147,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RADIUS.md,
   },
+  window: { flexShrink: 1, overflow: 'hidden' },
+  leaving: { position: 'absolute', left: -20, right: -20, top: 0, alignItems: 'center' },
+  blend: { zIndex: -1, borderRadius: RADIUS.md - 1 },
   dot: { width: 6, height: 6, borderRadius: 1.5 },
   label: { flexShrink: 1, fontSize: 13, letterSpacing: 0.1, fontWeight: '600' },
 });

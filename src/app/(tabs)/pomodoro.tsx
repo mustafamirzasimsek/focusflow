@@ -6,6 +6,7 @@ import { usePathname } from 'expo-router';
 import { Game2048Modal } from '@/components/games/Game2048Modal';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Keyboard,
   Platform,
   Pressable,
@@ -28,9 +29,6 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ClosePixelIcon,
-  PausePixelIcon,
-  PlayPixelIcon,
-  Ps2CycleTowers,
   ResetPixelIcon,
   SettingsPixelIcon,
   SkipPixelIcon,
@@ -38,10 +36,13 @@ import {
   TileMergeIcon,
 } from '@/components/icons/RetroIcons';
 import { ModuleBadge } from '@/components/icons/ModuleBadge';
+import { PlayPauseIcon } from '@/components/icons/PlayPauseIcon';
+import { CycleTowers } from '@/components/pomodoro/CycleTowers';
 import { FocusCompleteModal } from '@/components/pomodoro/FocusCompleteModal';
-import { DialCrown } from '@/components/pomodoro/DialCrown';
+import { DialClock } from '@/components/pomodoro/DialClock';
+import { type CrownHandle, DialCrown } from '@/components/pomodoro/DialCrown';
 import type { DialSpot } from '@/components/pomodoro/DialFlight';
-import { FocusDial } from '@/components/pomodoro/FocusDial';
+import { FocusDial, lapArrivalMs } from '@/components/pomodoro/FocusDial';
 import { fitDial, windedSegments } from '@/utils/dialSteps';
 import { WIND_UP_MS } from '@/utils/dialTurn';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
@@ -50,11 +51,11 @@ import type { FlightNode } from '@/components/nav/FocusTaskFlight';
 import { TaskPickerModal } from '@/components/pomodoro/TaskPickerModal';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { QuickCaptureSheet } from '@/components/todo/QuickCaptureSheet';
-import { MotionReveal } from '@/components/ui/MotionReveal';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { FRAMED_FIELD } from '@/components/ui/framedField';
 import { RollingText } from '@/components/ui/RollingText';
+import { RollLabel } from '@/components/ui/RollLabel';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SelectChip } from '@/components/ui/SelectChip';
 import { StampCheck } from '@/components/ui/StampCheck';
@@ -79,8 +80,9 @@ import {
   type PomodoroPhase,
   type PomodoroPreset,
 } from '@/types/todo';
-import { triggerGlassHaptic, triggerImpactHaptic, triggerSelectHaptic } from '@/utils/haptics';
-import { playDialTick, playSoundEffect } from '@/utils/soundEffects';
+import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
+import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import {
   clampCustomMinutes,
   formatCountdown,
@@ -231,18 +233,27 @@ export default function PomodoroScreen({
     if (resetArmTimer.current) clearTimeout(resetArmTimer.current);
   }, []);
   const resetConfirming = resetArmed && hasActiveTimerProgress;
-  const handleResetPress = useCallback(() => {
+  // Kol, rakamlar ve ışık aynı anda geri kurulur; hepsi bu tek işareti izler.
+  const [rewind, setRewind] = useState<{ id: number; degrees: number; from: number } | null>(null);
+  const windBack = useCallback((degrees: number, from: number) => {
+    setRewind((last) => ({ id: (last?.id ?? 0) + 1, degrees, from }));
+  }, []);
+  const elapsedDegrees = totalPhaseSeconds > 0 ? 360 * Math.max(0, Math.min(1, 1 - remainingSeconds / totalPhaseSeconds)) : 0;
+  const handleResetPress = () => {
     if (resetArmTimer.current) clearTimeout(resetArmTimer.current);
     resetArmTimer.current = null;
     if (!hasActiveTimerProgress || resetConfirming) {
       setResetArmed(false);
+      if (hasActiveTimerProgress) windBack(elapsedDegrees, remainingSeconds);
       resetTimer();
       return;
     }
     void triggerSelectHaptic(settings.hapticsEnabled);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(resetQuestion);
     setResetArmed(true);
     resetArmTimer.current = setTimeout(() => setResetArmed(false), 3500);
-  }, [hasActiveTimerProgress, resetConfirming, resetTimer, settings.hapticsEnabled]);
+  };
+  const resetQuestion = t('Bu süre silinecek. Sıfırlamak için tekrar dokun.', 'This progress will be lost. Tap again to reset.');
   const [gameOpen, setGameOpen] = useState(false);
   const closeGame = useCallback(() => setGameOpen(false), []);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
@@ -267,9 +278,17 @@ export default function PomodoroScreen({
       found(seen ? spot : null);
     });
   }, [instrumentMode, isFocusTabActive, windowHeight, windowWidth]);
-  const liftDial = useCallback(() => { dialSeat.set(0); }, [dialSeat]);
+  const [dialAway, setDialAway] = useState(false);
+  const liftDial = useCallback(() => { dialSeat.set(0); setDialAway(true); }, [dialSeat]);
+  // Dönen kadran tam yerine oturunca sayaçtaki kadran altında belirir, sonra uçan kopya kalkar.
+  const seatDial = useCallback(() => { cancelAnimation(dialSeat); dialSeat.set(1); }, [dialSeat]);
+  const landDial = useCallback((starting: boolean) => {
+    setDialAway(false);
+    windBack(360, 0);
+    if (!starting) feel('rewind', settings);
+  }, [settings, windBack]);
   useEffect(() => {
-    if (completedSessionPrompt) return;
+    if (completedSessionPrompt || dialSeat.get() === 1) return;
     dialSeat.set(reducedMotion ? 1 : withTiming(1, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.enter }));
   }, [completedSessionPrompt, dialSeat, reducedMotion]);
 
@@ -375,6 +394,14 @@ export default function PomodoroScreen({
   // Tur bitince sayaç arkada molaya geçer. Bitiş penceresi açıkken ekran biten turda durur.
   const ended = completedSessionPrompt !== null;
   const stage = completedSessionPrompt?.completedPhase ?? phase;
+  // Kadran penceredeyken yerinde bitiş renginde bekler; döndüğünde renk oradan yola çıkar.
+  const paintKey = dialAway ? 'bitti' : stage;
+  const held = !ended && !isRunning && hasActiveTimerProgress;
+  const totals = { cycle: cycleCount, minutes: dailyStats.totalFocusMinutes };
+  const [settledTotals, setSettledTotals] = useState(totals);
+  // Biten turun kulesi ve bugünkü süre, kadran yerine dönünce sayılır.
+  if (!ended && !dialAway && (settledTotals.cycle !== totals.cycle || settledTotals.minutes !== totals.minutes)) setSettledTotals(totals);
+  const shownTotals = ended || dialAway ? settledTotals : totals;
   const currentTab = PHASE_TABS.find((p) => p.id === stage) ?? PHASE_TABS[0];
 
   const phaseAccent =
@@ -403,7 +430,6 @@ export default function PomodoroScreen({
       ? Math.max(0, Math.min(1, (totalPhaseSeconds - remainingSeconds) / totalPhaseSeconds))
       : 0;
 
-  const dialProgress = isRunning ? Math.max(elapsedRatio, 1 / 24) : elapsedRatio;
   // Kadranın kolu yalnız sayaç başlamadan önce durur. Çevirirken rakamlar ve dilimler kolu izler.
   const windable = timerReady && !ended && !isRunning && !hasActiveTimerProgress;
   const setMinutes = Math.max(MIN_CUSTOM_MINUTES, Math.round(totalPhaseSeconds / 60));
@@ -427,8 +453,8 @@ export default function PomodoroScreen({
     [preset, ...sortedPresets].find((item) => getPresetMinutesForPhase(item, stage) === minutes);
   const turningPreset = turningMinutes === null ? undefined : presetFor(turningMinutes);
   const customMinutes = turningMinutes === null ? customDurationMinutes : turningPreset ? null : turningMinutes;
-  const formattedTime = formatCountdown(ended ? 0 : turningMinutes === null ? remainingSeconds : turningMinutes * 60);
-  const isLongDuration = formattedTime.length > 5;
+  const shownSeconds = ended ? 0 : turningMinutes === null ? remainingSeconds : turningMinutes * 60;
+  const formattedTime = formatCountdown(shownSeconds);
   const focusedCategory = focusedTodo ? CATEGORY_MAP[focusedTodo.category] : null;
   const focusedAccent = focusedCategory
     ? focusedCategory.colorKey === 'primary'
@@ -480,44 +506,56 @@ export default function PomodoroScreen({
       setCustomEditorOpen(false);
       setCustomError(false);
     }
+    setWindingMinutes(null);
+    if (hasActiveTimerProgress) windBack(elapsedDegrees, remainingSeconds);
     selectPhase(nextPhase);
   };
 
-  const handlePresetSelect = (nextPreset: PomodoroPreset) => {
+  const handlePresetSelect = (nextPreset: PomodoroPreset, turned = false) => {
     if (customEditorOpen) {
       setCustomEditorOpen(false);
       setCustomError(false);
     }
-    selectPreset(nextPreset);
+    setWindingMinutes(null);
+    if (hasActiveTimerProgress) windBack(elapsedDegrees, remainingSeconds);
+    // Kol parmakla bırakıldıysa sesini zaten verdi; hazır süreye basınca tek bir dişe oturur.
+    if (!turned) feel('detent', settings);
+    selectPreset(nextPreset, true);
   };
 
   const handleTurn = useCallback((minutes: number) => {
     setWindingMinutes(minutes);
-    playDialTick(settings.soundEnabled);
-    if (minutes % 5 === 0) void triggerImpactHaptic(settings.hapticsEnabled);
-    else void triggerSelectHaptic(settings.hapticsEnabled);
-  }, [settings.hapticsEnabled, settings.soundEnabled]);
+    const inFive = minutes % 5;
+    if (inFive === 0) feel('detent', settings, minutes % 15 === 0 ? 1 : 0);
+    else feel('tick', settings, inFive);
+  }, [settings]);
+  const handleTurnStop = useCallback(() => feel('stop', settings), [settings]);
+  const crown = useRef<CrownHandle>(null);
 
   const handleTurnEnd = (minutes: number) => {
     setWindingMinutes(null);
     if (minutes === setMinutes) return;
     const match = presetFor(minutes);
-    if (match) handlePresetSelect(match);
+    if (match) handlePresetSelect(match, true);
     else {
       if (customEditorOpen) closeCustomEditor();
       setCustomPhaseDuration(minutes, true);
     }
   };
 
+  const startLatest = useRef(startOrPause);
+  useEffect(() => { startLatest.current = startOrPause; }, [startOrPause]);
   const handleStartOrPause = () => {
+    // Kol hâlâ süzülüyorsa gösterdiği dakikada durur, sayaç o dakikayla başlar.
+    if (windingMinutes !== null) {
+      crown.current?.settle();
+      setTimeout(() => startLatest.current(), 0);
+      return;
+    }
     if (customEditorOpen) {
       setCustomEditorOpen(false);
       setCustomError(false);
       Keyboard.dismiss();
-    }
-    if (ultra && !isRunning) {
-      void playSoundEffect('focusStart', settings.soundEnabled);
-      void triggerGlassHaptic(settings.hapticsEnabled);
     }
     startOrPause();
   };
@@ -568,6 +606,7 @@ export default function PomodoroScreen({
                   accentInk={palette.brand.onPrimary} />
               </BevelButton>
               <BevelButton
+                ownSound
                 accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 backgroundColor={palette.surface}
                 pressedBackgroundColor={palette.surfaceInteractive}
@@ -741,11 +780,15 @@ export default function PomodoroScreen({
                 <Animated.View style={[styles.dialRingWrap, dialPulseStyle]}>
                   <FocusDial
                     size={dialSize}
-                    progressRatio={dialProgress}
-                    running={isRunning}
+                    progressRatio={elapsedRatio}
+                    running={isRunning || ended}
+                    held={held}
                     wound={windable && !parked ? windedSegments(turningMinutes ?? setMinutes) : 0}
                     windingUp={arriving}
-                    activeColor={phaseAccent}
+                    turning={turningMinutes !== null}
+                    away={dialAway}
+                    activeColor={dialAway ? palette.success : phaseAccent}
+                    paintKey={paintKey}
                   />
                 </Animated.View>
 
@@ -767,43 +810,46 @@ export default function PomodoroScreen({
                   ]}
                 >
                   {/* Süre seçerken basamaklar döner; sayaç işlerken her saniye dönmez, anında değişir. */}
-                  <RollingText
-                    silent
-                    ghost={settings.crtEnabled && display.texture === 'ghost'}
-                    value={formattedTime}
+                  <DialClock
+                    seconds={shownSeconds}
+                    rewind={rewind}
+                    held={held}
                     still={isRunning || turningMinutes !== null || !isFocusTabActive}
-                    height={Math.round((isLongDuration ? 40 : 52) * digitScale)}
-                    textStyle={[
-                      styles.clockDigits,
-                      NUMERIC_TEXT_STYLE,
-                      isLongDuration ? styles.clockDigitsCompact : null,
-                      { fontSize: Math.round((isLongDuration ? 34 : 45) * digitScale) },
-                      material.digits,
-                      { color: display.ink, fontFamily: FONTS.numericBold },
-                    ]}
+                    ghost={settings.crtEnabled && display.texture === 'ghost'}
+                    format={formatCountdown}
+                    regular={{ height: Math.round(52 * digitScale), fontSize: Math.round(45 * digitScale) }}
+                    compact={{ height: Math.round(40 * digitScale), fontSize: Math.round(34 * digitScale), letterSpacing: 0.5 }}
+                    style={[styles.clockDigits, NUMERIC_TEXT_STYLE, material.digits, { color: display.ink, fontFamily: FONTS.numericBold }]}
                   />
-                  <Text
-                    style={[
-                      styles.statusTag,
-                      { color: isRunning ? phaseAccent : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
-                    ]}
-                  >
-                    {ended ? t('Bitti', 'Done') : isRunning
+                  <RollLabel
+                    height={15}
+                    style={{ minWidth: Math.round(dialSize * 0.62) }}
+                    text={resetConfirming ? t('Sıfırlansın mı?', 'Reset?') : ended ? t('Bitti', 'Done') : isRunning
                       ? t(currentTab.activeTr, currentTab.activeEn)
                       : hasActiveTimerProgress ? t('Duraklatıldı', 'Paused') : t(currentTab.idleTr, currentTab.idleEn)}
-                  </Text>
+                    textStyle={[
+                      styles.statusTag,
+                      resetConfirming ? { color: palette.danger, fontFamily: FONTS.monoSemiBold }
+                        : { color: isRunning ? phaseAccent : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
+                    ]}
+                  />
                 </Pressable>
 
                 <DialCrown
+                  ref={crown}
                   size={dialSize}
                   minutes={setMinutes}
                   min={MIN_CUSTOM_MINUTES}
                   max={MAX_CUSTOM_MINUTES}
                   color={phaseAccent}
+                  blendKey={stage}
                   available={windable}
+                  absorbMs={isRunning && !reducedMotion ? lapArrivalMs(setMinutes, ultra) : null}
                   parked={parked}
+                  rewind={rewind}
                   onTurn={handleTurn}
                   onSet={handleTurnEnd}
+                  onStop={handleTurnStop}
                 />
               </View>
             </View>
@@ -816,6 +862,9 @@ export default function PomodoroScreen({
                 return (
                   <SelectChip
                     key={p.id}
+                    {...OWN_SOUND}
+                    rolls
+                    blendKey={stage}
                     label={`${chipMinutes} ${t('dk', 'min')}`}
                     selected={isSelected}
                     accessibilityLabel={t(`${chipMinutes} dakika`, `${chipMinutes} minutes`)}
@@ -830,6 +879,7 @@ export default function PomodoroScreen({
               })}
 
               <SelectChip
+                blendKey={stage}
                 label={customMinutes !== null
                   ? t(`Özel · ${customMinutes} dk`, `Custom · ${customMinutes} min`)
                   : t('Özel', 'Custom')}
@@ -934,8 +984,8 @@ export default function PomodoroScreen({
             {/* 4'lü Mimari Döngü Kuleleri + Bugünkü Süre */}
             <View style={styles.cycleFooter}>
               <View style={styles.towersWrap}>
-                <Ps2CycleTowers
-                  completed={cycleCount}
+                <CycleTowers
+                  completed={shownTotals.cycle}
                   total={POMODORO_CYCLE_LENGTH}
                   activeColor={palette.success}
                   idleColor={palette.inkSubtle}
@@ -949,7 +999,7 @@ export default function PomodoroScreen({
                     { color: palette.inkMuted, fontFamily: FONTS.numeric },
                   ]}
                 >
-                  {cycleCount}/{POMODORO_CYCLE_LENGTH}
+                  {shownTotals.cycle}/{POMODORO_CYCLE_LENGTH}
                 </Text>
               </View>
 
@@ -962,15 +1012,12 @@ export default function PomodoroScreen({
                 >
                   {t('Bugün ·', 'Today ·')}
                 </Text>
-                <Text
-                  style={[
-                    styles.todayValue,
-                    NUMERIC_TEXT_STYLE,
-                    { color: palette.ink, fontFamily: FONTS.numeric },
-                  ]}
-                >
-                  {dailyStats.totalFocusMinutes} {t('dk', 'min')}
-                </Text>
+                <RollingText
+                  value={`${shownTotals.minutes} ${t('dk', 'min')}`}
+                  height={16}
+                  still={!isFocusTabActive}
+                  textStyle={[styles.todayValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numeric }]}
+                />
               </View>
             </View>
           </View>
@@ -1013,6 +1060,7 @@ export default function PomodoroScreen({
         <Collapsible open={instrumentMode === 'pomodoro'} style={[styles.controlDeck, { borderTopColor: palette.borderSubtle }, liquidWeb && { paddingBottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
         <View style={styles.controlsRow}>
           <BevelButton
+            ownSound={hasActiveTimerProgress && resetConfirming}
             accessibilityLabel={resetConfirming ? t('Sıfırlamayı onayla', 'Confirm reset') : t('Sayacı sıfırla', 'Reset timer')}
             disabled={!timerReady}
             backgroundColor={resetConfirming ? palette.dangerSoft : palette.surface}
@@ -1027,7 +1075,10 @@ export default function PomodoroScreen({
             accessibilityLabel={
               !timerReady ? t('Sayaç yükleniyor', 'Loading timer') : isRunning ? t('Sayacı duraklat', 'Pause timer') : hasActiveTimerProgress ? t('Sayaca devam et', 'Resume timer') : t('Sayacı başlat', 'Start timer')
             }
+            onPressIn={() => crown.current?.settle()}
             onPress={handleStartOrPause}
+            ownSound
+            blendKey={stage}
             testID="focus-primary-control"
             tourAnchor="focus-start"
             disabled={!timerReady}
@@ -1039,18 +1090,13 @@ export default function PomodoroScreen({
             ]}
             contentStyle={styles.primaryBtn}
           >
-            <MotionReveal key={isRunning ? 'pause' : 'play'} duration={140} travel={3}>
-              {isRunning ? <PausePixelIcon size={17} color={palette.brand.onPrimary} />
-                : <PlayPixelIcon size={17} color={palette.brand.onPrimary} />}
-            </MotionReveal>
-            <Text
-              style={[
-                styles.primaryBtnText,
-                { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
-              ]}
-            >
-              {!timerReady ? t('Yükleniyor', 'Loading') : isRunning ? t('Duraklat', 'Pause') : hasActiveTimerProgress ? t('Devam et', 'Resume') : t('Başlat', 'Start')}
-            </Text>
+            <PlayPauseIcon playing={isRunning} size={17} color={palette.brand.onPrimary} />
+            <RollLabel
+              fit
+              height={20}
+              text={!timerReady ? t('Yükleniyor', 'Loading') : isRunning ? t('Duraklat', 'Pause') : hasActiveTimerProgress ? t('Devam et', 'Resume') : t('Başlat', 'Start')}
+              textStyle={[styles.primaryBtnText, { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }]}
+            />
           </BevelButton>
 
           <BevelButton
@@ -1064,11 +1110,8 @@ export default function PomodoroScreen({
             <SkipPixelIcon size={18} color={palette.ink} />
           </BevelButton>
         </View>
-          <Collapsible open={resetConfirming}>
-            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.resetHint, { color: palette.danger, fontFamily: FONTS.uiMedium }]}>
-              {t('Bu süre silinecek. Sıfırlamak için tekrar dokun.', 'This progress will be lost. Tap again to reset.')}
-            </Text>
-          </Collapsible>
+          {/* Soru kadranın ortasında; ekran okuyucu tam cümleyi buradan duyar. */}
+          {resetConfirming ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.spoken}>{resetQuestion}</Text> : null}
         </Collapsible>
 
         <Game2048Modal visible={gameOpen} onClose={closeGame} />
@@ -1102,6 +1145,8 @@ export default function PomodoroScreen({
           dialOnScreen={isFocusTabActive && instrumentMode === 'pomodoro'}
           findDial={findDial}
           onDialLift={liftDial}
+          onDialSeat={seatDial}
+          onDialHome={landDial}
         />
       </SafeAreaView>
     </View>
@@ -1212,9 +1257,6 @@ const styles = StyleSheet.create({
   },
   clockDigits: {
     letterSpacing: 1,
-  },
-  clockDigitsCompact: {
-    letterSpacing: 0.5,
   },
   statusTag: {
     fontSize: 11,
@@ -1371,7 +1413,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.sm,
     borderTopWidth: 1,
   },
-  resetHint: { fontSize: 13, lineHeight: 18, textAlign: 'center', paddingTop: 7 },
+  spoken: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0.01 },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'stretch',

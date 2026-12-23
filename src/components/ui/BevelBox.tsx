@@ -2,6 +2,7 @@ import { OpticalTrial } from '@/theme/OpticalTrial';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { playNativeUiTap } from '@/utils/soundEffects';
+import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import React, { useEffect } from 'react';
 import {
   Pressable,
@@ -20,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
+import { ColorBlend } from '@/components/ui/ColorBlend';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { darken } from '@/theme/surfaceRecipes';
 import { insetRadius, type Palette, RADIUS } from '@/theme/tokens';
@@ -66,6 +68,10 @@ export interface BevelButtonProps extends Omit<PressableProps, 'style'> {
   contentStyle?: StyleProp<ViewStyle>;
   active?: boolean;
   tourAnchor?: import('@/components/onboarding/guidedTour').TourAnchorId;
+  /** Tuşun yaptığı işin kendi sesi var; genel tuş sesi üstüne binmez. */
+  ownSound?: boolean;
+  /** Değişince eski renk `BLEND_MS` boyunca söner. Tema değişiminde aynı kalır, o zaman renk beklemez. */
+  blendKey?: string;
 }
 
 /**
@@ -81,6 +87,8 @@ export function BevelButton({
   contentStyle,
   active = false,
   tourAnchor,
+  ownSound = false,
+  blendKey,
   disabled,
   onPressIn,
   onPressOut,
@@ -132,13 +140,14 @@ export function BevelButton({
     <AnimatedPressable
       accessibilityRole="button"
       {...rest}
+      {...(ownSound ? OWN_SOUND : {})}
       testID={opticalId}
       {...(neutral || accent
         ? ultraSurface(palette.mode, rest.testID === 'focus-primary-control' || rest.testID === 'ultra-add-task' ? 'hero-pill' : 'pill', accent)
         : {})}
       ref={tourAnchor ? tourRef : undefined}
       disabled={disabled}
-      onPress={onPress ? (event) => { playNativeUiTap(settings.soundEnabled); onPress(event); } : undefined}
+      onPress={onPress ? (event) => { if (!ownSound) playNativeUiTap(settings.soundEnabled); onPress(event); } : undefined}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       style={[styles.outer, lip
@@ -147,6 +156,7 @@ export function BevelButton({
     >
       {opticalKind && <OpticalTrial kind={opticalKind} tint={restFill} dark={palette.isDark} triggerId={opticalId} disabled={disabled ?? false} />}
       <Animated.View style={[styles.face, lip ? [{ backgroundColor: restFill, marginBottom: lip }, raised] : null, contentStyle, face]}>
+        {blendKey !== undefined && <ColorBlend blendKey={blendKey} color={restFill} style={styles.blend} />}
         <Animated.View pointerEvents="none" style={[styles.held, { backgroundColor: heldFill }, held]} />
         {children}
       </Animated.View>
@@ -173,4 +183,5 @@ const styles = StyleSheet.create({
   face: { borderRadius: insetRadius('md', 1), overflow: 'hidden' },
   // Web'de konumlu katman, konumsuz simgenin üstüne çizilir; tuşun yüzeyi her zaman simgenin altında kalır.
   held: { ...StyleSheet.absoluteFill, zIndex: -1, borderRadius: insetRadius('md', 1) },
+  blend: { zIndex: -1, borderRadius: insetRadius('md', 1) },
 });
