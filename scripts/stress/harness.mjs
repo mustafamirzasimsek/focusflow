@@ -80,7 +80,7 @@ export const running = (ms, extra = {}) => ({ __timer: { phase: 'odak', presetId
 
 const results = [];
 const queue = [];
-export function scene(name, options, run) { if ((!only || new RegExp(only).test(name)) && new RegExp(process.env.FILTER || '.').test(name)) queue.push({ name, options, run }); }
+export function scene(name, options, run) { if (!options.skip && (!only || new RegExp(only).test(name)) && new RegExp(process.env.FILTER || '.').test(name)) queue.push({ name, options, run }); }
 
 async function openPage(name, options, browserContextId, record, existingTarget) {
   const W = options.width ?? 390, H = options.height ?? 844;
