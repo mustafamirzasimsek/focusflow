@@ -4,13 +4,16 @@ import {
   clampCustomMinutes,
   computePhaseProgressBlocks,
   computeRemainingSeconds,
+  followClock,
   formatCountdown,
   getLocalDateKey,
   getNextPomodoroPhase,
   getPhaseDurationSeconds,
   MAX_CUSTOM_MINUTES,
   MIN_CUSTOM_MINUTES,
+  pauseDeadline,
   POMODORO_CYCLE_LENGTH,
+  resumeDeadline,
   restorePomodoroTimer,
   msUntilNextLocalMidnight,
   rollDailyStatsToToday,
@@ -139,8 +142,34 @@ test('a paused Pomodoro keeps its remaining time and an elapsed timer reaches ze
 test('invalid timer snapshots fall back to the normal initial state', () => {
   assert.equal(restorePomodoroTimer('{bad', [timerPreset], timerNow), null);
   assert.equal(restore({ ...timerSnapshot, presetId: 'unknown' }), null);
-  assert.equal(restore({ ...timerSnapshot, endTimestamp: timerNow + 421_000 }), null);
   assert.equal(restore({ ...timerSnapshot, endTimestamp: null, pausedSeconds: 421 }), null);
+});
+
+test('a running session is kept when the clock was set back while the app was closed', () => {
+  const reopened = restore(timerSnapshot, timerNow - 3_600_000);
+  assert.equal(reopened.remainingSeconds, 420, 'never more than the session was set to');
+  assert.equal(reopened.endTimestamp, timerNow - 3_600_000 + 420_000);
+  assert.equal(reopened.focusedTodoId, 'task-id');
+});
+
+test('setting the clock back while the timer runs does not add time to it', () => {
+  const deadline = timerNow + 360_000;
+  assert.equal(followClock(deadline, timerNow, timerNow + 250), deadline);
+  assert.equal(followClock(deadline, timerNow, timerNow - 400), deadline, 'small corrections are left alone');
+  assert.equal(followClock(deadline, timerNow, timerNow - 3_600_000), deadline - 3_600_000);
+  assert.equal(followClock(deadline, timerNow, timerNow + 7_200_000), deadline, 'a phone that slept is not a changed clock');
+});
+
+test('pausing again and again gives no time back', () => {
+  let now = timerNow, seconds = 1500, spare = null, ran = 0;
+  for (let i = 0; i < 20; i += 1) {
+    const deadline = resumeDeadline(seconds, spare, now);
+    now += 550; ran += 550;
+    ({ seconds, spare } = pauseDeadline(deadline, now));
+    now += 5_000;
+  }
+  assert.equal(seconds, Math.ceil(1500 - ran / 1000));
+  assert.equal(resumeDeadline(300, spare, now), now + 300_000, 'another duration starts in full');
 });
 
 test('rollDailyStatsToToday keeps today and resets a stale day', () => {

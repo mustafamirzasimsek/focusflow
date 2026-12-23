@@ -45,8 +45,11 @@ import {
   advancePomodoroCheckpoint,
   clampCustomMinutes,
   computeRemainingSeconds,
+  followClock,
   getLocalDateKey,
   msUntilNextLocalMidnight,
+  pauseDeadline,
+  resumeDeadline,
   rollDailyStatsToToday,
   getNextPomodoroPhase,
   getPhaseDurationSeconds,
@@ -216,6 +219,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     useState<CompletedSessionSummary | null>(null);
 
   const endTimestampRef = useRef<number | null>(null);
+  const spareMs = useRef<number | null>(null);
+  const [clockMoves, setClockMoves] = useState(0);
   const [timerReady, setTimerReady] = useState(false);
   const [focusRecordsReady, setFocusRecordsReady] = useState(false);
   const [timerUnsaved, setTimerUnsaved] = useState(false);
@@ -340,7 +345,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (state === 'active' || state === 'background') persist();
     });
     return () => { active = false; listener.remove(); };
-  }, [timerReady, phase, preset.id, customPhaseDurations, cycleCount, focusedTodoId, isRunning, pausedSeconds, journal]);
+  }, [timerReady, phase, preset.id, customPhaseDurations, cycleCount, focusedTodoId, isRunning, pausedSeconds, clockMoves, journal]);
 
   useEffect(() => {
     // Gece yarısı uygulama açıkken "bugün" sayaçları dünden kalmasın.
@@ -719,10 +724,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isRunning || !timerReady || !focusRecordsReady || todosLoading) return;
 
+    let seenAt = Date.now();
     const syncTick = () => {
-      const target = endTimestampRef.current;
-      if (!target) return;
-      const nextRemaining = computeRemainingSeconds(target);
+      if (!endTimestampRef.current) return;
+      const now = Date.now();
+      const target = followClock(endTimestampRef.current, seenAt, now);
+      seenAt = now;
+      if (target !== endTimestampRef.current) {
+        endTimestampRef.current = target;
+        setClockMoves((n) => n + 1); // The device must keep the moved deadline too.
+      }
+      const nextRemaining = computeRemainingSeconds(target, now);
       if (nextRemaining <= 0) {
         displayClock.publish(0);
         if (Platform.OS === 'web' && typeof document !== 'undefined' &&
@@ -783,16 +795,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     // If the timeout elapsed before this press, count the work rather than
     // replacing the deadline with a paused 00:00.
     if (isRunning && deadline === null) return;
-    const pausedRemaining = deadline === null ? null : computeRemainingSeconds(deadline);
-    if (isRunning && deadline !== null && pausedRemaining === 0) {
+    const now = Date.now();
+    if (isRunning && deadline !== null && computeRemainingSeconds(deadline, now) === 0) {
       completeCurrentPhase(true, deadline);
       return;
     }
 
     void triggerSelectHaptic(settings.hapticsEnabled);
 
-    if (isRunning && pausedRemaining !== null) {
-      setRemainingSeconds(pausedRemaining);
+    if (isRunning && deadline !== null) {
+      const { seconds, spare } = pauseDeadline(deadline, now);
+      spareMs.current = spare;
+      setRemainingSeconds(seconds);
       endTimestampRef.current = null;
       setIsRunning(false);
     } else {
@@ -800,7 +814,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         remainingSeconds > 0
           ? remainingSeconds
           : getPhaseDurationSeconds(phase, preset, customDurationMinutes);
-      endTimestampRef.current = Date.now() + safeRemaining * 1000;
+      endTimestampRef.current = resumeDeadline(safeRemaining, spareMs.current, now);
+      spareMs.current = null;
       setRemainingSeconds(safeRemaining);
       setIsRunning(true);
     }
