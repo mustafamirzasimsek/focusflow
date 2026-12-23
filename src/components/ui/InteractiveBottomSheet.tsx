@@ -32,6 +32,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ClosePixelIcon } from '@/components/icons/RetroIcons';
+import { shieldTaps } from '@/components/ui/TapShield';
 import { useI18n } from '@/i18n/useI18n';
 import {
   MOTION_CURVES,
@@ -133,6 +134,7 @@ export function InteractiveBottomSheet({
     (notifyParent: boolean) => {
       if (isDismissing.get() === 1) return;
       isDismissing.set(1);
+      shieldTaps();
       const token = lifecycleToken.get();
       const targetY = Math.max(sheetHeight.get() + BOTTOM_SKIRT_HEIGHT, DEFAULT_SHEET_HEIGHT);
 

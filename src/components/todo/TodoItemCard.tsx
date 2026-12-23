@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, memo, useRef, useState } from '
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { RollingText } from '@/components/ui/RollingText';
 import { STRIKE_DELAY_MS, StrikeText } from '@/components/ui/StrikeText';
-import { arrivalOf, FLIGHT_MS } from '@/utils/arrivals';
+import { arrivalOf, FLIGHT_CONTACT_MS, FLIGHT_LIFT, FLIGHT_OVER_MS } from '@/utils/arrivals';
 import { contactMs, feel } from '@/utils/feel';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -284,12 +284,12 @@ export const TodoItemCard = memo(function TodoItemCard({
               );
             } else {
               translateX.set(
-                withSpring(
+                // Parmağın hızıyla gider; kart çıkınca ray beklemeden kapanır.
+                withTiming(
                   DELETE_EXIT_OFFSET,
                   {
-                    ...MOTION_SPRINGS.swipeDismiss,
-                    velocity: Math.min(vx, -480),
-                    overshootClamping: true,
+                    duration: Math.max(90, Math.min(150, (1000 * (tx - DELETE_EXIT_OFFSET)) / Math.max(-vx, 1))),
+                    easing: Easing.linear,
                   },
                   (finished) => {
                     if (finished) {
@@ -451,7 +451,7 @@ export const TodoItemCard = memo(function TodoItemCard({
   return (
     <Animated.View
       entering={!animateCellLifecycle ? undefined
-        : arrival?.from === 'left' ? SlideInLeft.springify().damping(MOTION_SPRINGS.cardReturn.damping).stiffness(MOTION_SPRINGS.cardReturn.stiffness).mass(MOTION_SPRINGS.cardReturn.mass)
+        : arrival?.from === 'left' ? SlideInLeft.springify().damping(MOTION_SPRINGS.cardHome.damping).stiffness(MOTION_SPRINGS.cardHome.stiffness).mass(MOTION_SPRINGS.cardHome.mass)
         : arrival?.from === 'sheet' ? flyFrom(arrival.y)
         : FadeInDown.duration(MOTION_DURATIONS.fast + 20)}
       exiting={animateCellLifecycle ? FadeOut.duration(MOTION_DURATIONS.instant) : undefined}
@@ -567,9 +567,9 @@ export const TodoItemCard = memo(function TodoItemCard({
                     accessibilityState={{ checked: item.completed }} aria-checked={item.completed}
                     accessibilityLabel={item.title}
                     onPress={() => onToggle(item.id)}
-                    style={({ pressed }) => [styles.checkboxHit, pressed && { backgroundColor: palette.successSoft }]}
+                    style={styles.checkboxHit}
                   >
-                    <StampCheck checked={item.completed} motionActive={motionActive} />
+                    {({ pressed }) => <StampCheck checked={item.completed} pressed={pressed} motionActive={motionActive} />}
                   </Pressable>
 
                   {/* Görev metni (dokunarak düzenle) */}
@@ -711,7 +711,7 @@ export const TodoItemCard = memo(function TodoItemCard({
 
                     <TactilePressable
                       accessibilityRole="button"
-                      accessibilityLabel={t('Görevi sil', 'Delete task')}
+                      accessibilityLabel={t(`Görevi sil: ${item.title}`, `Delete task: ${item.title}`)}
                       {...OWN_SOUND}
                       onPress={handleDeletePress}
                       sink={0.14}
@@ -763,10 +763,14 @@ const SUBTASK_CONTACT_MS = 30;
 function flyFrom(y: number) {
   return (values: EntryAnimationsValues) => {
     'worklet';
-    const timing = { duration: FLIGHT_MS, easing: MOTION_CURVES.move };
+    const over = { duration: FLIGHT_OVER_MS, easing: MOTION_CURVES.move };
+    const down = { duration: FLIGHT_CONTACT_MS - FLIGHT_OVER_MS, easing: MOTION_CURVES.exit };
     return {
-      initialValues: { opacity: 0, transform: [{ translateY: y - values.targetGlobalOriginY }] },
-      animations: { opacity: withTiming(1, { duration: 110 }), transform: [{ translateY: withTiming(0, timing) }] },
+      initialValues: { opacity: 0, transform: [{ translateY: y - values.targetGlobalOriginY }, { scale: FLIGHT_LIFT }] },
+      animations: {
+        opacity: withTiming(1, { duration: 80 }),
+        transform: [{ translateY: withTiming(0, over) }, { scale: withDelay(FLIGHT_OVER_MS, withTiming(1, down)) }],
+      },
     };
   };
 }

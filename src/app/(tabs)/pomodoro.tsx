@@ -349,7 +349,7 @@ export default function PomodoroScreen({
     transform: [{ translateY: glide.from * Math.max(0, Math.min(1, glide.turn - glided.get())) }],
   }), [glide]);
   const aroundHero = useAnimatedStyle(() => ({
-    opacity: interpolate(glide.turn - glided.get(), [0, 0.6, 1], [1, 0, 0], Extrapolation.CLAMP),
+    opacity: interpolate(glide.turn - glided.get(), [0, 0.22, 1], [1, 0, 0], Extrapolation.CLAMP),
   }), [glide]);
 
   useEffect(() => {

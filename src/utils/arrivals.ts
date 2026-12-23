@@ -14,3 +14,6 @@ export const arrivalOf = (id: string): Arrival | undefined => arrivals.get(id);
 /** Yeni görevin kutudan satırına varma süresi ve değdiği an. */
 export const FLIGHT_MS = 320;
 export const FLIGHT_CONTACT_MS = 290;
+/** Satırın yerinin üstüne havada vardığı an ve havadayken büyüklüğü. */
+export const FLIGHT_OVER_MS = 200;
+export const FLIGHT_LIFT = 1.035;

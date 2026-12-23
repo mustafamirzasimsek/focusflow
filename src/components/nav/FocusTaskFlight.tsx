@@ -5,7 +5,7 @@ import { MOTION_CURVES } from '@/theme/motion';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, RADIUS } from '@/theme/tokens';
+import { FONTS, PALETTES, RADIUS } from '@/theme/tokens';
 import type { FlightRect } from './focusFlightGeometry';
 
 export type FlightNode = React.ComponentRef<typeof View>;
@@ -71,8 +71,9 @@ export function FocusTaskFlight({ title, tint, source, destination, onDone }: {
   const layout = { left: source.x, top: source.y, width: source.w, height: source.h };
   const landed = destination ?? source;
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={styles.plane} testID="focus-task-flight">
+    {/* Camda bile opaktır: altından geçtiği satırların yazısı görünmez. */}
     <Animated.View testID="focus-task-flight-shell" style={[
-      styles.frame, layout, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }, frame,
+      styles.frame, layout, { backgroundColor: PALETTES[palette.mode].surface, borderColor: palette.borderSubtle }, frame,
     ]}>
       <Animated.View style={[styles.edge, { backgroundColor: tint }, edge]} />
     </Animated.View>

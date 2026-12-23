@@ -25,7 +25,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=high | head -80 || true
-      - run: cat node_modules/expo-haptics/android/src/main/java/expo/modules/haptics/*.kt node_modules/expo-haptics/android/src/main/java/expo/modules/haptics/arguments/*.kt | head -260 || true
       - name: Typecheck, lint and tests
         run: |
           set +e
@@ -99,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message, '[walk]') && '[{"name":"walk","only":"^a-"},{"name":"walk","only":"^b-"},{"name":"walk","only":"^c-"},{"name":"walk","only":"^d-"}]' || '[{"name":"video","only":""}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[walk]') && '[{"name":"walk","only":"^a-"},{"name":"walk","only":"^b-"},{"name":"walk","only":"^c-"},{"name":"walk","only":"^d-"},{"name":"walk","only":"^e-[^i]"},{"name":"walk","only":"^e-i"}]' || '[{"name":"video","only":""}]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -115,7 +114,7 @@ jobs:
           EXPO_NO_DOTENV: '1'
           EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
         run: npx expo export --platform web
-      - run: (sudo apt-get install -y -q ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)) > /tmp/apt.txt 2>&1
+      - run: command -v ffmpeg || (sudo apt-get install -y -q ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)) > /tmp/apt.txt 2>&1
       - run: SCENES=./${{ matrix.name }}.mjs node scripts/visual/capture.mjs dist /tmp/video '${{ matrix.only }}' || echo "RESULT video failed"
         timeout-minutes: 20
       - run: node scripts/visual/pack-video.mjs /tmp/video /tmp/pack

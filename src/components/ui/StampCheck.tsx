@@ -21,8 +21,10 @@ import { contactMs } from '@/utils/feel';
  * Görev, alt adım ve odak görevinin ortak onay kutusu: zemin ortadan dolar, işaret damga gibi basılır.
  * Ekran ilk açıldığında veya satır yeniden kurulduğunda oynamaz; yalnızca durum değişince oynar.
  */
-export function StampCheck({ checked, size = 22, motionActive = true, restBackground, contact = contactMs('stamp') }: {
+export function StampCheck({ checked, pressed = false, size = 22, motionActive = true, restBackground, contact = contactMs('stamp') }: {
   checked: boolean;
+  /** Parmak üstündeyken kutu batar, kenarı biten işin rengine döner. */
+  pressed?: boolean;
   size?: number;
   motionActive?: boolean;
   restBackground?: string;
@@ -34,7 +36,12 @@ export function StampCheck({ checked, size = 22, motionActive = true, restBackgr
   const fill = useSharedValue(checked ? 1 : 0);
   const stamp = useSharedValue(checked ? 1 : 0);
   const give = useSharedValue(0);
+  const press = useSharedValue(0);
   const before = useRef(checked);
+
+  useEffect(() => {
+    press.set(withTiming(pressed ? 1 : 0, { duration: pressed ? MOTION_DURATIONS.pressIn : MOTION_DURATIONS.pressOut, easing: MOTION_CURVES.enter }));
+  }, [press, pressed]);
 
   useEffect(() => {
     if (before.current === checked) return;
@@ -66,11 +73,11 @@ export function StampCheck({ checked, size = 22, motionActive = true, restBackgr
   const restFill = restBackground ?? palette.bgSecondary;
   const chosen = palette.success;
   const frame = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(fill.get(), [0, 1], [restEdge, chosen]),
+    borderColor: interpolateColor(Math.max(fill.get(), press.get() * 0.85), [0, 1], [restEdge, chosen]),
     // Dolgu kutuya yayılınca zemin de aynı renge geçer; köşelerde eski renk kalmaz.
     backgroundColor: interpolateColor(fill.get(), [0.5, 1], [restFill, chosen]),
-    transform: [{ scale: 1 - 0.12 * give.get() }],
-  }), [chosen, restEdge, restFill]);
+    transform: [{ scale: 1 - 0.12 * give.get() - (reducedMotion ? 0 : 0.1 * press.get()) }],
+  }), [chosen, reducedMotion, restEdge, restFill]);
   const core = useAnimatedStyle(() => ({
     opacity: Math.min(1, fill.get() * 1.6),
     transform: [{ scale: interpolate(fill.get(), [0, 1], [0.35, 1]) }],

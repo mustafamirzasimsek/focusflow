@@ -35,6 +35,7 @@ import { useAppData } from '@/context/AppDataContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { getThemeDisplay } from '@/i18n/core';
+import { shieldTaps } from '@/components/ui/TapShield';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
@@ -229,6 +230,7 @@ export function SettingsModal({
   const clearPending = useRef(false);
 
   const handleClose = () => {
+    shieldTaps();
     setDevExpanded(false);
     setConfirmClearOpen(false);
     setClearFailed(false);

@@ -598,7 +598,7 @@ export default function CountdownScreen({
               <Action tourAnchor="countdown-add" label={t('İlk geri sayımı ekle', 'Add your first countdown')} icon="add" primary placement="center" onPress={openNew} />
             </MotionReveal>
           )}
-        <Text style={[styles.footer, { color: p.inkMuted }]}>{t('Cihaz saatiyle çalışır · Yalnızca bu cihazda saklanır', 'Uses your device clock · Saved only on this device')}</Text>
+        <Text style={[styles.footer, { color: p.inkMuted }, showAdd && styles.footerClear]}>{t('Cihaz saatiyle çalışır · Yalnızca bu cihazda saklanır', 'Uses your device clock · Saved only on this device')}</Text>
       </ScrollView>
       {draft && loaded && !loadError ? (
         <View style={[styles.deck, { borderTopColor: p.borderSubtle, backgroundColor: settings.liquidGlass || ultra ? 'transparent' : p.bg },
@@ -688,5 +688,7 @@ const styles = StyleSheet.create({
   rowIcon: { width: 36, height: 36, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
   empty: { minHeight: 255, borderWidth: 1, borderRadius: RADIUS.lg, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 12 },
   emptyIcon: { width: 63, height: 63, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.lg, borderWidth: 1 },
+  // Ekle düğmesi yazının üstüne binmez.
+  footerClear: { paddingHorizontal: 64 },
   footer: { fontSize: 12, lineHeight: 18, fontFamily: FONTS.ui, textAlign: 'center' },
 });

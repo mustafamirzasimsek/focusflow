@@ -2,7 +2,7 @@ import React, { type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { MOTION_CURVES_CSS, MOTION_DURATIONS, MOTION_SPRINGS } from '@/theme/motion';
 import type { TodoItem } from '@/types/todo';
-import { arrivalOf, FLIGHT_MS } from '@/utils/arrivals';
+import { arrivalOf, FLIGHT_CONTACT_MS, FLIGHT_LIFT, FLIGHT_MS, FLIGHT_OVER_MS } from '@/utils/arrivals';
 import { planListMotion, sameOrder, springCss } from '@/utils/listMotion';
 
 /** Satırın dış kutusuna verilir; web tarafında satırı kimliğiyle bulmaya yarar. */
@@ -27,7 +27,7 @@ const HOST = '[data-testid="todo-list"]';
 /** Tamamlanan görev yerinden ayrılmadan önce damgası görünsün. */
 export const COMPLETE_HOLD_MS = 270;
 const MAX_STAGGERED_ROWS = 8;
-const RETURN = springCss(MOTION_SPRINGS.cardReturn);
+const RETURN = springCss(MOTION_SPRINGS.cardHome);
 
 function readRows(): Map<string, HTMLElement> {
   const rows = new Map<string, HTMLElement>();
@@ -123,10 +123,13 @@ export class ListMotion extends React.Component<ListMotionProps> {
     const cell = row.parentElement;
     if (cell) cell.style.zIndex = '3';
     const flight = row.animate?.([
-      { transform: `translateY(${arrival.y - box.top}px) scale(1.02)`, opacity: 0 },
-      { opacity: 1, offset: 0.3 },
+      { transform: `translateY(${arrival.y - box.top}px) scale(${FLIGHT_LIFT})`, opacity: 0, easing: MOTION_CURVES_CSS.move },
+      { opacity: 1, offset: 0.25 },
+      // Yerinin üstüne havada gelir, sonra bırakılır: ses de o anda duyulur.
+      { transform: `translateY(-2px) scale(${FLIGHT_LIFT})`, offset: FLIGHT_OVER_MS / FLIGHT_MS, easing: MOTION_CURVES_CSS.exit },
+      { transform: 'none', offset: FLIGHT_CONTACT_MS / FLIGHT_MS },
       { transform: 'none', opacity: 1 },
-    ], { duration: FLIGHT_MS, easing: MOTION_CURVES_CSS.move, fill: 'backwards' });
+    ], { duration: FLIGHT_MS, fill: 'backwards' });
     if (flight && cell) flight.onfinish = flight.oncancel = () => { cell.style.zIndex = ''; };
   }
 

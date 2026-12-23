@@ -35,6 +35,8 @@ interface SlotFilterBarProps {
     aktif: number;
     tamamlanan: number;
   };
+  /** Yan yatırılmış telefonda süzgeçler dar bir sütunda durur. */
+  narrow?: boolean;
 }
 
 const STATUS_TABS: { id: StatusFilter; labelTr: string; labelEn: string }[] = [
@@ -56,13 +58,14 @@ export function SlotFilterBar({
   sortOrder,
   onToggleSortOrder,
   counts,
+  narrow = false,
 }: SlotFilterBarProps) {
   const { palette, settings } = useAppTheme();
   const { lang, t } = useI18n();
   const [searchFocused, setSearchFocused] = useState(false);
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
   const { width, fontScale } = useWindowDimensions();
-  const compactCategories = width < 480 || fontScale > 1.2;
+  const compactCategories = narrow || width < 480 || fontScale > 1.2;
   const categoryLabel = selectedCategory === 'hepsi' ? '' : getCategoryLabel(selectedCategory, lang);
   const handleTodayPress = () => {
     void triggerSelectHaptic(settings.hapticsEnabled);

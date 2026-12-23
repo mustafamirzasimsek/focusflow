@@ -37,6 +37,8 @@ interface ConsoleHeaderProps {
   onOpenSettings: () => void;
   scrollY?: SharedValue<number>;
   isActive?: boolean;
+  /** Yan yatırılmış telefonda başlık dar bir sütunda durur. */
+  narrow?: boolean;
 }
 
 const COMPACT_SCROLL_DISTANCE = 56;
@@ -89,6 +91,7 @@ export function ConsoleHeader({
   onOpenSettings,
   scrollY,
   isActive = true,
+  narrow = false,
 }: ConsoleHeaderProps) {
   const { palette, settings, toggleThemeMode } = useAppTheme();
   const material = useMaterial();
@@ -101,7 +104,7 @@ export function ConsoleHeader({
   const { syncStatus } = useAppData();
   const { reducedMotion } = useMotionPreference();
   const { width, fontScale } = useWindowDimensions();
-  const compactHeader = width < 470 || fontScale > 1.1;
+  const compactHeader = narrow || width < 470 || fontScale > 1.1;
   const stackedHeader = fontScale > 1.25 || width < 345;
 
   const fallbackScrollY = useSharedValue(0);

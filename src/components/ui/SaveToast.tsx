@@ -241,7 +241,8 @@ export function SaveToast({
         );
 
     return {
-      opacity: Math.max(0, Math.min(1, progress * dragOpacity)),
+      // Çabuk katılaşır: altındaki yazıyla üst üste binen ara kareler kalmaz.
+      opacity: interpolate(progress, [0, 0.4], [0, 1], Extrapolation.CLAMP) * dragOpacity,
       transform: [
         { translateY: enterOffsetY + yDrag },
         { scale: enterScale * dragScale },

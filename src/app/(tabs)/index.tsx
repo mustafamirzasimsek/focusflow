@@ -2,7 +2,7 @@ import { isUltraTheme } from '@/types/todo';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedScrollHandler,
   useSharedValue,
@@ -173,6 +173,11 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
     />
   ), [deleteTodo, focusedTodoId, handleEditTodo, handleFocusOnTodo, isActive, toggleSubtask, toggleTodo]);
 
+  // Yan yatırılmış telefonda başlık ve süzgeçler sola geçer, liste ekranın bütün yüksekliğini alır.
+  const window = useWindowDimensions();
+  const side = window.width >= 640 && window.height < 480;
+  const Rail = side ? ScrollView : View;
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     void triggerSelectHaptic(settings.hapticsEnabled);
@@ -186,10 +191,12 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
 
   return (
     <View style={[styles.safeArea, !seeThrough && { backgroundColor: palette.bg }]}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <View style={styles.container}>
+      <SafeAreaView style={styles.safeArea} edges={side ? ['top', 'left', 'right'] : ['top']}>
+        <View style={[styles.container, side && styles.containerSide]}>
+          <Rail style={side && styles.rail} {...(side ? { showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: 'handled' as const } : {})}>
           <ConsoleHeader
             isActive={isActive}
+            narrow={side}
             stats={stats}
             searchOpen={searchOpen}
             scrollY={isWeb ? undefined : scrollY}
@@ -204,6 +211,7 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
           />
 
           {!todosReadFailed ? <SlotFilterBar
+            narrow={side}
             searchOpen={searchOpen}
             query={query}
             onChangeQuery={setQuery}
@@ -221,7 +229,9 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
             }
             counts={statusCounts}
           /> : null}
+          </Rail>
 
+          <View style={styles.main}>
           {todosLoading ? (
             <View style={styles.centerState}>
               <ActivityIndicator size="small" color={palette.brand.primary} />
@@ -271,7 +281,7 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
                   progressBackgroundColor={palette.surface}
                 />
               }
-              contentContainerStyle={[styles.listContent, liquidWeb && { paddingBottom: 92 + LIQUID_DOCK_CLEARANCE }]}
+              contentContainerStyle={[styles.listContent, liquidWeb && { paddingBottom: 92 + LIQUID_DOCK_CLEARANCE }, side && styles.listSide]}
               renderItem={renderTodo}
               ListEmptyComponent={
                 todos.length === 0 ? (
@@ -312,6 +322,7 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
             />
             </ListMotion>
           )}
+          </View>
 
           {/* Başparmak bölgesi tekil Cobalt marka aksiyon tuşu */}
           {!todosLoading && !todosReadFailed && todos.length > 0 ? <View pointerEvents="box-none" style={[styles.fabWrapper, liquidWeb && { bottom: 16 + LIQUID_DOCK_CLEARANCE }]}>
@@ -362,6 +373,11 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.sm,
     overflow: 'hidden',
   },
+  containerSide: { flexDirection: 'row', maxWidth: 980, columnGap: SPACING.lg },
+  rail: { flexGrow: 0, flexShrink: 0, width: '38%', maxWidth: 340 },
+  main: { flex: 1, minWidth: 0 },
+  // Ekle düğmesi satırların sağında kendi boşluğunda durur.
+  listSide: { paddingRight: 56 + SPACING.md },
   listContent: {
     paddingTop: 2,
     paddingBottom: 92,

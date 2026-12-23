@@ -66,13 +66,15 @@ export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings
 }
 
 /** Reveal a new content layer without disturbing surrounding layout or navigation. */
-export function MotionReveal({ children, delay = 0, duration = MOTION_DURATIONS.reveal, travel = 10, from = 0.55, style, ultraRole }: {
+export function MotionReveal({ children, delay = 0, duration = MOTION_DURATIONS.reveal, travel = 10, from = 0.55, gone = false, style, ultraRole }: {
   children: ReactNode;
   delay?: number;
   duration?: number;
   travel?: number;
   /** Başlangıç görünürlüğü. Gecikmeli gelen içerik 0'dan başlar. */
   from?: number;
+  /** Yüzeyinden önce çekilir; altındaki ekranın yazılarıyla üst üste binmez. */
+  gone?: boolean;
   style?: StyleProp<ViewStyle>;
   ultraRole?: UltraRole;
 }) {
@@ -90,8 +92,10 @@ export function MotionReveal({ children, delay = 0, duration = MOTION_DURATIONS.
     progress.set(delay > 0 ? withDelay(delay, reveal) : reveal);
     return () => cancelAnimation(progress);
   }, [delay, duration, progress, reducedMotion]);
+  const away = useSharedValue(0);
+  useEffect(() => { away.set(gone ? withTiming(1, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter }) : 0); }, [away, gone]);
   const motion = useAnimatedStyle(() => ({
-    opacity: reducedMotion ? 1 : interpolate(progress.get(), [0, 1], [from, 1]),
+    opacity: reducedMotion ? 1 : interpolate(progress.get(), [0, 1], [from, 1]) * (1 - away.get()),
     transform: [{ translateY: reducedMotion ? 0 : travel * (1 - progress.get()) }],
   }));
   return <Animated.View {...(ultraRole ? ultraSurface(palette.mode, ultraRole) : {})} style={[style, motion]}>{children}</Animated.View>;

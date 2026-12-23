@@ -16,6 +16,8 @@ export const MOTION_SPRINGS = {
   gentle: { damping: 26, stiffness: 190, mass: 1 },
   sheet: { damping: 31, stiffness: 310, mass: 0.9 },
   cardReturn: { damping: 22, stiffness: 280, mass: 0.85 },
+  /** Ekran dışından yerine dönen satır; kenardan taşacak kadar sekmez. */
+  cardHome: { damping: 26, stiffness: 280, mass: 0.85 },
   swipeDismiss: { damping: 26, stiffness: 340, mass: 0.8 },
 } as const satisfies Record<string, WithSpringConfig>;
 

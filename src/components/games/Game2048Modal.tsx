@@ -8,6 +8,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useDialogMotion } from '@/components/ui/MotionReveal';
+import { shieldTaps } from '@/components/ui/TapShield';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -167,6 +168,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
     acceptsInput.current = false;
     waiting.current = null;
     if (queue.current) settle(queue.current.serial, false);
+    shieldTaps();
     onClose();
   }, [onClose, settle]);
 

@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type LayoutChangeEvent,
   type ViewProps,
+  BackHandler,
   Platform,
   StyleSheet,
   useWindowDimensions,
@@ -36,7 +37,9 @@ import { FocusTaskFlight, readFlightRect, type FlightNode } from '@/components/n
 import { hasFlightRect, isVisibleFlightRect, sourceInHost, targetInHost, type FlightRect } from '@/components/nav/focusFlightGeometry';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
 import { SaveToast } from '@/components/ui/SaveToast';
+import { TapShield } from '@/components/ui/TapShield';
 import { useAppData, useToastState } from '@/context/AppDataContext';
+import { useOnboarding } from '@/context/OnboardingContext';
 import {
   GESTURE_THRESHOLDS,
   MOTION_SPRINGS,
@@ -112,6 +115,7 @@ export default function TabsLayout() {
   const { width: windowWidth } = useWindowDimensions();
 
   const toast = useToastState();
+  const { isVisible: guideOpen } = useOnboarding();
   const {
     undoLastDelete,
     settingsOpen,
@@ -289,6 +293,13 @@ export default function TabsLayout() {
     commitTabIndex(index, false);
   }, [commitTabIndex]);
 
+  // Android'in geri tuşu önce Liste'ye döner, uygulamadan ancak oradan çıkar.
+  useEffect(() => {
+    if (Platform.OS !== 'android' || routeIndex === 0 || guideOpen) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { handleSelectIndex(0); return true; });
+    return () => back.remove();
+  }, [guideOpen, handleSelectIndex, routeIndex]);
+
   const handleCountdownFocus = useCallback(() => {
     if (routeIndex !== 2) return;
     nextFocusRequest.current += 1;
@@ -424,6 +435,7 @@ export default function TabsLayout() {
       />
 
       {capture && <CaptureFlight key={capture.key} title={capture.title} from={capture.from} to={capture.to} onLand={endCapture} />}
+      <TapShield />
 
       <SettingsModal
         visible={settingsOpen}

@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 
 const [dist, out, only = ''] = process.argv.slice(2);
-const W = 390, H = 844, PORT = 8137, HOST = 'http://butino.test:' + PORT;
+const PORT = 8137, HOST = 'http://butino.test:' + PORT;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await mkdir(out, { recursive: true });
 
@@ -100,6 +100,7 @@ const report = { errors: [], audits: {}, failures: [], fps: {} };
 async function scene(name, options, run) {
   if (only && !name.match(new RegExp(only))) return;
   const { browserContextId } = await send('Target.createBrowserContext');
+  const [W, H] = options.size ?? [390, 844];
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId, width: W, height: H });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const cdp = (method, params) => send(method, params, sessionId);

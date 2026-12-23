@@ -93,6 +93,7 @@ function FocusCompleteContent({
     ? t(`Uzun molayı başlat (${summary.nextBreakMinutes} dk)`, `Start long break (${summary.nextBreakMinutes} min)`)
     : t(`Molayı başlat (${summary.nextBreakMinutes} dk)`, `Start break (${summary.nextBreakMinutes} min)`);
   const saving = taskStatus === 'saving';
+  const homeward = typeof flight === 'object' && flight.starting !== undefined;
 
   const completeTask = async () => {
     if (!summary.todoId || completed || submitting.current) return;
@@ -167,14 +168,14 @@ function FocusCompleteContent({
               contentContainerStyle={styles.inner}>
               <View style={styles.header}>
                 <CompletionDial size={dialSize} held={flight !== 'done'} prompt={flies} onSeal={() => feel('seal', settings)} />
-                <MotionReveal delay={text.title} from={text.from} duration={220} travel={6}>
+                <MotionReveal delay={text.title} from={text.from} gone={homeward} duration={220} travel={6}>
                   <Text accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
                     {t('Odak turu tamamlandı', 'Focus session complete')}
                   </Text>
                 </MotionReveal>
               </View>
 
-              <MotionReveal delay={text.summary} from={text.from} duration={220} travel={7} style={[styles.summary, { backgroundColor: p.bgSecondary, borderColor: p.borderSubtle }]}>
+              <MotionReveal delay={text.summary} from={text.from} gone={homeward} duration={220} travel={7} style={[styles.summary, { backgroundColor: p.bgSecondary, borderColor: p.borderSubtle }]}>
                 <View style={styles.metrics}>
                   <Text style={[styles.caption, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
                     {t('Odak süresi', 'Focus time')}
@@ -215,7 +216,7 @@ function FocusCompleteContent({
                 ) : null}
               </MotionReveal>
 
-              <MotionReveal delay={text.actions} from={text.from} duration={200} travel={5} style={styles.actions}>
+              <MotionReveal delay={text.actions} from={text.from} gone={homeward} duration={200} travel={5} style={styles.actions}>
                 <Text style={[styles.breakHint, { color: p.inkMuted, fontFamily: FONTS.ui }]}>
                   {t('Mola sen başlatınca başlar.', 'Your break starts when you choose.')}
                 </Text>
@@ -235,7 +236,7 @@ function FocusCompleteContent({
         </View>
         {typeof flight === 'object' && (
           <DialFlight key={flight.starting === undefined ? 'out' : 'home'} from={flight.from} to={flight.to}
-            home={flight.starting !== undefined} onLand={flight.starting === undefined ? land : home} />
+            home={homeward} onLand={flight.starting === undefined ? land : home} />
         )}
       </View>
     </Modal>

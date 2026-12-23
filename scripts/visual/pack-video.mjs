@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 const [src, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true }); copyFileSync(`${src}/report.json`, `${out}/report.json`);
+for (const f of readdirSync(src).filter((n) => n.endsWith('.png'))) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `${src}/${f}`, '-vf', 'scale=iw*.75:-2', '-q:v', '3', `${out}/${f.replace('.png', '.jpg')}`]);
 for (const d of readdirSync(src).filter((n) => n.startsWith('clip-'))) {
   const t = JSON.parse(readFileSync(`${src}/${d}/times.json`)), { pace, touches, cues = [] } = JSON.parse(readFileSync(`${src}/${d}/touches.json`));
   if (!t.length) continue;
