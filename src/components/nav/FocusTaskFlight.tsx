@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
   edge: { position: 'absolute', left: 5, top: 11, bottom: 11, width: 3, borderRadius: 2 },
   caption: { position: 'absolute' },
   dot: { position: 'absolute', left: 11, top: '50%', marginTop: -3.5, width: 7, height: 7, borderRadius: 1.5 },
-  eyebrow: { position: 'absolute', left: LANDED.left, top: '50%', marginTop: -18, fontSize: 11, letterSpacing: 0.4, fontFamily: FONTS.uiSemiBold },
+  eyebrow: { position: 'absolute', left: LANDED.left, top: '50%', marginTop: -18, fontSize: 11, letterSpacing: 0.4, fontFamily: FONTS.uiSemiBold, fontWeight: '500' },
   words: { position: 'absolute', height: 21, justifyContent: 'center', transformOrigin: 'left center' },
   title: { fontSize: 15, lineHeight: 21, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
 });

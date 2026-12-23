@@ -570,7 +570,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   display: 'flex', minHeight: MIN_TOUCH_TARGET, paddingHorizontal: 10, paddingVertical: 10,
                   alignItems: 'center', marginTop: 5, borderStyle: 'solid', borderWidth: 1, borderRadius: RADIUS.md,
                   borderColor: palette.brand.primaryBorder, backgroundColor: palette.brand.primarySoft,
-                  color: palette.ink, fontFamily: FONTS.uiSemiBold,
+                  color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600',
                 }}>
                 {t('Canlı demoda giriş yap', 'Sign in on the live demo')}
               </Link>
@@ -673,7 +673,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                       numberOfLines={stackIdentity ? 2 : 1}
                       style={[
                         styles.userTitle,
-                        { color: palette.ink, fontFamily: FONTS.uiBold },
+                        { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' },
                       ]}
                     >
                       {displayName || t('Butino Kullanıcısı', 'Butino User')}
@@ -1098,7 +1098,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                     <Text
                       style={[
                         styles.saveBtnText,
-                        { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
+                        { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700' },
                       ]}
                     >
                       {saving ? t('Kaydediliyor...', 'Saving...') : t('Değişiklikleri Kaydet', 'Save Changes')}
@@ -1124,7 +1124,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   <Text
                     style={[
                       styles.footerBtnText,
-                      { color: palette.danger, fontFamily: FONTS.uiBold },
+                      { color: palette.danger, fontFamily: FONTS.uiBold, fontWeight: '700' },
                     ]}
                   >
                     {t('Çıkış Yap', 'Sign Out')}

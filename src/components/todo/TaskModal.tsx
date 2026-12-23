@@ -394,7 +394,7 @@ function TaskForm({
         style={[styles.detailsToggle, { borderColor: palette.borderSubtle }]}
       >
         <View style={styles.detailsCopy}>
-          <Text style={[styles.detailsTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
+          <Text style={[styles.detailsTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>
             {t('Görev ayrıntıları', 'Task details')}
           </Text>
           <Text numberOfLines={1} style={[styles.detailsHint, { color: palette.inkMuted }]}>

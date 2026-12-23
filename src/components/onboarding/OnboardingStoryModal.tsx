@@ -73,19 +73,19 @@ function LaunchFinale({ scene, compact, finishing }: { scene: OnboardingScene; c
 
       <View style={styles.finaleCopy}>
         <Text style={[styles.eyebrow, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{scene.eyebrow}</Text>
-        <Text accessibilityRole="header" style={[styles.finaleTitle, compact && styles.finaleTitleCompact, { color: palette.ink, fontFamily: FONTS.uiBold }]}>{withMascotName(scene.title, mascotName)}</Text>
+        <Text accessibilityRole="header" style={[styles.finaleTitle, compact && styles.finaleTitleCompact, { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>{withMascotName(scene.title, mascotName)}</Text>
         <Text style={[styles.description, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{scene.description}</Text>
       </View>
 
       <View style={[styles.finalePath, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
         <View style={styles.finaleStep}>
           <MemoryCardIcon size={17} color={palette.brand.primary} />
-          <Text style={[styles.finaleStepText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{t('Görevini seç', 'Choose a task')}</Text>
+          <Text style={[styles.finaleStepText, { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>{t('Görevini seç', 'Choose a task')}</Text>
         </View>
         <Text accessible={false} style={[styles.finaleArrow, { color: palette.inkMuted }]}>›</Text>
         <View style={styles.finaleStep}>
           <TimerPixelIcon size={17} color={palette.brand.primary} />
-          <Text style={[styles.finaleStepText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{t('Sayacı başlat', 'Start the timer')}</Text>
+          <Text style={[styles.finaleStepText, { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>{t('Sayacı başlat', 'Start the timer')}</Text>
         </View>
       </View>
     </View>
@@ -630,7 +630,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
           {offersTour && (
             <Pressable accessibilityRole="button" disabled={isFinishing} onPress={handleFinish}
               style={({ pressed }) => ({ minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 14, opacity: pressed ? 0.75 : 1 })}>
-              <Text style={{ color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontSize: 13 }}>
+              <Text style={{ color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 13 }}>
                 {scene.primaryLabel}
               </Text>
             </Pressable>

@@ -105,7 +105,7 @@ export function TaskPickerModal({
                       numberOfLines={1}
                       style={[
                         styles.itemTitle,
-                        { color: palette.ink, fontFamily: FONTS.uiSemiBold },
+                        { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
                       ]}
                     >
                       {item.title}

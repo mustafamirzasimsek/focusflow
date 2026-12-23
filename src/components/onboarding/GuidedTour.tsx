@@ -175,7 +175,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
         ].map((bounds, i) => <View key={i} style={[styles.cover, bounds, { backgroundColor: shade }]} />)}
         <View testID={`tour-spotlight-${spot?.id}`} style={[styles.highlight, { left: spotRect.x, top: spotRect.y, width: spotRect.width, height: spotRect.height, borderColor: palette.primary, shadowColor: palette.ink }]} />
         <View style={[styles.pin, { left: Math.max(6, Math.min(overlaySize.width - 34, spotRect.x + spotRect.width / 2 - 14)), top: topPanel ? Math.max(5, spotRect.y - 29) : Math.min(overlaySize.height - 29, spotRect.y + spotRect.height + 3), backgroundColor: palette.primary }]}>
-          <Text style={{ color: palette.primaryText, fontSize: 17, fontFamily: FONTS.uiBold }}>{topPanel ? '↓' : '↑'}</Text>
+          <Text style={{ color: palette.primaryText, fontSize: 17, fontFamily: FONTS.uiBold, fontWeight: '700' }}>{topPanel ? '↓' : '↑'}</Text>
         </View>
       </View>}
       <View style={[styles.body, { paddingTop: Math.max(insets.top, 8) + 8, paddingBottom: step && !topPanel ? bottom + 8 : Math.max(insets.bottom, 10) + 10 }, step && (topPanel ? styles.withStepTop : styles.withStepBottom)]}>
@@ -250,13 +250,13 @@ const styles = StyleSheet.create({
   avatar: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, width: 35, height: 35, marginBottom: 2 },
   label: { fontSize: 11, fontFamily: FONTS.monoSemiBold, letterSpacing: 1.15, flexShrink: 1 },
   mascot: { borderRadius: 38, alignSelf: 'flex-start', padding: 5, marginBottom: 8 },
-  title: { fontFamily: FONTS.uiBold, fontSize: 29, marginBottom: 6 },
+  title: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 29, marginBottom: 6 },
   smallTitle: { fontSize: 23 },
   stepTitle: { fontSize: 22 },
   description: { fontFamily: FONTS.ui, fontSize: 15, marginBottom: 10 },
   primary: { marginTop: 6, minHeight: 47, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'center' },
-  primaryText: { fontSize: 15, fontFamily: FONTS.uiBold, flexShrink: 1 },
+  primaryText: { fontSize: 15, fontFamily: FONTS.uiBold, fontWeight: '700', flexShrink: 1 },
   footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   touch: { minHeight: 44, minWidth: 44, paddingHorizontal: 7, justifyContent: 'center' },
-  link: { fontFamily: FONTS.uiSemiBold, fontSize: 13 },
+  link: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 13 },
 });

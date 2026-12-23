@@ -722,7 +722,7 @@ export default function PomodoroScreen({
                   onPress={openManualPicker} style={styles.focusTextHit}>
                   <View style={[styles.catDot, { backgroundColor: focusedAccent }]} />
                   <View style={styles.focusCopy}>
-                  <Text style={[styles.focusEyebrow, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+                  <Text style={[styles.focusEyebrow, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '500' }]}>
                     {t('ODAK GÖREVİ', 'FOCUS TASK')}
                   </Text>
                   <StrikeText key={focusedTodo.id} numberOfLines={2} done={focusedTodo.completed} motionActive={isFocusTabActive}

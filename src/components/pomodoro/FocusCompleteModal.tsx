@@ -177,7 +177,7 @@ function FocusCompleteContent({
 
               <MotionReveal delay={text.summary} from={text.from} gone={homeward} duration={220} travel={7} style={[styles.summary, { backgroundColor: p.bgSecondary, borderColor: p.borderSubtle }]}>
                 <View style={styles.metrics}>
-                  <Text style={[styles.caption, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+                  <Text style={[styles.caption, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '500' }]}>
                     {t('Odak süresi', 'Focus time')}
                   </Text>
                   <Text testID="completed-focus-duration" style={[styles.duration, NUMERIC_TEXT_STYLE, { color: p.ink, fontFamily: FONTS.numericBold }]}>
@@ -187,10 +187,10 @@ function FocusCompleteContent({
                 {summary.todoId && summary.todoTitle ? (
                   <View style={[styles.linked, { borderTopColor: p.divider }]}>
                     <View style={styles.metrics}>
-                      <Text style={[styles.caption, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+                      <Text style={[styles.caption, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '500' }]}>
                         {t('Bağlı görev', 'Linked task')}
                       </Text>
-                      <Text numberOfLines={3} style={[styles.task, { color: p.ink, fontFamily: FONTS.uiSemiBold }]}>
+                      <Text numberOfLines={3} style={[styles.task, { color: p.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>
                         {summary.todoTitle}
                       </Text>
                     </View>
@@ -201,7 +201,7 @@ function FocusCompleteContent({
                       backgroundColor={completed ? p.successSoft : p.surface} pressedBackgroundColor={p.surfaceInteractive}
                       style={[styles.taskButton, { borderColor: completed ? p.success : p.borderSubtle }]}>
                       <StampCheck checked={completed} size={20} restBackground={p.surface} />
-                      <Text style={[styles.taskButtonText, { color: completed ? p.success : p.ink, fontFamily: FONTS.uiSemiBold }]}>
+                      <Text style={[styles.taskButtonText, { color: completed ? p.success : p.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>
                         {completed ? t('Görev tamamlandı', 'Task completed')
                           : saving ? t('Kaydediliyor…', 'Saving…') : t('Görevi tamamla', 'Complete task')}
                       </Text>
@@ -227,7 +227,7 @@ function FocusCompleteContent({
                   <Text style={{ color: p.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 15 }}>{breakLabel}</Text>
                 </BevelButton>
                 <Pressable accessibilityRole="button" onPress={() => leave(false)} style={({ pressed }) => [styles.dismiss, { opacity: pressed ? 0.7 : 1 }]}>
-                  <Text style={{ color: p.inkMuted, fontFamily: FONTS.uiSemiBold }}>{t('Şimdilik kapat', 'Dismiss for now')}</Text>
+                  <Text style={{ color: p.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }}>{t('Şimdilik kapat', 'Dismiss for now')}</Text>
                 </Pressable>
               </MotionReveal>
             </ScrollView>

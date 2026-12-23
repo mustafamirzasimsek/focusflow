@@ -243,7 +243,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
             <View style={styles.storageState}>
               <View style={[styles.storageBox, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
                 <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
-                  style={[styles.storageTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
+                  style={[styles.storageTitle, { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>
                   {t('Görevler okunamadı', 'Tasks could not be read')}
                 </Text>
                 <Text style={[styles.storageBody, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
@@ -253,12 +253,12 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
                 <BevelButton accessibilityRole="button" accessibilityLabel={t('Tekrar dene', 'Try again')}
                   onPress={() => { void retryTodoLoad(); }} backgroundColor={palette.brand.primary}
                   pressedBackgroundColor={palette.brand.primaryPressed} contentStyle={styles.storageRetry}>
-                  <Text style={{ color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }}>{t('Tekrar dene', 'Try again')}</Text>
+                  <Text style={{ color: palette.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700' }}>{t('Tekrar dene', 'Try again')}</Text>
                 </BevelButton>
                 <BevelButton accessibilityRole="button" accessibilityLabel={t('Boş listeyle başla', 'Start with an empty list')}
                   onPress={() => { void startOverTodoList(); }} backgroundColor={palette.surfaceSecondary}
                   pressedBackgroundColor={palette.surfaceInteractive} contentStyle={styles.storageRetry}>
-                  <Text style={{ color: palette.ink, fontFamily: FONTS.uiSemiBold }}>{t('Boş listeyle başla', 'Start with an empty list')}</Text>
+                  <Text style={{ color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }}>{t('Boş listeyle başla', 'Start with an empty list')}</Text>
                 </BevelButton>
               </View>
             </View>

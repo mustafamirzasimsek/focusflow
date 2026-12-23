@@ -558,7 +558,7 @@ export function SettingsModal({
                                 accessibilityState={{ checked: selected }} aria-checked={selected}
                                 onPress={() => setThemeMode(opt.mode)}
                                 style={({ pressed }) => [styles.themeFinishButton, { backgroundColor: selected ? palette.brand.primary : pressed ? palette.surfaceInteractive : palette.surface, borderColor: selected ? palette.brand.primary : palette.borderSubtle }]}>
-                                <Text style={[styles.themeFinishLabel, { color: selected ? palette.brand.onPrimary : palette.ink, fontFamily: FONTS.uiBold }]}>
+                                <Text style={[styles.themeFinishLabel, { color: selected ? palette.brand.onPrimary : palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>
                                   {selected ? t('✓  Seçili', '✓  Selected') : t('Temayı kullan', 'Use theme')}
                                 </Text>
                               </Pressable> : ([false, true] as const).map((liquidGlass) => {
@@ -581,7 +581,7 @@ export function SettingsModal({
                                   >
                                     <Text style={[styles.themeFinishLabel, {
                                       color: active ? palette.brand.onPrimary : palette.inkMuted,
-                                      fontFamily: active ? FONTS.uiBold : FONTS.uiSemiBold,
+                                      fontFamily: active ? FONTS.uiBold : FONTS.uiSemiBold, fontWeight: active ? '700' : '600',
                                     }]}>
                                       {finish}
                                     </Text>

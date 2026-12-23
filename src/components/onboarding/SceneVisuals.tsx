@@ -647,7 +647,7 @@ function DatesVisual({ compact }: { compact: boolean }) {
       <View style={styles.dateDemoRow}>
         <ModuleBadge kind="countdown" palette={palette} />
         <View style={styles.dateDemoCopy}>
-          <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold }}>{t('Örnek: Sınav', 'Example: Exam')}</Text>
+          <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }}>{t('Örnek: Sınav', 'Example: Exam')}</Text>
           <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui }}>{t('24 Haziran · 09.00', 'Jun 24 · 9:00 AM')}</Text>
         </View>
       </View>

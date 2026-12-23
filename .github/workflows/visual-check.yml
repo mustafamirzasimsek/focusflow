@@ -114,7 +114,8 @@ jobs:
           EXPO_NO_DOTENV: '1'
           EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
         run: npx expo export --platform web
-      - run: command -v ffmpeg || (sudo apt-get install -y -q ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)) > /tmp/apt.txt 2>&1
+      - run: command -v ffmpeg || for i in 1 2 3 4; do timeout -k 5 100 sudo apt-get install -y -q ffmpeg && break; timeout -k 5 60 sudo apt-get update -q || true; done > /tmp/apt.txt 2>&1
+        timeout-minutes: 12
       - run: SCENES=./${{ matrix.name }}.mjs node scripts/visual/capture.mjs dist /tmp/video '${{ matrix.only }}' || echo "RESULT video failed"
         timeout-minutes: 20
       - run: node scripts/visual/pack-video.mjs /tmp/video /tmp/pack

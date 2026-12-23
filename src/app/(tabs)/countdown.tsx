@@ -516,7 +516,7 @@ export default function CountdownScreen({
                   // Silme sorulurken de yerinde kalır: altındaki tuşlar kaymaz, onay parmağın altına gelmez.
                   <View style={[styles.focusLink, styles.focusLinkWrap, { borderBottomColor: p.divider }]}>
                     <View style={styles.focusLinkCopy}>
-                      <Text style={[styles.focusLinkLabel, { color: p.ink, fontFamily: FONTS.uiSemiBold }]}>
+                      <Text style={[styles.focusLinkLabel, { color: p.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>
                         {hasCurrentFocus ? t('Mevcut tur', 'Current session') : t('Bu tarihe hazırlan', 'Prepare for this date')}
                       </Text>
                       <Text style={[styles.note, { color: p.inkMuted }]}>

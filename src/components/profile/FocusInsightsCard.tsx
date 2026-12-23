@@ -292,7 +292,7 @@ export function FocusInsightsCard({
                   <TactilePressable accessibilityRole="button" onPress={onOpenFocus}
                     backgroundColor={palette.surface} pressedBackgroundColor={palette.surfaceInteractive}
                     style={[styles.emptyAction, { borderColor: palette.brand.primaryBorder }]}>
-                    <Text style={{ color: palette.brand.primary, fontFamily: FONTS.uiBold }}>{t('Odak ekranını aç', 'Open Focus')}</Text>
+                    <Text style={{ color: palette.brand.primary, fontFamily: FONTS.uiBold, fontWeight: '700' }}>{t('Odak ekranını aç', 'Open Focus')}</Text>
                   </TactilePressable>
                 ) : null}
               </View>
@@ -303,7 +303,7 @@ export function FocusInsightsCard({
                 onPress={() => { void triggerSelectHaptic(settings.hapticsEnabled); setShowSessions((value) => !value); }}
                 sink={0.012} backgroundColor={palette.bgSecondary} pressedBackgroundColor={palette.surfaceInteractive}
                 style={[styles.sessionsToggle, { borderColor: palette.borderSubtle }]}>
-                <Text style={{ color: palette.ink, fontFamily: FONTS.uiSemiBold }}>
+                <Text style={{ color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }}>
                   {t('Son oturumlar', 'Recent Sessions')}{entries.length ? ` · ${entries.length}` : ''}
                 </Text>
                 <DisclosureGlyph open={showSessions} color={palette.inkMuted} />

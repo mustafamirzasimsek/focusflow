@@ -201,7 +201,7 @@ export function AuthTerminalCard() {
           </Pressable>
         </View>
       </View> : <View testID="registration-paused">
-        <Text style={[styles.noticeLinkText, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
+        <Text style={[styles.noticeLinkText, { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>
           {t(REGISTRATION_PAUSED_TITLE.tr, REGISTRATION_PAUSED_TITLE.en)}
         </Text>
         <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>

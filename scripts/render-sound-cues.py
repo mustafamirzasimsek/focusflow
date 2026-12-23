@@ -65,7 +65,7 @@ def ceramic(f, length=.06, weight=1., seed=1, bright=1.):
 
 def tick(f, length=.026, weight=1., seed=1):
     """One tooth of a watch ratchet."""
-    return weight * hit([(f, .8, .013), (f * .52, .5, .018), (f * 1.73, .34, .009), (f * 2.9, .15, .006)], length, (.62, 3200, 11000, .0007), seed, .0003)
+    return weight * hit([(f, .8, .013), (f * .52, .62, .018), (f * 1.73, .20, .009), (f * 2.9, .07, .006)], length, (.40, 2600, 8000, .0007), seed, .0003)
 
 
 def mallet(f, length, weight=1., soft=.004, sr=SR):
@@ -148,7 +148,7 @@ def toggle(up):
     return x
 
 
-STEPS = (1980., 2170., 2380., 2610., 2860.)
+STEPS = (1390., 1500., 1610., 1730., 1860.)      # under 2 kHz: heard hundreds of times a day, so nothing sharp
 
 
 def dial_tick(k):
@@ -164,8 +164,8 @@ def dial_detent(k):
 
 def dial_stop():
     x = blank(.095)
-    put(x, hit([(196, 1, .06), (331, .6, .05), (612, .28, .03)], .09, (.30, 700, 3000, .003), 51), 0)
-    put(x, tick(1500, .03, .22, 52), .026)
+    # a phone cannot play the 196 Hz of the knock; the partials above it let the ear add it back
+    put(x, hit([(196, .5, .06), (392, .9, .055), (588, .8, .045), (784, .45, .035), (1240, .2, .02)], .09, (.24, 900, 3000, .003), 51), 0)
     return x
 
 
@@ -247,7 +247,7 @@ def remove():
 
 def restore():
     x = blank(.34)
-    put(x, felt(.20, 700, 2600, .46, 171, lambda u: np.sin(np.pi * u ** 1.2) ** 1.2), 0)
+    put(x, felt(.20, 700, 2600, .46, 171, lambda u: np.sin(np.pi * u ** .95)), 0)
     put(x, ceramic(E5, .07, .85, 172, .8), .165)
     put(x, ceramic(A5, .06, .30, 173, .6), .222)
     return x
@@ -326,7 +326,7 @@ def crystal_tap(k):
 
 
 def crystal_tick(k):
-    return hit([(STEPS[k] * 1.62, .9, .030), (STEPS[k] * 1.62 * 2.756, .22, .012), (STEPS[k] * .81, .28, .016)], .036, (.34, 5000, 14000, .0006), 301 + k, .0003)
+    return hit([(STEPS[k], .9, .034), (STEPS[k] * 2.756, .16, .014), (STEPS[k] * .5, .28, .018)], .040, (.20, 4500, 12000, .0006), 301 + k, .0003)
 
 
 def crystal_detent(k):
@@ -363,7 +363,7 @@ def crystal_resume():
 
 
 def crystal_check(k):
-    return glass(NOTES[k] * 2 if k < 2 else E7, .24, ring=4)
+    return glass(NOTES[k], .24, .8, ring=4) + glass(NOTES[k] * 2, .24, .42, ring=3)
 
 
 def crystal_complete():
@@ -439,22 +439,22 @@ def catalogue():
     for k in range(3):
         add(f'ui_tap_{k + 1}', ui_tap(k), .165)
         add(f'crystal_tap_{k + 1}', crystal_tap(k), .125)
-        add(f'check_{k + 1}', check(k), .190)
+        add(f'check_{k + 1}', check(k), .155)
         add(f'crystal_check_{k + 1}', crystal_check(k), .150)
     for k in range(5):
         add(f'dial_tick_{k + 1}', dial_tick(k), .120)
         add(f'crystal_tick_{k + 1}', crystal_tick(k), .100)
     for k in range(2):
         add(f'dial_detent_{k + 1}', dial_detent(k), .170)
-        add(f'crystal_detent_{k + 1}', crystal_detent(k), .135)
+        add(f'crystal_detent_{k + 1}', crystal_detent(k), .115)
     add('toggle_on', toggle(True), .165)
     add('toggle_off', toggle(False), .150)
-    add('dial_stop', dial_stop(), .210)
-    add('focus_start', focus_start(), .240)
-    add('timer_pause', timer_pause(), .200)
-    add('timer_resume', timer_resume(), .200)
+    add('dial_stop', dial_stop(), .225)
+    add('focus_start', focus_start(), .290)
+    add('timer_pause', timer_pause(), .165)
+    add('timer_resume', timer_resume(), .165)
     add('rewind', rewind('console'), .190)
-    add('complete', complete(), .260)
+    add('complete', complete(), .300)
     add('uncheck', uncheck(), .140)
     add('remove', remove(), .190)
     add('restore', restore(), .180)
@@ -462,13 +462,13 @@ def catalogue():
     add('catch', catch('console'), .200)
     add('theme_scan', theme_scan(), .150)
     add('theme_bloom', theme_bloom(), .150)
-    add('countdown_saved', countdown_saved(), .220)
+    add('countdown_saved', countdown_saved(), .185)
     add('lap_marked', lap_marked(), .200)
     add('slide', slide(), .110)
     add('focus_seal', focus_seal(), .300)
     add('crystal_start', crystal_start(), .220)
     add('crystal_pause', crystal_pause(), .160)
-    add('crystal_resume', crystal_resume(), .160)
+    add('crystal_resume', crystal_resume(), .145)
     add('crystal_rewind', rewind('crystal'), .150)
     add('crystal_complete', crystal_complete(), .220)
     add('crystal_uncheck', crystal_uncheck(), .115)

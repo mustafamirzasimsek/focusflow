@@ -54,7 +54,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
         }}
         style={styles.openBtn}
       >
-        <Text style={[styles.openText, { color: palette.danger, fontFamily: FONTS.uiSemiBold }]}>
+        <Text style={[styles.openText, { color: palette.danger, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>
           {t('Hesabı sil', 'Delete account')}
         </Text>
       </Pressable>
@@ -63,7 +63,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
 
   return (
     <View style={[styles.box, { backgroundColor: palette.dangerSoft, borderColor: palette.danger }]}>
-      <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
+      <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>
         {t('Hesabın kalıcı olarak silinsin mi?', 'Delete your account permanently?')}
       </Text>
       <Text style={[styles.detail, { color: palette.ink, fontFamily: FONTS.ui }]}>
@@ -76,7 +76,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
         <Text
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          style={[styles.detail, { color: palette.danger, fontFamily: FONTS.uiSemiBold }]}
+          style={[styles.detail, { color: palette.danger, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}
         >
           {error}
         </Text>
@@ -99,7 +99,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
             },
           ]}
         >
-          <Text style={[styles.actionText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
+          <Text style={[styles.actionText, { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>
             {t('Vazgeç', 'Cancel')}
           </Text>
         </Pressable>
@@ -117,7 +117,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
           {busy ? (
             <ActivityIndicator size="small" color={palette.brand.onPrimary} />
           ) : (
-            <Text style={[styles.actionText, { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }]}>
+            <Text style={[styles.actionText, { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>
               {t('Hesabı sil', 'Delete account')}
             </Text>
           )}
