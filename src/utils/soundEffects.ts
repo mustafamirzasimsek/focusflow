@@ -167,7 +167,7 @@ function inForeground(): boolean {
  * Yerel ses: her dosyanın bir çalıcısı vardır, sık duyulanların iki. Çalıcı susunca kendini başa sarar;
  * sonraki dokunuşta beklemeden başlar.
  */
-interface NativeVoice { player: AudioPlayer; busy: boolean; rewind?: ReturnType<typeof setTimeout> }
+interface NativeVoice { player: AudioPlayer; busy: boolean; rewind?: ReturnType<typeof setTimeout>; fade?: ReturnType<typeof setInterval> }
 const voices = new Map<number, NativeVoice[]>();
 let mainVoice: NativeVoice | undefined;
 
@@ -192,12 +192,35 @@ function pauseMain(): void {
   mainVoice = undefined;
 }
 
+/** Uzun çalan ses, yerine geleni beklerken kesilmez; altında kısaca söner. */
+function fadeMain(): void {
+  const voice = mainVoice;
+  mainVoice = undefined;
+  if (!voice) return;
+  let volume = 1;
+  clearInterval(voice.fade);
+  voice.fade = setInterval(() => {
+    volume -= 0.2;
+    try {
+      if (volume > 0.05) { voice.player.volume = volume; return; }
+      voice.player.pause();
+      voice.player.volume = 1;
+    } catch { /* Sound is optional. */ }
+    clearInterval(voice.fade);
+  }, 32);
+}
+
 async function startNative(source: number, lane: VoiceLane, lengthMs: number, canPlay: () => boolean): Promise<boolean> {
   audioMode ??= setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => undefined);
   await audioMode;
   if (!canPlay()) return false;
-  if (lane === 'main') pauseMain();
+  if (lane === 'main') fadeMain();
   const voice = voiceFor(source, lane === 'touch');
+  if (voice.fade !== undefined) {
+    clearInterval(voice.fade);
+    voice.fade = undefined;
+    voice.player.volume = 1;
+  }
   if (voice.busy) {
     clearTimeout(voice.rewind);
     await voice.player.seekTo(0);
@@ -250,15 +273,17 @@ async function playCue(key: SoundEffectKey, enabled: boolean, { preview = false,
   const ticket = lane === 'layer' ? OPEN_TICKET
     : gate.request(soundPriority(alertMs !== undefined, lane === 'touch', preview), alertMs ?? EVENT_HOLD_MS);
   if (!ticket) return false;
+  // Uyarının kuyruğu çalıyorsa onu susturmaz, üstüne biner.
+  const voice: VoiceLane = 'over' in ticket && ticket.over ? 'layer' : lane;
   const source = pickTake(key, step);
   const canPlay = () => ticket.canPlay() && audible();
   let played = false;
   if (Platform.OS === 'web') {
     if (preview) await previewUnlock();
-    played = await webPlayer.play(source, canPlay, lane);
+    played = await webPlayer.play(source, canPlay, voice);
   } else {
     try {
-      played = await startNative(source, lane, alertMs ?? (lane === 'touch' ? LONGEST_TOUCH_MS : LONGEST_CUE_MS), canPlay);
+      played = await startNative(source, voice, alertMs ?? (lane === 'touch' ? LONGEST_TOUCH_MS : LONGEST_CUE_MS), canPlay);
     } catch {
       // Native audio routes and silent mode are controlled by the device.
     }
@@ -283,6 +308,7 @@ export function releaseSoundEffects(): void {
   pauseMain();
   for (const pool of voices.values()) for (const voice of pool) {
     clearTimeout(voice.rewind);
+    clearInterval(voice.fade);
     try { voice.player.release(); } catch { /* Already released. */ }
   }
   voices.clear();

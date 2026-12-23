@@ -123,10 +123,10 @@ export class ListMotion extends React.Component<ListMotionProps> {
     const cell = row.parentElement;
     if (cell) cell.style.zIndex = '3';
     const flight = row.animate?.([
-      { transform: `translateY(${arrival.y - box.top}px) scale(${FLIGHT_LIFT})`, opacity: 0, easing: MOTION_CURVES_CSS.move },
+      { transform: `translateY(${arrival.y - box.top}px)`, opacity: 0, easing: MOTION_CURVES_CSS.move },
       { opacity: 1, offset: 0.25 },
       // Yerinin üstüne havada gelir, sonra bırakılır: ses de o anda duyulur.
-      { transform: `translateY(-2px) scale(${FLIGHT_LIFT})`, offset: FLIGHT_OVER_MS / FLIGHT_MS, easing: MOTION_CURVES_CSS.exit },
+      { transform: `translateY(-${FLIGHT_LIFT}px)`, offset: FLIGHT_OVER_MS / FLIGHT_MS, easing: MOTION_CURVES_CSS.exit },
       { transform: 'none', offset: FLIGHT_CONTACT_MS / FLIGHT_MS },
       { transform: 'none', opacity: 1 },
     ], { duration: FLIGHT_MS, fill: 'backwards' });

@@ -391,7 +391,7 @@ export default function TabsLayout() {
             ]}
           >
             <MotionPane index={0} width={pageWidth} progress={pagerProgress} active={routeIndex === 0}>
-              <TodoListScreen isActive={routeIndex === 0} onFocusHandoff={beginFocusHandoff} />
+              <TodoListScreen isActive={routeIndex === 0} awayId={flight?.id} onFocusHandoff={beginFocusHandoff} />
             </MotionPane>
             <MotionPane index={1} width={pageWidth} progress={pagerProgress} active={routeIndex === 1} visualRef={handoffPane}>
               <PomodoroScreen

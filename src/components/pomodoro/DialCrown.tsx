@@ -18,7 +18,7 @@ import { useMaterial } from '@/theme/material';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
-  type Coast, coastEase, coastFrom, DEGREES_PER_MINUTE, dialAngle, minuteAt, REWIND_MS, rewindFrom, turnBetween, WIND_UP_MS, windUpEase,
+  type Coast, coastEase, coastFrom, DEGREES_PER_MINUTE, dialAngle, minuteAt, REWIND_MS, rewindFrom, seatedAngle, turnBetween, WIND_UP_MS, windUpEase,
 } from '@/utils/dialTurn';
 
 const HIT = 48;
@@ -173,9 +173,9 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
       raw.set(Math.max(low - 60, Math.min(high + 60, next)));
       const past = raw.get() < low ? raw.get() - low : raw.get() > high ? raw.get() - high : 0;
       const minute = minuteAt(raw.get(), min, max);
-      // Kol dakikaya oturur; tutunma parmağın altında da hissedilir. Uçta esner ama ilerlemez.
+      // Kol parmağın altında kalır, her dakikada hafifçe tutunur. Uçta esner ama ilerlemez.
       const give = past === 0 ? 0 : Math.sign(past) * GIVE_DEGREES * (1 - Math.exp(-Math.abs(past) / 30));
-      turned.set(withSpring(minute * DEGREES_PER_MINUTE + give, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }));
+      turned.set((past === 0 ? seatedAngle(raw.get(), minute) : minute * DEGREES_PER_MINUTE) + give);
       if (minute !== current.get()) {
         current.set(minute);
         unset.set(true);

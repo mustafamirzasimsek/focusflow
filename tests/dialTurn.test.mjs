@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { windedSegments } from '../src/utils/dialSteps.ts';
-import { DEGREES_PER_MINUTE, dialAngle, minuteAt, turnBetween, windUpEase, windUpTime } from '../src/utils/dialTurn.ts';
+import { DEGREES_PER_MINUTE, dialAngle, minuteAt, seatedAngle, turnBetween, windUpEase, windUpTime } from '../src/utils/dialTurn.ts';
 
 test('angles start at twelve o’clock and run clockwise', () => {
   assert.equal(dialAngle(0, -10), 0);
@@ -58,4 +58,20 @@ test('segments light at the moment the winding knob passes them', () => {
     assert.ok(time > last);
     last = time;
   }
+});
+
+test('the knob stays under the finger and leans into each minute', () => {
+  const step = 0.02;
+  let before = null;
+  for (let minutes = 1; minutes <= 60; minutes += step) {
+    const turned = minutes * DEGREES_PER_MINUTE;
+    const minute = minuteAt(turned, 1, 180);
+    const seated = seatedAngle(turned, minute);
+    // Never further than a minute from the finger, never backwards.
+    assert.ok(Math.abs(seated - turned) < 0.62 * DEGREES_PER_MINUTE);
+    if (before !== null) assert.ok(seated >= before - 1e-9, `went back at ${minutes}`);
+    before = seated;
+  }
+  assert.equal(seatedAngle(25 * DEGREES_PER_MINUTE, 25), 25 * DEGREES_PER_MINUTE);
+  assert.ok(Math.abs(seatedAngle(25.2 * DEGREES_PER_MINUTE, 25) - 25 * DEGREES_PER_MINUTE) < 0.4);
 });

@@ -467,11 +467,12 @@ export default function PomodoroScreen({
     return () => clearTimeout(end);
   }, [arriving]);
   const turningMinutes = windable ? windingMinutes : null;
-  // Hazır sürelerden birine denk gelen dakika o tuşu seçili gösterir; kol çevrilirken de, bırakılınca da.
+  // Hazır sürelerden birine denk gelen dakika o tuşu seçili gösterir. Kol çevrilirken seçim yerinden oynamaz,
+  // geçilen her hazır sürede yanıp sönmez; kol bırakılınca oturur.
   const chosenMinutes = turningMinutes ?? customDurationMinutes;
   const chosenPreset = chosenMinutes === null ? preset
     // Odakta elle yazılan süre özel kalır; molada tuşlar yalnız dakikayı gösterir.
-    : turningMinutes === null && stage === 'odak' ? undefined
+    : turningMinutes !== null || stage === 'odak' ? undefined
     : [preset, ...sortedPresets].find((item) => getPresetMinutesForPhase(item, stage) === chosenMinutes);
   const customMinutes = chosenPreset ? null : chosenMinutes;
   const shownSeconds = ended ? 0 : turningMinutes === null ? remainingSeconds : turningMinutes * 60;
@@ -1049,6 +1050,7 @@ export default function PomodoroScreen({
           </View>
 
           {/* Dikkat Dağıtmayan Hızlı Fikir Yakalama Çipi */}
+          <Animated.View style={aroundHero}>
           <TactilePressable
             accessibilityRole="button"
             accessibilityLabel={t(
@@ -1073,6 +1075,7 @@ export default function PomodoroScreen({
               {t('+ Aklına gelen fikri yakala', '+ Quick capture an idea')}
             </Text>
           </TactilePressable>
+          </Animated.View>
         </ScrollView>
 
         {/* Kontroller kaydırılan içeriğin dışında: ekran kısa olsa da başparmağın altında kalır. */}

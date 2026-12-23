@@ -27,6 +27,17 @@ export function minuteAt(turned: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+/**
+ * Kolun duracağı açı: parmağı birebir izler ama her dakikanın ortasına hafifçe çekilir. Diş böyle hissedilir,
+ * hızlı çevirirken de kol parmaktan geri kalmaz.
+ */
+export function seatedAngle(turned: number, minute: number): number {
+  'worklet';
+  const reach = minute % DETENT === 0 ? DETENT_PULL : 0.5;
+  const off = Math.max(-1, Math.min(1, (turned / DEGREES_PER_MINUTE - minute) / reach));
+  return (minute + 0.5 * Math.sign(off) * off * off) * DEGREES_PER_MINUTE;
+}
+
 /** Açılışta kadranın kendini kurma süresi. */
 export const WIND_UP_MS = 640;
 

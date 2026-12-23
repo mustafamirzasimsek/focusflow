@@ -32,7 +32,9 @@ import { triggerSelectHaptic } from '@/utils/haptics';
 import { filterTodos, sortTodos } from '@/utils/todoHelpers';
 
 
-export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
+export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff }: {
+  /** Odak ekranına uçan görev. */
+  awayId?: string;
   isActive?: boolean;
   onFocusHandoff?: (item: TodoItem, source: FlightNode | null, navigate: () => void) => void;
 } = {}) {
@@ -165,13 +167,14 @@ export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
       item={item}
       motionActive={isActive}
       isFocusLinked={item.id === focusedTodoId}
+      away={item.id === awayId}
       onToggle={toggleTodo}
       onToggleSubtask={toggleSubtask}
       onFocus={handleFocusOnTodo}
       onEdit={handleEditTodo}
       onDelete={deleteTodo}
     />
-  ), [deleteTodo, focusedTodoId, handleEditTodo, handleFocusOnTodo, isActive, toggleSubtask, toggleTodo]);
+  ), [awayId, deleteTodo, focusedTodoId, handleEditTodo, handleFocusOnTodo, isActive, toggleSubtask, toggleTodo]);
 
   // Yan yatırılmış telefonda başlık ve süzgeçler sola geçer, liste ekranın bütün yüksekliğini alır.
   const window = useWindowDimensions();

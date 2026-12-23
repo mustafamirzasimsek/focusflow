@@ -2,8 +2,8 @@ export type VoiceLane = 'main' | 'touch' | 'layer';
 
 interface Voice { node: AudioBufferSourceNode; gain: GainNode; lane: VoiceLane }
 
-/** Kesilen ses tık diye kopmaz, bu kadar sürede söner. */
-const RELEASE_S = 0.014;
+/** Kesilen ses tık diye kopmaz: dokunuş hemen, uzun çalan ses yeni sesin altında yavaşça söner. */
+const RELEASE_S: Record<VoiceLane, number> = { touch: 0.014, main: 0.16, layer: 0.16 };
 const TOUCH_VOICES = 4;
 
 /** One audio context for all short cues. Unlock it on an actual user gesture. */
@@ -57,8 +57,8 @@ export function createWebSoundPlayer(
     try {
       const at = context?.currentTime ?? 0;
       voice.gain.gain.setValueAtTime(voice.gain.gain.value, at);
-      voice.gain.gain.linearRampToValueAtTime(0, at + RELEASE_S);
-      voice.node.stop(at + RELEASE_S);
+      voice.gain.gain.linearRampToValueAtTime(0, at + RELEASE_S[voice.lane]);
+      voice.node.stop(at + RELEASE_S[voice.lane]);
     } catch { /* Already ended. */ }
   }
 

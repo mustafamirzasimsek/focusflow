@@ -70,14 +70,22 @@ test('interface cues stay short and alarms stay under four seconds, with clean m
 });
 
 
-test('regular taps cannot interrupt an alarm during its longer musical ending', () => {
+test('an alarm opens alone and is never cut; what the finger does is heard over its ending', () => {
   let now = 0;
   const gate = createSoundPlaybackGate(() => now);
   const alarm = gate.request(2, 3850);
   assert.ok(alarm?.canPlay());
   alarm.played();
-  now = 3200;
+  now = 900;
   assert.equal(gate.request(0, 78), null);
+  assert.equal(gate.request(-1, 60), null);
+  now = 1600;
+  assert.ok(gate.request(-1, 60)?.canPlay());
+  const stamp = gate.request(0, 620);
+  assert.equal(stamp?.over, true);
+  assert.ok(stamp.canPlay());
+  stamp.played();
+  assert.equal(gate.request(2, 3850), null);
   now = 3885;
   assert.ok(gate.request(0, 78)?.canPlay());
 });

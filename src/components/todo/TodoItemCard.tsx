@@ -72,6 +72,8 @@ interface TodoItemCardProps {
   item: TodoItem;
   motionActive?: boolean;
   isFocusLinked?: boolean;
+  /** Kart odak ekranına uçuyor; yerinde ikincisi görünmez. */
+  away?: boolean;
   onToggle: (id: string) => void;
   onEdit: (item: TodoItem) => void;
   /** Kayıt başarısızsa false döner; kart yerine geri gelir. */
@@ -88,6 +90,7 @@ export const TodoItemCard = memo(function TodoItemCard({
   item,
   motionActive = true,
   isFocusLinked = false,
+  away = false,
   onToggle,
   onEdit,
   onDelete,
@@ -461,7 +464,7 @@ export const TodoItemCard = memo(function TodoItemCard({
           : undefined
       }
       {...listRowMarker(item.id)}
-      style={styles.cardMargin}
+      style={[styles.cardMargin, away && styles.away]}
     >
       <View style={styles.swipeContainer}>
         {/* Arka eylem rayları: yumuşak anlamsal successSoft / dangerSoft tonları */}
@@ -766,10 +769,10 @@ function flyFrom(y: number) {
     const over = { duration: FLIGHT_OVER_MS, easing: MOTION_CURVES.move };
     const down = { duration: FLIGHT_CONTACT_MS - FLIGHT_OVER_MS, easing: MOTION_CURVES.exit };
     return {
-      initialValues: { opacity: 0, transform: [{ translateY: y - values.targetGlobalOriginY }, { scale: FLIGHT_LIFT }] },
+      initialValues: { opacity: 0, transform: [{ translateY: y - values.targetGlobalOriginY }] },
       animations: {
         opacity: withTiming(1, { duration: 80 }),
-        transform: [{ translateY: withTiming(0, over) }, { scale: withDelay(FLIGHT_OVER_MS, withTiming(1, down)) }],
+        transform: [{ translateY: withSequence(withTiming(-FLIGHT_LIFT, over), withTiming(0, down)) }],
       },
     };
   };
@@ -777,6 +780,7 @@ function flyFrom(y: number) {
 
 const styles = StyleSheet.create({
   lift: { borderRadius: RADIUS.md },
+  away: { opacity: 0 },
   completionFrame: {
     position: 'absolute',
     top: 0, right: 0, bottom: 0, left: 0,

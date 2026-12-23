@@ -56,8 +56,17 @@ const WEB: Record<Touch, number | number[]> = {
   select: 7, tick: 5, detent: 10, light: 9, soft: 8, medium: 14, firm: 18, stop: 16, success: [10, 70, 16], glass: [8, 77, 10],
 };
 
+/** Kol hızlı çevrilince dişler birbirine karışıp vızıldamasın diye iki tık arasında kalan süre. */
+const TICK_GAP_MS = 28;
+let tickedAt = 0;
+
 export async function triggerTouch(touch: Touch, enabled: boolean): Promise<void> {
   if (!enabled) return;
+  if (touch === 'tick') {
+    const now = Date.now();
+    if (now - tickedAt < TICK_GAP_MS && now >= tickedAt) return;
+    tickedAt = now;
+  }
   try {
     if (Platform.OS === 'web') {
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && navigator.userActivation?.hasBeenActive) {

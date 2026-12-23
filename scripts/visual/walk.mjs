@@ -50,7 +50,7 @@ export default async (scene) => {
     console.log('RESULT knob-start', await p.js(`document.querySelector('[aria-label^="Kalan süre"]')?.getAttribute('aria-label')`));
     await go('Sayacı sıfırla', 400); await go('Sıfırlamayı onayla', 900);
     here = (await at()) * 6; await p.path(arc(here, -40, 26), { ms: 900, holdEnd: 200 }); await p.sleep(700);
-  });
+  }, async (p, go) => { await go(tabs.focus, 400); });
   // Seans sürerken fikir penceresi açık kalır: yerinden oynamaz, kendi kendine yeniden açılmaz.
   await clip('d-yakala', { path: P, theme: 'klasik', glass: true }, async (p, go) => { await go('Sayacı başlat', 1300); await go('Aklına gelen', 900); await p.type('Ekmek al'); await p.sleep(3200); await go('Listeye Ekle', 1300); await go('Sayacı duraklat', 800); });
   await clip('d-kapat', { path: P, theme: 'sage', timer: timer(5200) }, async (p, go) => { await p.sleep(3000); await go('Şimdilik kapat', 1500); }, async (p, go) => { await go(tabs.focus, 300); await until(p, 1250); });
