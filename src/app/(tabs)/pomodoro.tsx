@@ -87,6 +87,7 @@ import {
   MAX_CUSTOM_MINUTES,
   MIN_CUSTOM_MINUTES,
   POMODORO_CYCLE_LENGTH,
+  presetForMinutes,
 } from '@/utils/pomodoroHelpers';
 
 const PHASE_TABS: {
@@ -423,10 +424,12 @@ export default function PomodoroScreen({
   }, [arriving]);
   const turningMinutes = windable ? windingMinutes : null;
   // Hazır sürelerden birine denk gelen dakika o tuşu seçili gösterir; kol çevrilirken de, bırakılınca da.
-  const presetFor = (minutes: number) =>
-    [preset, ...sortedPresets].find((item) => getPresetMinutesForPhase(item, stage) === minutes);
-  const turningPreset = turningMinutes === null ? undefined : presetFor(turningMinutes);
-  const customMinutes = turningMinutes === null ? customDurationMinutes : turningPreset ? null : turningMinutes;
+  const chosenMinutes = turningMinutes ?? customDurationMinutes;
+  const chosenPreset = chosenMinutes === null ? preset
+    // Odakta elle yazılan süre özel kalır; molada tuşlar yalnız dakikayı gösterir.
+    : turningMinutes === null && stage === 'odak' ? undefined
+    : [preset, ...sortedPresets].find((item) => getPresetMinutesForPhase(item, stage) === chosenMinutes);
+  const customMinutes = chosenPreset ? null : chosenMinutes;
   const formattedTime = formatCountdown(ended ? 0 : turningMinutes === null ? remainingSeconds : turningMinutes * 60);
   const isLongDuration = formattedTime.length > 5;
   const focusedCategory = focusedTodo ? CATEGORY_MAP[focusedTodo.category] : null;
@@ -488,7 +491,8 @@ export default function PomodoroScreen({
       setCustomEditorOpen(false);
       setCustomError(false);
     }
-    selectPreset(nextPreset);
+    if (stage === 'odak') selectPreset(nextPreset);
+    else setCustomPhaseDuration(getPresetMinutesForPhase(nextPreset, stage), true);
   };
 
   const handleTurn = useCallback((minutes: number) => {
@@ -501,7 +505,7 @@ export default function PomodoroScreen({
   const handleTurnEnd = (minutes: number) => {
     setWindingMinutes(null);
     if (minutes === setMinutes) return;
-    const match = presetFor(minutes);
+    const match = presetForMinutes(stage, minutes, preset, sortedPresets);
     if (match) handlePresetSelect(match);
     else {
       if (customEditorOpen) closeCustomEditor();
@@ -811,7 +815,7 @@ export default function PomodoroScreen({
             {/* Tuşlar ekranın dışında, gövdededir. Süre önayarları (15 / 25 / 50 dk) + Özel süre çipi */}
             <Animated.View style={[styles.presetRow, quietStyle]}>
               {sortedPresets.map((p) => {
-                const isSelected = customMinutes === null && (turningPreset ?? preset).id === p.id;
+                const isSelected = chosenPreset?.id === p.id;
                 const chipMinutes = getPresetMinutesForPhase(p, stage);
                 return (
                   <SelectChip

@@ -77,6 +77,32 @@ export function getPhaseDurationSeconds(
 }
 
 /**
+ * Odak süresi seçmek hazır ayarın tamamını seçer. Mola süresi seçmek yalnız o molayı değiştirir:
+ * 50 dakikalık odakla 5 dakika mola isteyen biri odağını kaybetmesin.
+ */
+export function presetForMinutes(
+  phase: PomodoroPhase,
+  minutes: number,
+  current: PomodoroPreset,
+  presets: readonly PomodoroPreset[]
+): PomodoroPreset | null {
+  if (phase !== 'odak') return null;
+  return [current, ...presets].find((item) => item.focusMinutes === minutes) ?? null;
+}
+
+/** Bir evrenin süresini kurar; hazır ayarın kendi süresi özel süre sayılmaz. */
+export function withPhaseMinutes(
+  durations: Partial<Record<PomodoroPhase, number>>,
+  phase: PomodoroPhase,
+  minutes: number,
+  preset: PomodoroPreset
+): Partial<Record<PomodoroPhase, number>> {
+  const next = { ...durations, [phase]: minutes };
+  if (getPhaseDurationSeconds(phase, preset) === minutes * 60) delete next[phase];
+  return next;
+}
+
+/**
  * 15 bloklu PS1 ilerleme çubuğunda kaç bloğun dolduğunu hesaplar.
  */
 export function computePhaseProgressBlocks(

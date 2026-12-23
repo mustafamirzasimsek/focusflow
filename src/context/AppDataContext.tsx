@@ -55,6 +55,7 @@ import {
   getNextPomodoroPhase,
   getPhaseDurationSeconds,
   restorePomodoroTimer,
+  withPhaseMinutes,
   type PomodoroTimerSnapshot,
 } from '@/utils/pomodoroHelpers';
 import { playSoundEffect, playWebPomodoroAlarm } from '@/utils/soundEffects';
@@ -870,10 +871,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       void triggerSelectHaptic(settings.hapticsEnabled);
       endTimestampRef.current = null;
       setIsRunning(false);
-      setCustomPhaseDurations((prev) => ({
-        ...prev,
-        [phase]: validMinutes,
-      }));
+      setCustomPhaseDurations((prev) => withPhaseMinutes(prev, phase, validMinutes, preset));
       setRemainingSeconds(validMinutes * 60);
       if (quiet) return;
       showToast(
@@ -884,7 +882,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         )
       );
     },
-    [phase, settings.language, settings.hapticsEnabled, showToast, timerReady, setRemainingSeconds]
+    [phase, preset, settings.language, settings.hapticsEnabled, showToast, timerReady, setRemainingSeconds]
   );
 
   const logManualFocusMinutes = useCallback(

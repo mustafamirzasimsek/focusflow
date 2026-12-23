@@ -12,11 +12,13 @@ import {
   MAX_CUSTOM_MINUTES,
   MIN_CUSTOM_MINUTES,
   pauseDeadline,
+  presetForMinutes,
   POMODORO_CYCLE_LENGTH,
   resumeDeadline,
   restorePomodoroTimer,
   msUntilNextLocalMidnight,
   rollDailyStatsToToday,
+  withPhaseMinutes,
 } from '../src/utils/pomodoroHelpers.ts';
 
 test('formatCountdown formats seconds cleanly into MM:SS', () => {
@@ -170,6 +172,16 @@ test('pausing again and again gives no time back', () => {
   }
   assert.equal(seconds, Math.ceil(1500 - ran / 1000));
   assert.equal(resumeDeadline(300, spare, now), now + 300_000, 'another duration starts in full');
+});
+
+test('choosing a break length changes that break and nothing else', () => {
+  const deep = { id: 'derin', label: '50 / 10', focusMinutes: 50, shortBreakMinutes: 10, longBreakMinutes: 20 };
+  assert.equal(presetForMinutes('odak', 25, deep, [timerPreset, deep]), timerPreset, 'a focus length is a whole preset');
+  assert.equal(presetForMinutes('odak', 33, deep, [timerPreset, deep]), null);
+  assert.equal(presetForMinutes('kisa_mola', 5, deep, [timerPreset, deep]), null, 'the 50 minute focus must survive a 5 minute break');
+  const own = { odak: 45, uzun_mola: 30 };
+  assert.deepEqual(withPhaseMinutes(own, 'kisa_mola', 5, deep), { ...own, kisa_mola: 5 });
+  assert.deepEqual(withPhaseMinutes({ ...own, kisa_mola: 5 }, 'kisa_mola', 10, deep), own, 'back to the preset length');
 });
 
 test('rollDailyStatsToToday keeps today and resets a stale day', () => {
