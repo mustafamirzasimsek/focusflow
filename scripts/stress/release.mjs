@@ -23,7 +23,7 @@ createServer({ key: await readFile('/tmp/k.pem'), cert: await readFile('/tmp/c.p
   if (status === 200 && req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
   res.writeHead(status, headers); res.end(body);
 }).listen(8443);
-const chrome = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--mute-audio', '--ignore-certificate-errors', '--remote-debugging-port=9334', '--user-data-dir=/tmp/release-profile',
+const chrome = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--mute-audio', '--ignore-certificate-errors-spki-list=' + process.env.SPKI, '--remote-debugging-port=9334', '--user-data-dir=/tmp/release-profile',
   '--host-resolver-rules=MAP mustafamirzasimsek.github.io 127.0.0.1:8443,MAP * ~NOTFOUND,EXCLUDE 127.0.0.1', 'about:blank'], { stdio: 'ignore' });
 let version; for (let i = 0; i < 80 && !version; i++) { await sleep(250); version = await fetch('http://127.0.0.1:9334/json/version').then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(version.webSocketDebuggerUrl); await new Promise((r) => ws.addEventListener('open', r));
@@ -89,7 +89,7 @@ for (const kind of ['', 'plain']) await scene('stored-page-after-release-' + (ki
   // Visited a minute ago, a release comes out, the worker changes, and the page is opened again within ten minutes.
   let p = await open(); await p.go(); await p.settled('v1'); await p.go('pomodoro'); await p.go(); deploy('v2' + kind); await p.js(`navigator.serviceWorker.getRegistration('/focusflow/').then(r=>r.update())`); await sleep(2500);
   const other = await open(); await other.go('licenses/liquid-glass.txt'); await p.close(); await sleep(1500); await other.close(); await sleep(1500);
-  p = await open(); hits = []; const r = await p.go('pomodoro'); note('asked from the server', hits.slice(0, 6)); check('it opens and is the new release', r.release === 'v2' && r.alive, { r, worker: await p.worker().catch(String), caches: await p.caches().catch(String) });
+  p = await open(); hits = []; const r = await p.go('pomodoro'); note('asked from the server', hits.slice(0, 8)); check('it opens and is the new release', r.release === 'v2' && r.alive, { r, worker: await p.worker().catch(String), caches: await p.caches().catch(String) });
 });
 
 await scene('two-windows', 'v1', async ({ open, check }) => {

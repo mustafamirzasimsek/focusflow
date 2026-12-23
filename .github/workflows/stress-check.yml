@@ -78,6 +78,7 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           export ONLY=$(printf '%s' "$MESSAGE" | grep -oP '(?<=\[only ).*?(?=\])' | head -1)
+          export SPKI=$(openssl x509 -in /tmp/c.pem -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64)
           node scripts/stress/release.mjs /tmp/shots '{"v1":"/tmp/v1","v2":"/tmp/v2","v1before":"/tmp/v1before","v1plain":"/tmp/v1plain","v2plain":"/tmp/v2plain","v2none":"/tmp/v2none","v2bad":"/tmp/v2bad"}' || echo "RESULT release run failed"
       - name: Pictures as text
         run: |
