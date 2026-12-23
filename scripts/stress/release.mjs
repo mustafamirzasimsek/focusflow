@@ -58,6 +58,7 @@ async function window_(ctx, record) {
 }
 const deploy = (name) => { site = dirs[name]; };
 async function scene(name, start, run) {
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return;
   const record = { name, checks: [], notes: [], errors: [], outside: [], log: [] }, t0 = Date.now(); online = true; deploy(start); hits = [];
   const { browserContextId } = await send('Target.createBrowserContext');
   const check = (label, pass, detail = '') => record.checks.push({ label, pass: Boolean(pass), detail: JSON.stringify(detail) });
@@ -84,11 +85,11 @@ await scene('release-reaches-an-online-visit', 'v1', async ({ open, check, note 
   online = false; const off = await p.reload(); check('a reload without a connection shows the new release too', off.release === 'v2' && off.alive, off); check('the task is still there', await p.until(`document.body.innerText.includes('Görev a')`));
 });
 
-for (const kind of ['', 'plain']) await scene('stored-page-after-release-' + (kind || 'now'), 'v1' + kind, async ({ open, check }) => {
+for (const kind of ['', 'plain']) await scene('stored-page-after-release-' + (kind || 'now'), 'v1' + kind, async ({ open, check, note }) => {
   // Visited a minute ago, a release comes out, the worker changes, and the page is opened again within ten minutes.
-  let p = await open(); await p.go(); await p.settled('v1'); await p.go(); deploy('v2' + kind); await p.js(`navigator.serviceWorker.getRegistration('/focusflow/').then(r=>r.update())`); await sleep(2500);
+  let p = await open(); await p.go(); await p.settled('v1'); await p.go('pomodoro'); await p.go(); deploy('v2' + kind); await p.js(`navigator.serviceWorker.getRegistration('/focusflow/').then(r=>r.update())`); await sleep(2500);
   const other = await open(); await other.go('licenses/liquid-glass.txt'); await p.close(); await sleep(1500); await other.close(); await sleep(1500);
-  p = await open(); const r = await p.go(); check('it opens and is the new release', r.release === 'v2' && r.alive, { r, worker: await p.worker().catch(String), caches: await p.caches().catch(String) });
+  p = await open(); hits = []; const r = await p.go('pomodoro'); note('asked from the server', hits.slice(0, 6)); check('it opens and is the new release', r.release === 'v2' && r.alive, { r, worker: await p.worker().catch(String), caches: await p.caches().catch(String) });
 });
 
 await scene('two-windows', 'v1', async ({ open, check }) => {
