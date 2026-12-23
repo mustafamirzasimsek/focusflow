@@ -20,21 +20,19 @@ import { SelectChip } from '@/components/ui/SelectChip';
 import { SuccessSignal } from '@/components/ui/SuccessSignal';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useAppData } from '@/context/AppDataContext';
-import { createStoredList } from '@/storage/guardedJson';
+import { countdownList, COUNTDOWNS_KEY } from '@/storage/countdownStorage';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, insetRadius, NUMERIC_TEXT_STYLE, RADIUS, type Palette } from '@/theme/tokens';
 import {
-  clockFieldsFor, countdownMinuteParts, COUNTDOWN_KINDS, dateShortcut, salvageCountdowns, sortCountdowns, to24Hour, validateCountdownSchedule,
+  clockFieldsFor, countdownMinuteParts, COUNTDOWN_KINDS, dateShortcut, sortCountdowns, to24Hour, validateCountdownSchedule,
   type CountdownEvent, type CountdownKind,
 } from '@/utils/countdown';
 
 import { COUNTDOWN_EDITOR_KEY, type CountdownDraft, createCountdownEditorWriter, restoreCountdownEditor } from '@/utils/countdownDraft';
 
-const STORAGE_KEY = '@butino/countdowns_v1';
-const countdownList = createStoredList(AsyncStorage, STORAGE_KEY, salvageCountdowns);
 type TimeField = 'hour' | 'minute';
 const timeOrder: readonly TimeField[] = ['hour', 'minute'];
 const kindNames: Record<CountdownKind, [string, string]> = {
@@ -255,7 +253,7 @@ export default function CountdownScreen({
   useEffect(() => {
     if (Platform.OS !== 'web' || !loaded || loadError) return;
     const follow = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY || busy.current) return;
+      if (event.key !== COUNTDOWNS_KEY || busy.current) return;
       void countdownList.changed().then((next) => { if (next) setEvents(next); }, () => undefined);
     };
     window.addEventListener('storage', follow);

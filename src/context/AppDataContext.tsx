@@ -18,6 +18,7 @@ import {
   loadFocusHistory,
   type FocusHistoryMap,
 } from '@/storage/focusHistoryStorage';
+import { COUNTDOWNS_KEY } from '@/storage/countdownStorage';
 import { CORRUPT_BACKUP_SUFFIX } from '@/storage/guardedJson';
 import { loadSessionLog, type FocusSessionLogEntry } from '@/storage/sessionLogStorage';
 import { timerStorage } from '@/storage/timerStorage';
@@ -37,6 +38,8 @@ import {
   type TodoSchedule,
   type TodoSubtask,
 } from '@/types/todo';
+import { createBackup } from '@/utils/backup';
+import { salvageCountdowns } from '@/utils/countdown';
 import {
   triggerImpactHaptic,
   triggerSelectHaptic,
@@ -110,7 +113,7 @@ interface AppDataContextValue {
   deleteTodo: (id: string) => Promise<boolean>;
   clearCompleted: () => Promise<boolean>;
   undoLastDelete: () => void;
-  exportBackupJson: () => string;
+  exportBackupJson: () => Promise<string>;
 
   // Toast & Settings modal (the toast itself lives in ToastStateContext)
   showToast: (message: string, canUndo?: boolean) => void;
@@ -956,21 +959,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     void triggerSelectHaptic(hapticsEnabled);
   }, [completedSessionPrompt, timerReady, setRemainingSeconds]);
 
-  const exportBackupJson = useCallback(() => {
+  const exportBackupJson = useCallback(async () => {
     if (!todosReady.current) throw new Error('Task storage is not available');
-    return JSON.stringify(
-      {
-        app: 'Butino',
-        version: '1.0',
-        exportedAt: new Date().toISOString(),
-        todos,
-        dailyStats,
-        focusHistory,
-        sessionLog,
-      },
-      null,
-      2
-    );
+    const countdowns = salvageCountdowns(await AsyncStorage.getItem(COUNTDOWNS_KEY))?.items ?? [];
+    return createBackup({ todos, countdowns, dailyStats, focusHistory, sessionLog });
   }, [todos, dailyStats, focusHistory, sessionLog]);
 
   const stats = useMemo(() => computeMemoryStats(todos), [todos]);
