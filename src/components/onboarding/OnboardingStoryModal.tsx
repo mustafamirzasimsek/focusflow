@@ -25,7 +25,10 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { MemoryCardIcon, ThemeConsoleIcon, TimerPixelIcon } from '@/components/icons/RetroIcons';
+import { keepTabInside } from '@/components/onboarding/dialogKeys';
+import { FirstFocusPage } from '@/components/onboarding/FirstFocusPage';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
+import { MascotOrbit } from '@/components/onboarding/MascotOrbit';
 import { getOnboardingScenes, type OnboardingScene } from '@/components/onboarding/onboardingData';
 import { SceneVisuals } from '@/components/onboarding/SceneVisuals';
 import { StoryProgressBar } from '@/components/onboarding/StoryProgressBar';
@@ -105,16 +108,9 @@ function LaunchFinale({ scene, compact, finishing }: { scene: OnboardingScene; c
   const { palette } = useAppTheme();
   const { t } = useI18n();
   const mascotName = useMascotName();
-  const size = compact ? 152 : 190;
   return (
     <View style={styles.finaleLayout}>
-      <View accessible accessibilityRole="image" accessibilityLabel={withMascotName(scene.mascotAccessibilityLabel, mascotName)}
-        style={[styles.finaleOrbit, { width: size, height: size, borderRadius: size / 2, borderColor: palette.borderSubtle }]}>
-        <View style={[styles.finaleHalo, { backgroundColor: palette.brand.primarySoft, borderColor: palette.borderSubtle, borderRadius: size / 2 }]} />
-        <View style={[styles.finalePixel, styles.finalePixelTop, { backgroundColor: palette.brand.primary }]} />
-        <View style={[styles.finalePixel, styles.finalePixelBottom, { backgroundColor: palette.brand.primary }]} />
-        <MascotAvatar scene="launch" size={compact ? 98 : 124} celebrating={finishing} />
-      </View>
+      <MascotOrbit label={withMascotName(scene.mascotAccessibilityLabel, mascotName)} size={compact ? 152 : 190} mascot={compact ? 98 : 124} celebrating={finishing} />
 
       <View style={styles.finaleCopy}>
         <Text style={[styles.eyebrow, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{scene.eyebrow}</Text>
@@ -192,20 +188,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
         else skipOnboarding();
         return;
       }
-      if (event.key !== 'Tab') return;
-      const root = storyRoot.current as unknown as HTMLElement | null;
-      if (!root) return;
-      const controls = Array.from(root.querySelectorAll<HTMLElement>(
-        'button, a[href], [tabindex="0"]'
-      )).filter((control) => control.tabIndex >= 0 && control.getClientRects().length > 0
-        && !control.hasAttribute('disabled') && control.getAttribute('aria-disabled') !== 'true');
-      const active = document.activeElement;
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      if (!first || !last || !root.contains(active) || (event.shiftKey ? active === first || active === root : active === last)) {
-        event.preventDefault();
-        (event.shiftKey ? last ?? root : first ?? root).focus({ preventScroll: true });
-      }
+      if (event.key === 'Tab') keepTabInside(storyRoot.current as unknown as HTMLElement | null, event);
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
@@ -701,8 +684,8 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
 }
 
 /**
- * Butino tam ekran, maskot rehberli etkileşimli tanıtım hikayesi.
- * `OnboardingContext` üzerinden otomatik veya geliştirici önizlemesiyle açılır.
+ * Rehberin tek kapısı: ilk açılışta tek sayfa ("İlk işin ne?"), Ayarlar'dan dört sayfalık tanıtım ya da kısa tur.
+ * Hangisinin açılacağını `OnboardingContext` söyler.
  */
 export function OnboardingStoryModal() {
   const { isVisible, flow, guidedInitialStage, previewNonce, initialSceneIndex } = useOnboarding();
@@ -712,6 +695,7 @@ export function OnboardingStoryModal() {
   }
 
   if (flow === 'tour') return <GuidedTour key={previewNonce} initialStage={guidedInitialStage} />;
+  if (flow === 'first') return <FirstFocusPage />;
 
   return (
     <OnboardingStoryContent
@@ -815,28 +799,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 20,
   },
-  finaleOrbit: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  finaleHalo: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    bottom: 12,
-    left: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  finalePixel: {
-    position: 'absolute',
-    width: 7,
-    height: 7,
-    borderRadius: 1,
-    transform: [{ rotate: '45deg' }],
-  },
-  finalePixelTop: { right: 23, top: 23 },
-  finalePixelBottom: { left: 23, bottom: 23, opacity: 0.55 },
   finaleCopy: { alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   finaleTitle: { fontSize: 34, lineHeight: 39, letterSpacing: -0.85, textAlign: 'center', maxWidth: 360 },
   finaleTitleCompact: { fontSize: 28, lineHeight: 33, letterSpacing: -0.65 },
