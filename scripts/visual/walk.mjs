@@ -98,4 +98,13 @@ export default async (scene) => {
       for (let i = 0; i < 5; i++) { await p.still(`ilk-${id}-${i}`); await p.drag(320, 520, 80, 520, { ms: 220 }); await p.sleep(850); }
     });
   }
+  // Deneme sayfası uygulamayı bir çerçevede açar: kayıt alanı açıkken ve kapalıyken.
+  await plain('e-cerceve', { frame: true, theme: 'ultra-liquid' }, async (p, go) => {
+    say('frame', await p.js(`location.pathname+' top='+(window===top)+' sw='+('serviceWorker' in navigator)`)); await p.still('cerceve-liste');
+    await go('Akşam yürüyüşü', 700); await go(tabs.focus, 1500); await go('Sayacı başlat', 1400); await p.still('cerceve-odak'); await go(tabs.count, 700); await go(tabs.me, 900); await p.still('cerceve-profil');
+  });
+  await plain('e-cerceve-kapali', { frame: 'opaque', first: true, ready: 'Butino tanıtımı' }, async (p, go) => {
+    say('frame-closed', await p.js(`(()=>{try{return 'store '+localStorage.length}catch(e){return e.name}})()`)); await p.still('cerceve-kapali-ilk');
+    await go('Atla', 900); await p.still('cerceve-kapali-liste'); await go(tabs.focus, 1500); await go('Sayacı başlat', 1200); await p.still('cerceve-kapali-odak');
+  });
 };

@@ -15,7 +15,8 @@ createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, HOST).pathname));
   if (path === '/__frame') {
     res.writeHead(200, { 'content-type': 'text/html' });
-    return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#fff}iframe{display:block;border:0;width:100vw;height:100vh}</style><iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals" src="/"></iframe>');
+    const same = new URL(req.url, HOST).searchParams.has('opaque') ? '' : 'allow-same-origin ';
+    return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#fff}iframe{display:block;border:0;width:100vw;height:100vh}</style><iframe sandbox="allow-scripts ' + same + 'allow-forms allow-popups allow-modals" src="/"></iframe>');
   }
   for (const file of [join(dist, path), join(dist, 'index.html')]) {
     try {
@@ -29,7 +30,7 @@ createServer(async (req, res) => {
 
 const chrome = spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', '--no-sandbox', '--hide-scrollbars', '--mute-audio',
   '--remote-debugging-port=9333', '--user-data-dir=/tmp/visual-profile', '--host-resolver-rules=MAP butino.test 127.0.0.1',
-  '--force-color-profile=srgb', 'about:blank'], { stdio: 'ignore' });
+  '--force-color-profile=srgb', '--disable-features=IsolateSandboxedIframes', 'about:blank'], { stdio: 'ignore' });
 let version;
 for (let i = 0; i < 60 && !version; i++) { await sleep(250); version = await fetch('http://127.0.0.1:9333/json/version').then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(version.webSocketDebuggerUrl);
@@ -121,8 +122,8 @@ async function scene(name, options, run) {
   await cdp('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Istanbul' });
   if (options.throttle) await cdp('Emulation.setCPUThrottlingRate', { rate: options.throttle });
   if (options.reduced) await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: EARS + (options.slow ? slowClock(options.slow) : '') + seed(options) });
-  await cdp('Page.navigate', { url: HOST + (options.frame ? '/__frame' : options.path ?? '/') });
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: EARS + (options.slow ? slowClock(options.slow) : '') + (options.frame === 'opaque' ? `try{${seed(options)}}catch{}` : seed(options)) });
+  await cdp('Page.navigate', { url: HOST + (options.frame ? '/__frame' + (options.frame === 'opaque' ? '?opaque' : '') : options.path ?? '/') });
   const js = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, ...(options.frame && inner ? { contextId: inner } : {}) }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'eval'); return r.result.value; };
   const find = (label, nth = 0) => js(`(()=>{const L=${JSON.stringify(label)};const ok=e=>{if(e.closest('[inert],[aria-hidden=true]'))return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left<${W}&&r.right>0};
     const q=[...document.querySelectorAll('[aria-label]')].filter(e=>e.getAttribute('aria-label').startsWith(L)&&ok(e));

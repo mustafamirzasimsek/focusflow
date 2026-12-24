@@ -4,7 +4,7 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.0] - 2026-12-23
+## [2.1.0] - 2026-12-24
 
 ### Türkçe
 
@@ -16,7 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Geri sarma:** Sıfırla’ya basınca kadran, rakamlar ve kol geriye doğru kurulur. “Sıfırlansın mı?” sorusu ekranın kendi satırında görünür.
 - **Kadran geldiği yere döner:** Bitiş penceresi kapanınca dolu kadran sayacın yerine uçar ve mola oradan başlar. Pomodoro ile Kronometre arasında geçince kadran kaybolmaz, yeni yerine kayar.
 - **Fikir listeye uçar:** Odaktayken yakalanan fikir küçük bir fiş olup Liste sekmesine düşer.
-- **Yatay telefon:** Yan yatırılmış telefonda başlık ve süzgeçler sola geçer, liste ekranın bütün yüksekliğini kullanır.
+- **Yatay telefon:** Yan yatırılmış telefonda başlık ve süzgeçler sola geçer, liste ekranın bütün yüksekliğini kullanır. Odak ekranında kadran solda, düğmeler sağda durur.
+- **Karşılama sayfaları:** Sayfalar parmağınla birlikte kayar, bıraktığın yönde yerine oturur.
 - **Gece moduna geçiş düzeldi:** Tema değişirken bazı tarayıcılarda bir an görünen beyaz kartlar ve kaybolan yazılar artık yok; yeni tema her yüzeyi boyandıktan sonra görünür. Geçiş sürerken basılan düğmeler de artık duyuluyor.
 - **Derinlik:** Bir pencere ya da alttan açılan sayfa gelince ekran geriye çekilir, sayfayı parmağınla indirirken yerine döner. Alt çubuktaki seçim iki sekme arasında uzayıp toplanır. Mat temalarda tuşlar kenarına gömülür.
 - **Tek hareket dili:** Açılan, kapanan ve yer değiştiren her şey aynı süre ve eğrileri kullanır. Hareketi azaltma tercihi hepsinde geçerlidir.
@@ -53,7 +54,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Rewind:** Reset winds the dial, the digits and the knob back. The question “Reset?” appears in the display’s own line.
 - **The dial returns home:** When the finish window closes, the full dial flies back to the timer and the break starts there. Switching between Pomodoro and Stopwatch glides the dial to its new place.
 - **Ideas fly to the list:** An idea captured while focusing becomes a small slip and drops into the List tab.
-- **Phone on its side:** In landscape the header and filters move to the left and the list uses the full height.
+- **Phone on its side:** In landscape the header and filters move to the left and the list uses the full height. On the Focus screen the dial sits on the left and the controls on the right.
+- **Welcome pages:** The pages move with your finger and settle in the direction you let go.
 - **Night mode change fixed:** White cards and missing text that some browsers showed for a moment while the theme changed are gone; the new theme appears only after every surface is painted. Taps made during the change are heard too.
 - **Depth:** The screen steps back when a window or bottom sheet opens and returns as you pull the sheet down. The dock selection stretches between two tabs. Keys sink into their edge in matte themes.
 - **One motion language:** Everything that opens, closes or moves shares the same durations and curves. The reduced motion preference applies to all of it.

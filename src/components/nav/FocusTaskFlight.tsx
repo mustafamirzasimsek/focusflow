@@ -59,7 +59,7 @@ export function FocusTaskFlight({ title, tint, source, destination, copy, onDone
     return () => cancelAnimation(progress);
   }, [destination, onDone, progress]);
   const details = useSharedValue(1);
-  const detailBox = useRef<View>(null);
+  const detailBox = useRef<React.ComponentRef<typeof Animated.View>>(null);
   useLayoutEffect(() => {
     const box: unknown = detailBox.current;
     if (copy && box instanceof HTMLElement) box.replaceChildren(copy);
