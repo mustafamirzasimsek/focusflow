@@ -1,0 +1,77 @@
+name: Research check (temporary, research branch)
+
+on:
+  push:
+    branches: ['claude/butino-arastirma-iyilestirme-qx047e']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: research-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    if: ${{ !contains(github.event.head_commit.message, '[no-checks]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Typecheck, lint, tests and native bundle
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+        run: |
+          set +e
+          npm ci > /tmp/i.txt 2>&1; echo "RESULT install=$?"; tail -5 /tmp/i.txt
+          (npx tsc --noEmit > /tmp/tsc.txt 2>&1; echo "RESULT tsc=$?" >> /tmp/tsc.txt) &
+          (npx eslint . --ignore-pattern 'scripts/bench/**' --max-warnings=0 > /tmp/eslint.txt 2>&1; echo "RESULT eslint=$?" >> /tmp/eslint.txt) &
+          (npm test > /tmp/tests.txt 2>&1; echo "RESULT tests=$?" >> /tmp/tests.txt) &
+          (npm audit --audit-level=high > /tmp/audit.txt 2>&1; echo "RESULT audit=$?" >> /tmp/audit.txt) &
+          wait
+          tail -60 /tmp/tsc.txt; tail -60 /tmp/eslint.txt; tail -12 /tmp/audit.txt
+          grep -E '^(not ok|# (tests|pass|fail)|RESULT)' /tmp/tests.txt; grep -A30 '^not ok' /tmp/tests.txt | head -150
+          npx expo export --platform android --platform ios --output-dir /tmp/native > /tmp/n.txt 2>&1; echo "RESULT native-bundle=$?"; tail -12 /tmp/n.txt
+          exit 0
+
+  bench:
+    if: contains(github.event.head_commit.message, '[bench')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build the way the public deploy does
+        env:
+          GITHUB_PAGES: 'true'
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set +e
+          build() { # name
+            npm ci > /tmp/i-$1.txt 2>&1 || tail -20 /tmp/i-$1.txt
+            rm -rf .expo; EXPO_ATLAS=true npx expo export --clear --platform web --output-dir /tmp/$1 > /tmp/e-$1.txt 2>&1 || tail -40 /tmp/e-$1.txt
+            node scripts/harden-public-web.mjs /tmp/$1/index.html && node scripts/add-home-screen-icon.mjs /tmp/$1 && node scripts/prepare-public-offline.mjs github-pages /tmp/$1 && cp /tmp/$1/index.html /tmp/$1/404.html
+            node /tmp/bench/size.mjs /tmp/$1 .expo/atlas.jsonl $1
+          }
+          cp -r scripts/bench /tmp/bench
+          build after
+          case "$MESSAGE" in *'[bench-both]'*)
+            git stash -u -q 2>/dev/null; git checkout -q fdea5c6 && build before; git checkout -q -;; esac
+          exit 0
+      - name: Measure
+        timeout-minutes: 14
+        run: node /tmp/bench/bench.mjs || echo "RESULT bench failed"
