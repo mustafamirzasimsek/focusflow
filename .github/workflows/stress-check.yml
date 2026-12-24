@@ -43,9 +43,9 @@ jobs:
       matrix:
         include:
           - { set: scenes2, part: 'dial-flick|dial-typed' }
-          - { set: scenes2, part: 'blocked|dial-ha' }
+          - { set: scenes2, part: 'finish' }
           - { set: scenes2, part: 'lock-' }
-          - { set: scenes2, part: 'add-|sound-after' }
+          - { set: scenes2, part: 'dial-held|add-while' }
     steps:
       - uses: actions/checkout@v4
         with:
