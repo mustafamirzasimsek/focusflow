@@ -11,7 +11,7 @@ import React, {
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CompletedSessionSummary } from '@/components/pomodoro/FocusCompleteModal';
-import type { ToastState } from '@/components/ui/SaveToast';
+import type { ToastAction, ToastState } from '@/components/ui/SaveToast';
 import { translateText } from '@/i18n/core';
 import {
   computeStreakDays,
@@ -49,20 +49,24 @@ import {
   advancePomodoroCheckpoint,
   clampCustomMinutes,
   computeRemainingSeconds,
+  elapsedFocusMinutes,
   followClock,
   getLocalDateKey,
   msUntilNextLocalMidnight,
+  msUntilNextSecond,
   pauseDeadline,
   resumeDeadline,
   rollDailyStatsToToday,
   getNextPomodoroPhase,
   getPhaseDurationSeconds,
   restorePomodoroTimer,
+  skipPomodoroPhase,
   withPhaseMinutes,
   type PomodoroTimerSnapshot,
 } from '@/utils/pomodoroHelpers';
 import { announceArrival, type Arrival } from '@/utils/arrivals';
-import { feel } from '@/utils/feel';
+import { contactMs, feel } from '@/utils/feel';
+import { withResumeNote } from '@/utils/finishWindow';
 import { playSoundEffect, playWebPomodoroAlarm } from '@/utils/soundEffects';
 import {
   primeWebPomodoroNotification, showWebPomodoroNotification,
@@ -71,7 +75,8 @@ import { formatPomodoroTabTitle, isRecentPomodoroDeadline } from '@/utils/pomodo
 import { createPomodoroDisplayClock } from '@/utils/pomodoroDisplayClock';
 import { pomodoroCompletionId, NATIVE_POMODORO_KEY } from '@/utils/pomodoroCheckpoint';
 import { createFocusJournal } from '@/utils/focusJournal';
-import { markPomodoroTodo, readPendingReceipts, type NativePomodoroReceipt } from '@/utils/pomodoroReceipt';
+import { createFocusReceipt, markPomodoroTodo, readPendingReceipts, type NativePomodoroReceipt } from '@/utils/pomodoroReceipt';
+import { shortTitle, toastMs } from '@/utils/toastLayout';
 import {
   arrivedSchedule,
   computeMemoryStats,
@@ -121,7 +126,8 @@ interface AppDataContextValue {
   exportBackupJson: () => Promise<string>;
 
   // Toast & Settings modal (the toast itself lives in ToastStateContext)
-  showToast: (message: string, canUndo?: boolean) => void;
+  /** `button`: `true` silinenleri geri alır, `ToastAction` kendi işini yapar. Düğmeli bildirim daha uzun kalır. */
+  showToast: (message: string, button?: boolean | ToastAction) => void;
   showPassiveToast: (message: string) => void;
   settingsOpen: boolean;
   openSettings: () => void;
@@ -145,18 +151,25 @@ interface AppDataContextValue {
   completedSessionPrompt: CompletedSessionSummary | null;
   dismissCompletedSessionPrompt: () => void;
   startBreakFromPrompt: () => void;
+  /** Bitiş penceresi kapanırken bir kez: süre dolduktan sonra eklenen dakikalar ve "nerede kaldın" yazısı. */
+  keepFromPrompt: (extraMinutes: number, resumeNote: string) => void;
   hasActiveTimerProgress: boolean;
   startOrPause: () => void;
+  /** Bu dördü yarım kalan odağı bırakır; tam bir dakikası varsa bildirim onu kaydetmeyi önerir. */
   resetTimer: () => void;
-  skipPhase: () => void;
   selectPhase: (phase: PomodoroPhase) => void;
   selectPreset: (preset: PomodoroPreset, quiet?: boolean) => void;
   /** `quiet`: süre zaten ekranda çevrilerek kuruldu, ayrıca bildirim gösterilmez. */
   setCustomPhaseDuration: (minutes: number, quiet?: boolean) => void;
+  /** Sonraki aşamaya geçer; odağın tam dakikaları kaydedilir. Geçilemediyse `false`. */
+  skipPhase: () => boolean;
   logManualFocusMinutes: (minutes: number) => boolean;
   setFocusedTodoId: (id: string | null) => void;
+  /** Listeden odağa gönderilen görev. Süren bir odak varsa bütünü bu göreve yazılır; bildirim söyler ve geri alır. */
+  switchFocusTask: (id: string) => void;
 }
 
+const PLATFORM = Platform.OS === 'web' ? 'web' : 'native';
 const TIMER_STORAGE_KEY = Platform.OS === 'web' ? '@butino/pomodoro_timer_v1' : NATIVE_POMODORO_KEY;
 // Account authentication does not grant permission to transfer app data.
 export const appDataSyncEnabled: boolean = false;
@@ -442,14 +455,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setToast({ id: Date.now(), message: pending });
-    toastTimerRef.current = setTimeout(advanceToast, 3200);
+    toastTimerRef.current = setTimeout(advanceToast, toastMs(false));
   }, [undoLog]);
 
-  const showToast = useCallback((message: string, canUndo = false) => {
+  const showToast = useCallback((message: string, button: boolean | ToastAction = false) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    if (!canUndo) undoLog.clear(); // Its button is gone from the screen.
-    setToast({ id: Date.now(), message, canUndo });
-    toastTimerRef.current = setTimeout(finishToast, 3200);
+    if (button !== true) undoLog.clear(); // Its button is gone from the screen.
+    setToast({ id: Date.now(), message, ...(typeof button === 'object' ? { action: button } : { canUndo: button }) });
+    toastTimerRef.current = setTimeout(finishToast, toastMs(button !== false));
   }, [finishToast, undoLog]);
 
   const showPassiveToast = useCallback((message: string) => {
@@ -602,13 +615,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [commitTodos, finishToast, settings, showToast, undoLog]);
 
   // --- Pomodoro Completion & Tick ---
+  /** Sayacı yeni aşamanın başında durdurur. Aynı anda gelen ikinci dokunuş da eski aşamayı görmez. */
+  const enterPhase = useCallback((nextPhase: PomodoroPhase, nextCycleCount: number) => {
+    const { preset: curPreset, customPhaseDurations: curCustomDurations } = latestRef.current;
+    latestRef.current = { ...latestRef.current, phase: nextPhase, cycleCount: nextCycleCount };
+    endTimestampRef.current = null;
+    setIsRunning(false);
+    setPhase(nextPhase);
+    setCycleCount(nextCycleCount);
+    setRemainingSeconds(getPhaseDurationSeconds(nextPhase, curPreset, curCustomDurations[nextPhase]));
+  }, [setRemainingSeconds]);
+
   const applyPhaseCompletion = useCallback(
-    (awardProgress: boolean, expectedDeadline?: number, receipt?: NativePomodoroReceipt | null) => {
+    (expectedDeadline: number, receipt?: NativePomodoroReceipt) => {
       // A foreground event and the timer tick can observe the same deadline.
       // Claim this active run before writing any of its completion records.
-      if (awardProgress && (expectedDeadline === undefined || endTimestampRef.current !== expectedDeadline)) {
-        return;
-      }
+      if (endTimestampRef.current !== expectedDeadline) return;
       const {
         todos: curTodos,
         phase: curPhase,
@@ -620,19 +642,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         soundEnabled,
       } = latestRef.current;
 
-      endTimestampRef.current = null;
-      setIsRunning(false);
-
       const { nextPhase, nextCycleCount } = getNextPomodoroPhase(curPhase, curCycle);
-      const nextPhaseSeconds = getPhaseDurationSeconds(
-        nextPhase,
-        curPreset,
-        curCustomDurations[nextPhase] ?? null
-      );
 
-      if (awardProgress && (curPhase !== 'odak' || receipt)) {
+      if (curPhase !== 'odak' || receipt) {
         void triggerSuccessHaptic(hapticsEnabled);
-        if (Platform.OS !== 'web' && expectedDeadline !== undefined && Date.now() - expectedDeadline < 2000) {
+        if (Platform.OS !== 'web' && Date.now() - expectedDeadline < 2000) {
           void playSoundEffect(curPhase === 'odak' ? 'pomodoroDone' : 'breakDone', soundEnabled);
         }
 
@@ -643,32 +657,31 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             totalMinutes: prev.totalMinutes + receipt.minutes,
           }));
           const linkedTodo = curTodos.find((t) => t.id === receipt.taskId);
+          const breakSeconds = getPhaseDurationSeconds(nextPhase, curPreset, curCustomDurations[nextPhase]);
           setCompletedSessionPrompt({
             minutes: receipt.minutes,
+            endedAt: receipt.completedAt,
             completedPhase: 'odak',
             nextPhase: nextPhase === 'uzun_mola' ? 'uzun_mola' : 'kisa_mola',
-            nextBreakMinutes: Math.max(1, Math.round(nextPhaseSeconds / 60)),
+            nextBreakMinutes: Math.max(1, Math.round(breakSeconds / 60)),
             todoId: receipt.taskId,
             todoTitle: receipt.todoTitle,
             todoAlreadyCompleted: Boolean(linkedTodo?.completed),
+            resumeNote: linkedTodo?.resumeNote ?? '',
             streakDays: computeStreakDays(history, getLocalDateKey()),
           });
         }
-      } else if (!awardProgress) {
-        void triggerSelectHaptic(hapticsEnabled);
       }
 
-      setPhase(nextPhase);
-      setCycleCount(nextCycleCount);
-      setRemainingSeconds(nextPhaseSeconds);
+      enterPhase(nextPhase, nextCycleCount);
 
       // The focus summary is already the visible acknowledgement. Keep the
       // lighter toast only for a finished break.
-      if (awardProgress && curPhase !== 'odak') {
+      if (curPhase !== 'odak') {
         showToast(translateText(curLang, 'Mola bitti', 'Break finished'));
       }
     },
-    [showFocusRecords, showToast, setRemainingSeconds]
+    [enterPhase, showFocusRecords, showToast]
   );
 
   /** Finished sessions show at once; the device catches up here, now or on a later try. */
@@ -679,25 +692,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     });
   }, [showFocusRecords]);
 
-  const completeCurrentPhase = useCallback((awardProgress: boolean, deadline?: number) => {
-    if (!timerReady) return;
-    if (!awardProgress) {
-      applyPhaseCompletion(false);
-      return;
-    }
-    if (!focusRecordsReady || todosLoading || deadline === undefined || endTimestampRef.current !== deadline) return;
+  const completeCurrentPhase = useCallback((deadline: number) => {
+    if (!timerReady || !focusRecordsReady || todosLoading || endTimestampRef.current !== deadline) return;
     const { phase: currentPhase, cycleCount: cycle, preset: currentPreset, customPhaseDurations: durations, focusedTodoId: task } = latestRef.current;
-    const id = pomodoroCompletionId(deadline, Platform.OS === 'web' ? 'web' : 'native');
-    if (currentPhase !== 'odak' || journal.knows(id)) {
-      applyPhaseCompletion(true, deadline);
+    if (currentPhase !== 'odak' || journal.knows(pomodoroCompletionId(deadline, PLATFORM))) {
+      applyPhaseCompletion(deadline);
       return;
     }
-    const receipt: NativePomodoroReceipt = {
-      id, completedAt: deadline, dateKey: getLocalDateKey(new Date(deadline)),
+    const receipt = createFocusReceipt({
+      platform: PLATFORM,
+      completedAt: deadline,
       minutes: durations.odak ?? currentPreset.focusMinutes,
       taskId: task,
-      todoTitle: latestRef.current.todos.find((item) => item.id === task)?.title ?? null,
-    };
+      todos: latestRef.current.todos,
+    });
     settleSessions(journal.record(receipt, advancePomodoroCheckpoint({
       phase: currentPhase,
       presetId: currentPreset.id,
@@ -707,8 +715,69 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       endTimestamp: deadline,
       pausedSeconds: null,
     }, currentPreset)));
-    applyPhaseCompletion(true, deadline, receipt);
+    applyPhaseCompletion(deadline, receipt);
   }, [applyPhaseCompletion, focusRecordsReady, journal, settleSessions, timerReady, todosLoading]);
+
+  /** Süre dolmuşsa dokunuşun istediği değil, turun kendi bitişi geçerlidir. */
+  const finishIfDue = useCallback((): boolean => {
+    const deadline = endTimestampRef.current;
+    if (deadline === null || computeRemainingSeconds(deadline) > 0) return false;
+    completeCurrentPhase(deadline);
+    return true;
+  }, [completeCurrentPhase]);
+
+  // --- Yarıda bırakılan odağın dakikaları ---
+  /** Odak şu an bırakılsa kaydedilecek dakikalar; tam bir dakika olmadıysa `null`. */
+  const earlyReceipt = useCallback((): NativePomodoroReceipt | null => {
+    const { phase: curPhase, preset: curPreset, customPhaseDurations: durations, focusedTodoId: taskId, todos: curTodos } = latestRef.current;
+    if (curPhase !== 'odak') return null;
+    const now = Date.now();
+    const deadline = endTimestampRef.current;
+    const total = getPhaseDurationSeconds('odak', curPreset, durations.odak);
+    const minutes = elapsedFocusMinutes(total, deadline === null ? displayClock.getSnapshot() : computeRemainingSeconds(deadline, now));
+    return minutes < 1 ? null : createFocusReceipt({
+      platform: PLATFORM, completedAt: now, minutes, taskId, todos: curTodos, partial: true, plannedMinutes: Math.round(total / 60),
+    });
+  }, [displayClock]);
+
+  /** Tam tur saymadan dakikaları ekler. Aynı kayıt ikinci kez gelirse hiçbir şey olmaz. */
+  const recordPartial = useCallback((receipt: NativePomodoroReceipt, next?: PomodoroTimerSnapshot): boolean => {
+    if (journal.knows(receipt.id)) return false;
+    settleSessions(journal.record(receipt, next));
+    showFocusRecords();
+    setTotalPomodoroStats((prev) => ({ ...prev, totalMinutes: prev.totalMinutes + receipt.minutes }));
+    return true;
+  }, [journal, settleSessions, showFocusRecords]);
+
+  const landingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (landingTimer.current) clearTimeout(landingTimer.current);
+  }, []);
+  /** Kadran geri kurulurken bekler; bildirim kol yerine değdiği anda çıkar. */
+  const whenDialLands = useCallback((run: () => void) => {
+    if (landingTimer.current) clearTimeout(landingTimer.current);
+    landingTimer.current = setTimeout(run, contactMs('rewind'));
+  }, []);
+
+  const sayMinutesSaved = useCallback((minutes: number) => {
+    showToast(translateText(latestRef.current.language, `${minutes} dk kaydedildi`, `${minutes} min saved`));
+  }, [showToast]);
+
+  /** Sayaç bırakıldıktan sonra çalışılan dakikalar hemen yok olmaz: bildirim onları kaydetmeyi önerir. */
+  const offerMinutes = useCallback((receipt: NativePomodoroReceipt | null) => {
+    if (!receipt || !focusRecordsReady) return;
+    whenDialLands(() => {
+      const { language } = latestRef.current;
+      showToast(translateText(language, `${receipt.minutes} dk çalıştın`, `You focused ${receipt.minutes} min`), {
+        label: translateText(language, 'Kaydet', 'Save'),
+        run: () => {
+          if (!recordPartial(receipt)) return;
+          feel('stamp', latestRef.current);
+          sayMinutesSaved(receipt.minutes);
+        },
+      });
+    });
+  }, [focusRecordsReady, recordPartial, sayMinutesSaved, showToast, whenDialLands]);
 
   useEffect(() => {
     if (!sessionsWaiting || !timerReady || !focusRecordsReady || todosLoading) return;
@@ -744,7 +813,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (!isRunning || !timerReady || !focusRecordsReady || todosLoading) return;
 
     let seenAt = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const syncTick = () => {
+      clearTimeout(timer);
       if (!endTimestampRef.current) return;
       const now = Date.now();
       const target = followClock(endTimestampRef.current, seenAt, now);
@@ -776,14 +847,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             void playWebPomodoroAlarm(cue, soundEnabled);
           }
         }
-        completeCurrentPhase(true, target);
+        completeCurrentPhase(target);
       } else {
         displayClock.publish(nextRemaining);
       }
+      // The finish claims its deadline. Until then wake once per second, exactly when the digits change.
+      if (endTimestampRef.current !== null) timer = setTimeout(syncTick, msUntilNextSecond(endTimestampRef.current, Date.now()));
     };
 
     syncTick();
-    const interval = setInterval(syncTick, 250);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         syncTick();
@@ -799,7 +871,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       window.addEventListener('pageshow', handleWebResume);
     }
     return () => {
-      clearInterval(interval);
+      clearTimeout(timer);
       subscription.remove();
       if (isBrowser) {
         document.removeEventListener('visibilitychange', handleWebResume);
@@ -816,7 +888,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (isRunning && deadline === null) return;
     const now = Date.now();
     if (isRunning && deadline !== null && computeRemainingSeconds(deadline, now) === 0) {
-      completeCurrentPhase(true, deadline);
+      completeCurrentPhase(deadline);
       return;
     }
 
@@ -872,7 +944,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [commitTodos, isRunning, settings, timerReady, setRemainingSeconds]);
 
   const resetTimer = useCallback(() => {
-    if (!timerReady) return;
+    if (!timerReady || finishIfDue()) return;
+    const left = earlyReceipt();
     // Geri sarılacak bir şey varsa kadran, rakamlar ve ses birlikte geri kurulur.
     const full = getPhaseDurationSeconds(phase, preset, customDurationMinutes);
     if (isRunning || remainingSeconds < full) feel('rewind', settings);
@@ -880,52 +953,104 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     endTimestampRef.current = null;
     setIsRunning(false);
     setRemainingSeconds(full);
-  }, [phase, preset, customDurationMinutes, isRunning, remainingSeconds, settings, timerReady, setRemainingSeconds]);
+    offerMinutes(left);
+  }, [phase, preset, customDurationMinutes, earlyReceipt, finishIfDue, isRunning, offerMinutes, remainingSeconds, settings, timerReady, setRemainingSeconds]);
 
-  const skipPhase = useCallback(() => {
-    completeCurrentPhase(false);
-  }, [completeCurrentPhase]);
+  const savedSkipAt = useRef(0);
+  const skipPhase = useCallback((): boolean => {
+    if (!timerReady || finishIfDue()) return false;
+    // Onaylayan parmak bir kez daha değerse yeni gelen mola da atlanmasın.
+    if (Math.abs(Date.now() - savedSkipAt.current) < contactMs('rewind')) return false;
+    const { phase: curPhase, preset: curPreset, customPhaseDurations: durations, cycleCount: cycle, focusedTodoId: task } = latestRef.current;
+    const next = skipPomodoroPhase(curPhase, cycle);
+    const receipt = earlyReceipt();
+    if (receipt) {
+      if (!focusRecordsReady || todosLoading) return false;
+      savedSkipAt.current = receipt.completedAt;
+      // Dakikalar ve sayacın yeni hâli tek yazıyla saklanır; arada kapanan uygulama ikisini de kaybetmez.
+      recordPartial(receipt, advancePomodoroCheckpoint({
+        phase: curPhase,
+        presetId: curPreset.id,
+        customDurations: durations,
+        cycleCount: cycle,
+        focusedTodoId: task,
+        endTimestamp: null,
+        pausedSeconds: null,
+      }, curPreset, next));
+      feel('rewind', settings);
+      whenDialLands(() => sayMinutesSaved(receipt.minutes));
+    } else {
+      void triggerSelectHaptic(settings.hapticsEnabled);
+    }
+    enterPhase(next.nextPhase, next.nextCycleCount);
+    return true;
+  }, [earlyReceipt, enterPhase, finishIfDue, focusRecordsReady, recordPartial, sayMinutesSaved, settings, timerReady, todosLoading, whenDialLands]);
 
   const selectPhase = useCallback(
     (nextPhase: PomodoroPhase) => {
-      if (!timerReady) return;
+      if (!timerReady || finishIfDue()) return;
+      const left = earlyReceipt();
       void triggerSelectHaptic(settings.hapticsEnabled);
-      endTimestampRef.current = null;
-      setIsRunning(false);
-      setPhase(nextPhase);
-      setRemainingSeconds(
-        getPhaseDurationSeconds(nextPhase, preset, customPhaseDurations[nextPhase] ?? null)
-      );
+      enterPhase(nextPhase, latestRef.current.cycleCount);
+      offerMinutes(left);
     },
-    [preset, customPhaseDurations, settings.hapticsEnabled, timerReady, setRemainingSeconds]
+    [earlyReceipt, enterPhase, finishIfDue, offerMinutes, settings.hapticsEnabled, timerReady]
   );
 
   const selectPreset = useCallback(
     (nextPreset: PomodoroPreset, quiet = false) => {
-      if (!timerReady) return;
+      if (!timerReady || finishIfDue()) return;
+      const left = earlyReceipt();
       if (!quiet) void triggerSelectHaptic(settings.hapticsEnabled);
+      latestRef.current = { ...latestRef.current, preset: nextPreset, customPhaseDurations: {} };
       endTimestampRef.current = null;
       setIsRunning(false);
       setCustomPhaseDurations({});
       setPreset(nextPreset);
       setRemainingSeconds(getPhaseDurationSeconds(phase, nextPreset));
+      offerMinutes(left);
     },
-    [phase, settings.hapticsEnabled, timerReady, setRemainingSeconds]
+    [earlyReceipt, finishIfDue, offerMinutes, phase, settings.hapticsEnabled, timerReady, setRemainingSeconds]
   );
 
   const setCustomPhaseDuration = useCallback(
     (minutes: number, quiet = false) => {
       if (!timerReady) return;
       const validMinutes = clampCustomMinutes(minutes);
-      if (validMinutes === null) return;
+      if (validMinutes === null || finishIfDue()) return;
+      const left = earlyReceipt();
       if (!quiet) void triggerSelectHaptic(settings.hapticsEnabled);
+      const durations = withPhaseMinutes(latestRef.current.customPhaseDurations, phase, validMinutes, preset);
+      latestRef.current = { ...latestRef.current, customPhaseDurations: durations };
       endTimestampRef.current = null;
       setIsRunning(false);
-      setCustomPhaseDurations((prev) => withPhaseMinutes(prev, phase, validMinutes, preset));
+      setCustomPhaseDurations(durations);
       setRemainingSeconds(validMinutes * 60);
+      offerMinutes(left);
     },
-    [phase, preset, settings.hapticsEnabled, timerReady, setRemainingSeconds]
+    [earlyReceipt, finishIfDue, offerMinutes, phase, preset, settings.hapticsEnabled, timerReady, setRemainingSeconds]
   );
+
+  const switchFocusTask = useCallback((id: string) => {
+    if (!timerReady) return;
+    const { phase: curPhase, preset: curPreset, customPhaseDurations: durations, focusedTodoId: previous, todos: curTodos, language } = latestRef.current;
+    const underWay = curPhase === 'odak' && (endTimestampRef.current !== null ||
+      displayClock.getSnapshot() < getPhaseDurationSeconds('odak', curPreset, durations.odak));
+    const title = shortTitle(curTodos.find((item) => item.id === id)?.title ?? '');
+    setFocusedTodo(id);
+    if (!underWay || previous === id || !title) return;
+    showToast(translateText(language, `Bu odak artık şu göreve yazılacak: ${title}`, `This focus now counts for: ${title}`), {
+      label: translateText(language, 'Geri Al', 'Undo'),
+      undo: true,
+      run: () => {
+        // Eski görev bu arada silindiyse odak görevsiz kalır; başka görev seçildiyse o seçime dokunulmaz.
+        const kept = latestRef.current.todos.some((item) => item.id === previous) ? previous : null;
+        setFocusedTodo((current) => current === id ? kept : current);
+        feel('restore', latestRef.current);
+        finishToast();
+      },
+    });
+  }, [displayClock, finishToast, showToast, timerReady]);
 
   const logManualFocusMinutes = useCallback(
     (minutes: number) => {
@@ -938,6 +1063,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         soundEnabled,
       } = latestRef.current;
 
+      const linkedTodo = latestRef.current.todos.find((item) => item.id === curFocusedId);
       feel('stamp', { hapticsEnabled, soundEnabled });
 
       settleSessions(journal.record({
@@ -947,7 +1073,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         dateKey: getLocalDateKey(),
         minutes: safeMinutes,
         taskId: curFocusedId,
-        todoTitle: latestRef.current.todos.find((item) => item.id === curFocusedId)?.title ?? null,
+        todoTitle: linkedTodo?.title ?? null,
+        ...(linkedTodo ? { category: linkedTodo.category } : {}),
       }));
       showFocusRecords();
       setTotalPomodoroStats((prev) => ({
@@ -970,6 +1097,24 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const dismissCompletedSessionPrompt = useCallback(() => {
     setCompletedSessionPrompt(null);
   }, []);
+
+  const keepFromPrompt = useCallback((extraMinutes: number, resumeNote: string) => {
+    if (!completedSessionPrompt) return;
+    const { endedAt, todoId } = completedSessionPrompt;
+    if (extraMinutes > 0) {
+      recordPartial(createFocusReceipt({
+        platform: PLATFORM,
+        completedAt: endedAt + extraMinutes * 60_000,
+        minutes: extraMinutes,
+        taskId: todoId,
+        todos: latestRef.current.todos,
+        partial: true,
+      }));
+    }
+    if (todoId && resumeNote !== completedSessionPrompt.resumeNote) {
+      void commitTodos((prev) => withResumeNote(prev, todoId, resumeNote));
+    }
+  }, [commitTodos, completedSessionPrompt, recordPartial]);
 
   const startBreakFromPrompt = useCallback(() => {
     if (!timerReady || !completedSessionPrompt || endTimestampRef.current !== null) return;
@@ -1052,6 +1197,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       completedSessionPrompt,
       dismissCompletedSessionPrompt,
       startBreakFromPrompt,
+      keepFromPrompt,
       hasActiveTimerProgress,
       startOrPause,
       resetTimer,
@@ -1061,6 +1207,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setCustomPhaseDuration,
       logManualFocusMinutes,
       setFocusedTodoId,
+      switchFocusTask,
     }),
     [
       todos,
@@ -1101,6 +1248,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       completedSessionPrompt,
       dismissCompletedSessionPrompt,
       startBreakFromPrompt,
+      keepFromPrompt,
       hasActiveTimerProgress,
       startOrPause,
       resetTimer,
@@ -1110,6 +1258,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setCustomPhaseDuration,
       logManualFocusMinutes,
       setFocusedTodoId,
+      switchFocusTask,
     ]
   );
 

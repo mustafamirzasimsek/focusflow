@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import {
   CheckPixelIcon,
@@ -20,6 +20,7 @@ import { timerStorage } from '@/storage/timerStorage';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
+import { darken } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
@@ -30,6 +31,7 @@ import { useMotionPreference } from '@/theme/motion';
 import { isUltraTheme } from '@/types/todo';
 import { moveEase, REWIND_MS } from '@/utils/dialTurn';
 import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
 import { followClock } from '@/utils/pomodoroHelpers';
 import {
   elapsedMsToFocusMinutes,
@@ -58,6 +60,8 @@ export interface StopwatchPanelProps {
 const STOPWATCH_KEY = '@butino/stopwatch_v1';
 const STOPWATCH_TICK_MS = 50;
 const DIAL_SWEEP_MS = 60_000;
+/** Bir dakikayı bulan ölçüm tek dokunuşla silinmez. */
+const RESET_ASKS_FROM_MS = 60_000;
 
 /** Süre saniyede yirmi kez yenilenir; biten turların satırları yeniden çizilmez. */
 const LapRow = React.memo(function LapRow({ id, splitMs, totalMs, divided, mark }: {
@@ -227,14 +231,29 @@ export function StopwatchPanel({
     };
   }, [change, displayActive, isRunning]);
 
+  // Soru, Pomodoro'da olduğu gibi kadranın kendi satırında sorulur; başlatınca ya da kaydedince kalkar.
+  const [resetArmed, setResetArmed] = useState(false);
+  const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const armReset = useCallback((armed: boolean) => {
+    if (armTimer.current) clearTimeout(armTimer.current);
+    armTimer.current = armed ? setTimeout(() => setResetArmed(false), 3500) : null;
+    setResetArmed(armed);
+  }, []);
+  useEffect(() => () => {
+    if (armTimer.current) clearTimeout(armTimer.current);
+  }, []);
+  const resetConfirming = resetArmed && !isRunning && elapsedMs >= RESET_ASKS_FROM_MS && rewindingFrom === null;
+  const resetQuestion = t('Ölçülen süre silinecek. Sıfırlamak için tekrar dokun.', 'The measured time will be cleared. Tap again to reset.');
+
   const handleToggleRun = useCallback(() => {
+    armReset(false);
     // Geri sarılırken yeniden başlatılırsa sıfırdan başlar.
     setRewindingFrom(null);
     const now = Date.now();
     const begun = stopwatchElapsedMs(watchRef.current, now) > 0;
     feel(isRunning ? 'pause' : begun ? 'resume' : isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
     change((isRunning ? pauseStopwatch : startStopwatch)(watchRef.current, now), now);
-  }, [change, isRunning, settings]);
+  }, [armReset, change, isRunning, settings]);
 
   const handleRecordLap = useCallback(() => {
     if (!isRunning) return;
@@ -245,9 +264,16 @@ export function StopwatchPanel({
 
   const handleReset = useCallback(() => {
     const from = stopwatchElapsedMs(watchRef.current, Date.now());
+    if (from >= RESET_ASKS_FROM_MS && !resetConfirming) {
+      void triggerSelectHaptic(settings.hapticsEnabled);
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(resetQuestion);
+      armReset(true);
+      return;
+    }
+    armReset(false);
     if (from > 0) feel('rewind', settings);
     clear(from);
-  }, [clear, settings]);
+  }, [armReset, clear, resetConfirming, resetQuestion, settings]);
 
   const saveableMinutes = elapsedMsToFocusMinutes(elapsedMs);
 
@@ -255,8 +281,9 @@ export function StopwatchPanel({
     const total = stopwatchElapsedMs(watchRef.current, Date.now());
     const minutes = elapsedMsToFocusMinutes(total);
     if (minutes <= 0 || !onSaveFocusMinutes(minutes)) return;
+    armReset(false);
     clear(total);
-  }, [clear, onSaveFocusMinutes]);
+  }, [armReset, clear, onSaveFocusMinutes]);
 
   // Tablo kapanırken satırları yerinde kalsın diye son turlar tutulur.
   const [shownLaps, setShownLaps] = useState(laps);
@@ -368,12 +395,15 @@ export function StopwatchPanel({
   const sweepRatio = (elapsedMs % DIAL_SWEEP_MS) / DIAL_SWEEP_MS;
   const held = !isRunning && elapsedMs > 0 && rewindingFrom === null;
 
-  const statusText = isRunning
+  const statusText = resetConfirming
+    ? t('Sıfırlansın mı?', 'Reset?')
+    : isRunning
     ? t('Ölçülüyor', 'Running')
     : held
     ? t('Duraklatıldı', 'Paused')
     : t('Hazır', 'Ready');
-  const statusColor = isRunning ? palette.brand.primary : palette.display.ink;
+  const statusColor = resetConfirming ? (palette.isDark ? palette.danger : darken(palette.danger, 0.25))
+    : isRunning ? palette.brand.primary : palette.display.ink;
 
   return (
     <View style={styles.root}>
@@ -435,12 +465,12 @@ export function StopwatchPanel({
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={
-              isRunning ? t('Tur kaydet', 'Record lap') : t('Kronometreyi sıfırla', 'Reset stopwatch')
+              isRunning ? t('Tur kaydet', 'Record lap') : resetConfirming ? t('Sıfırlamayı onayla', 'Confirm reset') : t('Kronometreyi sıfırla', 'Reset stopwatch')
             }
             disabled={!isRunning && elapsedMs === 0 && laps.length === 0}
             onPress={isRunning ? handleRecordLap : handleReset}
-            ownSound
-            backgroundColor={palette.surfaceSecondary}
+            ownSound={isRunning || resetConfirming || elapsedMs < RESET_ASKS_FROM_MS}
+            backgroundColor={resetConfirming ? palette.dangerSoft : palette.surfaceSecondary}
             pressedBackgroundColor={palette.surfaceInteractive}
             style={styles.secondaryControl}
             contentStyle={[
@@ -450,7 +480,7 @@ export function StopwatchPanel({
                 : undefined,
             ]}
           >
-            {isRunning ? <TimerPixelIcon size={15} color={palette.ink} /> : <ResetPixelIcon size={15} color={palette.inkMuted} />}
+            {isRunning ? <TimerPixelIcon size={15} color={palette.ink} /> : <ResetPixelIcon size={15} color={resetConfirming ? palette.danger : palette.inkMuted} />}
             <RollLabel fit height={19} text={isRunning ? t('Tur', 'Lap') : t('Sıfırla', 'Reset')}
               textStyle={[styles.secondaryBtnText, { color: palette.ink, fontFamily: FONTS.uiBold }]} />
           </BevelButton>
@@ -470,6 +500,7 @@ export function StopwatchPanel({
               textStyle={[styles.primaryBtnText, { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }]} />
           </BevelButton>
         </Animated.View>
+        {resetConfirming ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.spoken}>{resetQuestion}</Text> : null}
 
         {/* Odak Süresine Kaydet */}
         <Collapsible open={saveableMinutes > 0}>
@@ -690,6 +721,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1,
   },
+  spoken: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0.01 },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',

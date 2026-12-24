@@ -90,6 +90,7 @@ import { triggerSelectHaptic } from '@/utils/haptics';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import {
   clampCustomMinutes,
+  elapsedFocusMinutes,
   formatCountdown,
   MAX_CUSTOM_MINUTES,
   MIN_CUSTOM_MINUTES,
@@ -166,10 +167,7 @@ export default function PomodoroScreen({
   const ultra = isUltraTheme(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
   const seeThrough = settings.liquidGlass || ultra;
-  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const dialSize = fitDial(windowHeight, liquidWeb);
-  const sideways = windowWidth >= 640 && windowHeight < 480;
-  const digitScale = dialSize / 224;
+  const { height: liveHeight, width: windowWidth } = useWindowDimensions();
   const material = useMaterial();
   const { display } = palette;
   const matte = !settings.liquidGlass && !ultra;
@@ -198,6 +196,7 @@ export default function PomodoroScreen({
     completedSessionPrompt,
     dismissCompletedSessionPrompt,
     startBreakFromPrompt,
+    keepFromPrompt,
     startOrPause,
     resetTimer,
     skipPhase,
@@ -208,6 +207,16 @@ export default function PomodoroScreen({
     setFocusedTodoId,
     toggleTodo,
   } = useAppData();
+  // Web'de klavye pencereyi kısaltır. Bitiş penceresinde not yazılırken arkadaki kadran küçülmez,
+  // dolu kadranın döneceği yer de değişmez.
+  const [rest, setRest] = useState({ width: windowWidth, height: liveHeight });
+  if (rest.width !== windowWidth || rest.height < liveHeight || (rest.height > liveHeight && completedSessionPrompt === null)) {
+    setRest({ width: windowWidth, height: liveHeight });
+  }
+  const windowHeight = rest.height;
+  const dialSize = fitDial(windowHeight, liquidWeb);
+  const sideways = windowWidth >= 640 && windowHeight < 480;
+  const digitScale = dialSize / 224;
 
   const [instrumentMode, setInstrumentMode] = useState<FocusInstrumentMode>('pomodoro');
   const focusTaskAnchor = useCallback((node: FlightNode | null) => {
@@ -236,13 +245,36 @@ export default function PomodoroScreen({
     if (pickerSource === 'countdown' && (!isFocusTabActive || hasActiveTimerProgress)) return;
     setFocusedTodoId(id);
   }, [hasActiveTimerProgress, isFocusTabActive, pickerSource, setFocusedTodoId]);
-  // Sıfırlama ilerlemeyi siler: ilerleme varsa ikinci dokunuşla onayla.
-  const [resetArmed, setResetArmed] = useState(false);
-  const resetArmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Çalışılan süreyi bırakan dokunuş önce kadranın ortasında sorulur; aynı yere ikinci dokunuş onaylar.
+  // Tek soru vardır. Duraklatınca, başlatınca ya da süre dolunca kalkar.
+  const worked = phase === 'odak' ? elapsedFocusMinutes(totalPhaseSeconds, remainingSeconds) : 0;
+  const [asked, setAsked] = useState<{ key: string; phase: PomodoroPhase; running: boolean } | null>(null);
+  const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
-    if (resetArmTimer.current) clearTimeout(resetArmTimer.current);
+    if (askTimer.current) clearTimeout(askTimer.current);
   }, []);
-  const resetConfirming = resetArmed && hasActiveTimerProgress;
+  const question = asked && asked.phase === phase && asked.running === isRunning &&
+    (asked.key === 'reset' ? hasActiveTimerProgress : worked > 0) ? asked.key : null;
+  const resetConfirming = question === 'reset';
+  const skipConfirming = question === 'skip';
+  const resetQuestion = t('Sayaç başa dönecek. Sıfırlamak için tekrar dokun.', 'The timer will go back to the start. Tap again to reset.');
+  const skipQuestion = t(`${worked} dakikan kaydedilecek ve sıra molaya gelecek. Onaylamak için tekrar dokun.`,
+    `Your ${worked} minutes will be saved and the break comes next. Tap again to confirm.`);
+  const dropQuestion = () => {
+    if (askTimer.current) clearTimeout(askTimer.current);
+    askTimer.current = null;
+    setAsked(null);
+  };
+  /** Bu yere ikinci dokunuşsa `true`; ilkiyse sorar. */
+  const confirms = (key: string) => {
+    dropQuestion();
+    if (question === key) return true;
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(key === 'skip' ? skipQuestion : resetQuestion);
+    setAsked({ key, phase, running: isRunning });
+    askTimer.current = setTimeout(() => setAsked(null), 3500);
+    return false;
+  };
   // Kol, rakamlar ve ışık aynı anda geri kurulur; hepsi bu tek işareti izler.
   const [rewind, setRewind] = useState<{ id: number; degrees: number; from: number } | null>(null);
   const windBack = useCallback((degrees: number, from: number) => {
@@ -250,20 +282,16 @@ export default function PomodoroScreen({
   }, []);
   const elapsedDegrees = totalPhaseSeconds > 0 ? 360 * Math.max(0, Math.min(1, 1 - remainingSeconds / totalPhaseSeconds)) : 0;
   const handleResetPress = () => {
-    if (resetArmTimer.current) clearTimeout(resetArmTimer.current);
-    resetArmTimer.current = null;
-    if (!hasActiveTimerProgress || resetConfirming) {
-      setResetArmed(false);
-      if (hasActiveTimerProgress) windBack(elapsedDegrees, remainingSeconds);
-      resetTimer();
-      return;
-    }
-    void triggerSelectHaptic(settings.hapticsEnabled);
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(resetQuestion);
-    setResetArmed(true);
-    resetArmTimer.current = setTimeout(() => setResetArmed(false), 3500);
+    if (hasActiveTimerProgress) {
+      if (!confirms('reset')) return;
+      windBack(elapsedDegrees, remainingSeconds);
+    } else dropQuestion();
+    resetTimer();
   };
-  const resetQuestion = t('Bu süre silinecek. Sıfırlamak için tekrar dokun.', 'This progress will be lost. Tap again to reset.');
+  const handleSkipPress = () => {
+    if (worked > 0 && !confirms('skip')) return;
+    if (skipPhase() && worked > 0) windBack(elapsedDegrees, remainingSeconds);
+  };
   const [gameOpen, setGameOpen] = useState(false);
   const closeGame = useCallback(() => setGameOpen(false), []);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
@@ -497,6 +525,8 @@ export default function PomodoroScreen({
   const customMinutes = chosenPreset ? null : chosenMinutes;
   const shownSeconds = ended ? 0 : turningMinutes === null ? remainingSeconds : turningMinutes * 60;
   const formattedTime = formatCountdown(shownSeconds);
+  // Son turun sonunda yazılan "nerede kaldın" satırı; görev bitince yerini başlığa bırakır.
+  const leftOff = focusedTodo && !focusedTodo.completed ? focusedTodo.resumeNote : undefined;
   const focusedCategory = focusedTodo ? CATEGORY_MAP[focusedTodo.category] : null;
   const focusedAccent = focusedCategory
     ? focusedCategory.colorKey === 'primary'
@@ -537,13 +567,19 @@ export default function PomodoroScreen({
       setCustomError(true);
       return;
     }
-    setCustomPhaseDuration(validMinutes);
+    if (worked > 0 && !confirms(`custom:${validMinutes}`)) return;
+    if (hasActiveTimerProgress) {
+      windBack(elapsedDegrees, remainingSeconds);
+      feel('rewind', settings);
+    }
+    setCustomPhaseDuration(validMinutes, hasActiveTimerProgress);
     setCustomError(false);
     setCustomEditorOpen(false);
     Keyboard.dismiss();
   };
 
   const handlePhaseSelect = (nextPhase: PomodoroPhase) => {
+    if (nextPhase === stage || (worked > 0 && !confirms(`phase:${nextPhase}`))) return;
     if (customEditorOpen) {
       setCustomEditorOpen(false);
       setCustomError(false);
@@ -557,6 +593,7 @@ export default function PomodoroScreen({
   };
 
   const handlePresetSelect = (nextPreset: PomodoroPreset, turned = false) => {
+    if (worked > 0 && !confirms(`preset:${nextPreset.id}`)) return;
     if (customEditorOpen) {
       setCustomEditorOpen(false);
       setCustomError(false);
@@ -597,6 +634,7 @@ export default function PomodoroScreen({
   const startLatest = useRef(startOrPause);
   useEffect(() => { startLatest.current = startOrPause; }, [startOrPause]);
   const handleStartOrPause = () => {
+    dropQuestion();
     // Kol hâlâ süzülüyorsa gösterdiği dakikada durur, sayaç o dakikayla başlar.
     if (windingMinutes !== null) {
       crown.current?.settle();
@@ -611,6 +649,7 @@ export default function PomodoroScreen({
     startOrPause();
   };
 
+  const askTone = skipConfirming ? palette.success : palette.danger;
   const isCustomActive = customMinutes !== null || customEditorOpen;
 
   // Minimalist donanım üst çubuğu
@@ -736,12 +775,14 @@ export default function PomodoroScreen({
       {focusedTodo ? (
         <>
           <Pressable accessibilityRole="button"
-            accessibilityLabel={t(`Odak görevi: ${focusedTodo.title}. Değiştir.`, `Focus task: ${focusedTodo.title}. Change task.`)}
+            accessibilityLabel={leftOff
+              ? t(`Odak görevi: ${focusedTodo.title}. Kaldığın yer: ${leftOff}. Değiştir.`, `Focus task: ${focusedTodo.title}. Left off: ${leftOff}. Change task.`)
+              : t(`Odak görevi: ${focusedTodo.title}. Değiştir.`, `Focus task: ${focusedTodo.title}. Change task.`)}
             onPress={openManualPicker} style={styles.focusTextHit}>
             <View style={[styles.catDot, { backgroundColor: focusedAccent }]} />
             <View style={styles.focusCopy}>
-            <Text style={[styles.focusEyebrow, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '500' }]}>
-              {t('ODAK GÖREVİ', 'FOCUS TASK')}
+            <Text numberOfLines={1} style={[styles.focusEyebrow, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '500' }]}>
+              {leftOff ? t(`Kaldığın yer: ${leftOff}`, `Left off: ${leftOff}`) : t('ODAK GÖREVİ', 'FOCUS TASK')}
             </Text>
             <StrikeText key={focusedTodo.id} numberOfLines={2} done={focusedTodo.completed} motionActive={isFocusTabActive}
               color={palette.ink} style={[styles.linkedTitle, { fontFamily: FONTS.uiSemiBold }]}>
@@ -865,12 +906,13 @@ export default function PomodoroScreen({
             <RollLabel
               height={15}
               style={{ minWidth: Math.round(dialSize * 0.62) }}
-              text={resetConfirming ? t('Sıfırlansın mı?', 'Reset?') : ended ? t('Bitti', 'Done') : isRunning
+              text={skipConfirming ? (worked < 100 ? t(`${worked} dk, mola mı?`, `${worked} min, break?`) : t('Mola mı?', 'Break?'))
+                : question ? t('Sıfırlansın mı?', 'Reset?') : ended ? t('Bitti', 'Done') : isRunning
                 ? t(currentTab.activeTr, currentTab.activeEn)
                 : hasActiveTimerProgress ? t('Duraklatıldı', 'Paused') : t(currentTab.idleTr, currentTab.idleEn)}
               textStyle={[
                 styles.statusTag,
-                resetConfirming ? { color: palette.isDark ? palette.danger : darken(palette.danger, 0.25), fontFamily: FONTS.monoSemiBold }
+                question ? { color: palette.isDark ? askTone : darken(askTone, 0.25), fontFamily: FONTS.monoSemiBold }
                   : { color: isRunning ? phaseAccent : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
               ]}
             />
@@ -904,7 +946,7 @@ export default function PomodoroScreen({
           return (
             <SelectChip
               key={p.id}
-              {...OWN_SOUND}
+              {...(worked > 0 && question !== `preset:${p.id}` ? {} : OWN_SOUND)}
               rolls
               blendKey={stage}
               label={`${chipMinutes} ${t('dk', 'min')}`}
@@ -972,6 +1014,7 @@ export default function PomodoroScreen({
 
             <BevelButton
               accessibilityLabel={t('Özel süreyi uygula', 'Apply custom duration')}
+              ownSound={question?.startsWith('custom:')}
               onPress={handleApplyCustomDuration}
               backgroundColor={phaseAccent}
               pressedBackgroundColor={phasePressedAccent}
@@ -1105,7 +1148,7 @@ export default function PomodoroScreen({
     <Collapsible open={instrumentMode === 'pomodoro'} style={[styles.controlDeck, { borderTopColor: palette.borderSubtle }, liquidWeb && { paddingBottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
     <View style={styles.controlsRow}>
       <BevelButton
-        ownSound={hasActiveTimerProgress && resetConfirming}
+        ownSound={resetConfirming}
         accessibilityLabel={resetConfirming ? t('Sıfırlamayı onayla', 'Confirm reset') : t('Sayacı sıfırla', 'Reset timer')}
         disabled={!timerReady}
         backgroundColor={resetConfirming ? palette.dangerSoft : palette.surface}
@@ -1145,18 +1188,20 @@ export default function PomodoroScreen({
       </BevelButton>
 
       <BevelButton
-        accessibilityLabel={t('Sonraki aşamaya geç', 'Skip to next phase')}
+        ownSound={skipConfirming}
+        accessibilityLabel={skipConfirming ? t(`${worked} dakikayı kaydet ve molaya geç`, `Save ${worked} minutes and go to the break`)
+          : t('Sonraki aşamaya geç', 'Skip to next phase')}
         disabled={!timerReady}
-        backgroundColor={palette.surface}
+        backgroundColor={skipConfirming ? palette.successSoft : palette.surface}
         pressedBackgroundColor={palette.surfaceInteractive}
-        onPress={skipPhase}
+        onPress={handleSkipPress}
         contentStyle={styles.sideControlBtn}
       >
-        <SkipPixelIcon size={18} color={palette.ink} />
+        <SkipPixelIcon size={18} color={skipConfirming ? palette.success : palette.ink} />
       </BevelButton>
     </View>
       {/* Soru kadranın ortasında; ekran okuyucu tam cümleyi buradan duyar. */}
-      {resetConfirming ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.spoken}>{resetQuestion}</Text> : null}
+      {question ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.spoken}>{skipConfirming ? skipQuestion : resetQuestion}</Text> : null}
     </Collapsible>
   );
 
@@ -1222,6 +1267,7 @@ export default function PomodoroScreen({
           summary={completedSessionPrompt}
           onDismiss={dismissCompletedSessionPrompt}
           onStartBreak={startBreakFromPrompt}
+          onKeep={keepFromPrompt}
           onCompleteLinkedTodo={(id) => toggleTodo(id, true)}
           dialOnScreen={isFocusTabActive && instrumentMode === 'pomodoro'}
           findDial={findDial}
