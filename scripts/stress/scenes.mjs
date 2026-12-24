@@ -105,9 +105,9 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     p.check('the new day starts at zero', (await p.text()).includes('0 dk'));
   });
   scene('midnight-open', { path: '/pomodoro', local: { [KEYS.daily]: { dateKey: day(0), completedSessions: 3, totalFocusMinutes: 75 } } }, async (p) => {
-    p.check('today is shown first', (await p.text()).includes('75 dk')); await p.js('__shift(24*3600000)');
+    const today = () => p.js(`(document.body.innerHTML.match(/75(?: dk| dakika)?/)||[''])[0]`); const said = await today(); p.check('today is shown first', said.startsWith('75'), said); await p.js('__shift(24*3600000)');
     await p.cdp('Emulation.setFocusEmulationEnabled', { enabled: false }).catch(() => {}); await p.js(`document.dispatchEvent(new Event('visibilitychange'))`); await sleep(1500);
-    p.check('coming back the next day resets today', !(await p.text()).includes('75 dk'), (await p.text()).match(/Bugün[\s\S]{0,40}/)?.[0]);
+    p.check('coming back the next day resets today', !(await today()), (await p.text()).match(/Bugün[\s\S]{0,40}/)?.[0]);
   });
   scene('long-gone', { path: '/pomodoro', timer: running(6000, { focusedTodoId: 'a' }) }, async (p) => {
     await p.js('__shift(3*86400000)'); await p.reload(); await sleep(2500); const h = await p.read(KEYS.history); p.check('a session that ended three days ago is written to that day', h && Object.keys(h).length === 1 && Object.values(h)[0].sessions === 1, h);
@@ -301,7 +301,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
 
   scene('game-hammer', { path: '/pomodoro', timer: running(600000) }, async (p) => {
     await p.tap('2048', { wait: 700 }).catch(() => p.tap('Mini oyun', { wait: 700 })).catch((e) => p.note('open', e.message)); const cell = await p.js(`(()=>{const r=document.querySelector('[data-testid^="2048-cell"]')?.getBoundingClientRect();return r?{x:r.left,y:r.top}:null})()`); const cx = 195, cy = (cell?.y ?? 300) + 150;
-    for (let i = 0; i < 70; i++) { const [dx, dy] = [[-90, 0], [0, 90], [90, 0], [0, -90]][(i * 7 + (i >> 2)) % 4]; await p.drag(cx, cy, cx + dx, cy + dy, 40); await sleep((i % 4) * 30); } await p.shot('played');
+    for (let i = 0; i < 70; i++) { const [dx, dy] = [[-90, 0], [0, 90], [90, 0], [0, -90]][(i * 7 + (i >> 2)) % 4]; await p.drag(cx, cy, cx + dx, cy + dy, 40); await sleep((i % 4) * 30); } await sleep(700); await p.shot('played');
     p.check('the swipes were played', /[4-9]|\d\d/.test(await p.js(`[...document.querySelectorAll('[data-testid^="2048-cell"]')].map(e=>e.textContent).join(' ')`)));
     const board = await p.js(`[...document.querySelectorAll('[data-testid^="2048-cell"]')].map(e=>e.textContent)`); p.check('the board holds sixteen cells with valid numbers', board.length === 16 && board.every((v) => v === '' || (Number(v) >= 2 && Number.isInteger(Math.log2(Number(v))))), board); await p.key('Escape', 'Escape', 27); await sleep(500); p.check('the timer behind it kept running', (await timer(p)).endTimestamp > 0);
   });

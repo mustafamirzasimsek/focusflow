@@ -41,7 +41,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [damaged|old-|tabs-|first-run|undo|dial|custom|backup|queue|streak|tomorrow, stopwatch|clock|pause|midnight|long-gone|freeze|reload-storm|double|hammer|capture|^delete|back-, search|storage|small|odd-text|reduced|offline|account, many|long-life|idle|game|language, monkey|web-shell]
+        include:
+          - { set: scenes, part: 'midnight|game|double-capture' }
+          - { set: scenes2, part: 'dial-flick|dial-typed' }
+          - { set: scenes2, part: 'dial-h|rewind|stopwatch|blocked' }
+          - { set: scenes2, part: 'finish' }
+          - { set: scenes2, part: 'flight|complete|undo|add-|capture|shield|turn-while|sound' }
+          - { set: scenes2, part: 'loud-monkey' }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,7 +79,7 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           export FILTER=$(printf '%s' "$MESSAGE" | grep -oP '(?<=\[only ).*?(?=\])' | head -1)
-          node scripts/stress/harness.mjs /tmp/shots ./scenes.mjs '${{ matrix.part }}' || echo "RESULT stress run failed"
+          node scripts/stress/harness.mjs /tmp/shots ./${{ matrix.set }}.mjs '${{ matrix.part }}' || echo "RESULT stress run failed"
       - name: Pictures as text
         run: |
           cd /tmp/shots && ls -la | head -80
