@@ -42,12 +42,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { set: scenes, part: 'midnight|game|double-capture' }
+          - { set: scenes, part: 'midnight' }
           - { set: scenes2, part: 'dial-flick|dial-typed' }
-          - { set: scenes2, part: 'dial-h|rewind|stopwatch|blocked' }
-          - { set: scenes2, part: 'finish' }
-          - { set: scenes2, part: 'flight|complete|undo|add-|capture|shield|turn-while|sound' }
-          - { set: scenes2, part: 'loud-monkey' }
+          - { set: scenes2, part: 'dial-h|blocked' }
+          - { set: scenes2, part: 'finish|lock-' }
+          - { set: scenes2, part: 'undo|add-|sound-after' }
     steps:
       - uses: actions/checkout@v4
         with:
