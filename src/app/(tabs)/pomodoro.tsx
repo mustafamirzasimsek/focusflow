@@ -507,6 +507,8 @@ export default function PomodoroScreen({
 
   const openCustomEditor = () => {
     void triggerSelectHaptic(settings.hapticsEnabled);
+    // Kol süzülüyorsa burada durur; yoksa yerine oturunca yeni açılan kutuyu kapatırdı.
+    crown.current?.settle();
     setCustomInputText('');
     setCustomError(false);
     setCustomEditorOpen(true);
