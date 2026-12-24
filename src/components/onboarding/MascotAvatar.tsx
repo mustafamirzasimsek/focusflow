@@ -11,6 +11,7 @@ import type { MascotId } from './mascotChoices';
 import type { OnboardingSceneId } from './onboardingData';
 import { useMascot } from '@/context/MascotContext';
 import { useMascotSignature } from './mascotMotion';
+import type { MascotPose } from './useMascotMoments';
 
 const AnimatedG = Animated.createAnimatedComponent(G);
 
@@ -32,9 +33,9 @@ function ThemeDetail({ mode }: { mode: ThemeMode }) {
   }
 }
 
-function NewAvatar({ id, size, still, celebrating, mode, scene, proCrown }: { id: Exclude<MascotId, 'buti'>; size: number; still: boolean; celebrating: boolean; mode: ThemeMode; scene: OnboardingSceneId; proCrown: boolean }) {
+function NewAvatar({ id, size, still, celebrating, mode, scene, proCrown, pose }: { id: Exclude<MascotId, 'buti'>; size: number; still: boolean; celebrating: boolean; mode: ThemeMode; scene: OnboardingSceneId; proCrown: boolean; pose?: MascotPose }) {
   const { reducedMotion } = useMotionPreference();
-  const motion = useMascotSignature(id, !still, size);
+  const motion = useMascotSignature(id, !still, size, pose);
   const happy = celebrating || scene === 'progress' || scene === 'launch';
   const pulse = useSharedValue(1);
   useEffect(() => {
@@ -90,16 +91,18 @@ function NewAvatar({ id, size, still, celebrating, mode, scene, proCrown }: { id
     </Svg></Animated.View></Animated.View>;
 }
 
-export const MascotAvatar = memo(function MascotAvatar({ id: override, size = 64, still = false, celebrating = false, scene = 'welcome', proCrown = false }: {
+export const MascotAvatar = memo(function MascotAvatar({ id: override, size = 64, still = false, celebrating = false, scene = 'welcome', proCrown = false, pose }: {
   id?: MascotId; size?: number; still?: boolean; celebrating?: boolean; scene?: OnboardingSceneId; proCrown?: boolean;
+  /** Bütün gün ekranda duran maskot: sürekli oynamaz, `useMascotMoments` ile kısa hareketler yapar. */
+  pose?: MascotPose;
 }) {
   const { mascot } = useMascot();
   const id = override ?? mascot ?? 'buti';
   const { palette } = useAppTheme();
   const mode = palette.mode;
   return <View testID={`butino-mascot-${id}-${mode}`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={{ width: size, height: size }}>
-    {id === 'buti' ? <ButiMascot scene={scene} size={size} still={still} celebrating={celebrating} proCrown={proCrown}
+    {id === 'buti' ? <ButiMascot scene={scene} size={size} still={still} celebrating={celebrating} proCrown={proCrown} pose={pose}
       accessory={!proCrown && mode !== 'klasik' && mode !== 'rose' ? <G transform="translate(86 33) rotate(9)"><ThemeDetail mode={mode}/></G> : undefined} />
-      : <NewAvatar id={id} size={size} still={still} celebrating={celebrating} mode={mode} scene={scene} proCrown={proCrown} />}
+      : <NewAvatar id={id} size={size} still={still} celebrating={celebrating} mode={mode} scene={scene} proCrown={proCrown} pose={pose} />}
   </View>;
 });

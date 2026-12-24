@@ -20,6 +20,8 @@ import {
 } from '@/components/icons/RetroIcons';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { MASCOT_OPTIONS } from '@/components/onboarding/mascotChoices';
+import { finishedATask, MOMENT_PRAISE_MS } from '@/components/onboarding/mascotMoments';
+import { useMascotMoments } from '@/components/onboarding/useMascotMoments';
 import { useMascot } from '@/context/MascotContext';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { RollingText } from '@/components/ui/RollingText';
@@ -101,6 +103,14 @@ export function ConsoleHeader({
   const { mascot, openMascotPicker } = useMascot();
   const mascotId = mascot ?? 'buti';
   const mascotName = MASCOT_OPTIONS.find(option => option.id === mascotId)?.name[lang] ?? 'Buti';
+  const { pose: mascotPose, nudge: nudgeMascot } = useMascotMoments(mascotId, isActive);
+  const { completedCount, totalCount } = stats;
+  const counted = useRef({ completedCount, totalCount });
+  useEffect(() => {
+    const before = counted.current;
+    counted.current = { completedCount, totalCount };
+    if (finishedATask(before, counted.current)) nudgeMascot(MOMENT_PRAISE_MS);
+  }, [completedCount, nudgeMascot, totalCount]);
   const { syncStatus } = useAppData();
   const { reducedMotion } = useMotionPreference();
   const { width, fontScale } = useWindowDimensions();
@@ -240,6 +250,7 @@ export function ConsoleHeader({
                 testID={`list-mascot-${mascotId}-${settings.themeMode}`}
                 accessibilityRole="button"
                 accessibilityLabel={t(`Maskotu değiştir: ${mascotName}`, `Change mascot: ${mascotName}`)}
+                onPressIn={() => { nudgeMascot(); }}
                 onPress={openMascotPicker}
                 style={({ pressed }) => [
                   styles.mascotSlot,
@@ -248,7 +259,7 @@ export function ConsoleHeader({
                 ]}
               >
                 <View pointerEvents="none" aria-hidden>
-                  <MascotAvatar id={mascotId} size={40} still={!isActive || reducedMotion} />
+                  <MascotAvatar id={mascotId} size={40} pose={mascotPose} />
                 </View>
               </Pressable>
               {/* Dar sütunda ad düğmelerin altına girmez; maskot yeter. */}

@@ -1,8 +1,9 @@
-import { useMascotName, withMascotName } from '@/context/MascotContext';
+import { useMascot, useMascotName, withMascotName } from '@/context/MascotContext';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import type { OnboardingSceneId } from '@/components/onboarding/onboardingData';
+import { useMascotMoments } from '@/components/onboarding/useMascotMoments';
 import { BevelButton } from '@/components/ui/BevelBox';
 import type { AppLanguage } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
@@ -14,6 +15,8 @@ export type EmptyStateVariant = 'all_done' | 'empty' | 'search_empty';
 
 export interface EmptyStateCardProps {
   variant: EmptyStateVariant;
+  /** Kartın bulunduğu sekme açık mı; değilse maskot kıpırdamaz. */
+  isActive?: boolean;
   onAction?: () => void;
   actionLabel?: string;
 }
@@ -85,11 +88,13 @@ const VARIANT_CONTENT: Record<
 /**
  * Grace-over-Guilt felsefesiyle tasarlanmış, sakin ve Buti eşlikli boş durum kartı.
  */
-export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCardProps) {
+export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel }: EmptyStateCardProps) {
   const { palette } = useAppTheme();
   const material = useMaterial();
   const { lang } = useI18n();
   const mascotName = useMascotName();
+  const mascotId = useMascot().mascot ?? 'buti';
+  const { pose } = useMascotMoments(mascotId, isActive);
   const content = VARIANT_CONTENT[lang][variant];
   const isPrimaryCta = variant === 'empty';
 
@@ -119,7 +124,7 @@ export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCar
             },
           ]}
         >
-          <MascotAvatar scene={content.scene} size={86} />
+          <MascotAvatar id={mascotId} scene={content.scene} size={86} pose={pose} />
         </View>
 
         <View style={styles.copyStack}>

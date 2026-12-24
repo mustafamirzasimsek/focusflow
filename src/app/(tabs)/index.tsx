@@ -291,6 +291,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
                 todos.length === 0 ? (
                   <EmptyStateCard
                     variant="empty"
+                    isActive={isActive}
                     actionLabel={t('İlk Görevi Ekle', 'Add First Task')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
@@ -301,6 +302,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
                 ) : hasActiveFilters ? (
                   <EmptyStateCard
                     variant="search_empty"
+                    isActive={isActive}
                     actionLabel={t('Filtreyi Sıfırla', 'Reset Filters')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
@@ -314,6 +316,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
                 ) : (
                   <EmptyStateCard
                     variant="all_done"
+                    isActive={isActive}
                     actionLabel={t('Yeni Görev Ekle', 'Add New Task')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
