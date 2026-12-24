@@ -396,7 +396,6 @@ const UI_SANS_MEDIUM =
   }) ?? 'System';
 
 export const FONTS = {
-  display: 'PixelifySans_500Medium',
   displayBold: 'PixelifySans_700Bold',
   ui: UI_SANS_REGULAR,
   uiMedium: UI_SANS_MEDIUM,

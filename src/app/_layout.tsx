@@ -4,16 +4,12 @@ import { ULTRA_LIQUID_CSS } from '@/theme/ultraWeb';
 import { bindGlassMotionBudget } from '@/theme/glassMotionBudget';
 import { bindPrismLenses } from '@/theme/prismLens';
 import { bindLiquidPointer, LIQUID_WEB_CSS } from '@/theme/liquidWeb';
-import {
-  IBMPlexMono_400Regular,
-  IBMPlexMono_500Medium,
-  IBMPlexMono_600SemiBold,
-  IBMPlexMono_700Bold,
-} from '@expo-google-fonts/ibm-plex-mono';
-import {
-  PixelifySans_500Medium,
-  PixelifySans_700Bold,
-} from '@expo-google-fonts/pixelify-sans';
+// Her yüz kendi alt yolundan gelir: paketin kökü, kullanılmayan 13 yazı tipini de çıktıya ekler.
+import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
+import { IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono/500Medium';
+import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono/600SemiBold';
+import { IBMPlexMono_700Bold } from '@expo-google-fonts/ibm-plex-mono/700Bold';
+import { PixelifySans_700Bold } from '@expo-google-fonts/pixelify-sans/700Bold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -270,7 +266,6 @@ function RootShell() {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    PixelifySans_500Medium,
     PixelifySans_700Bold,
     IBMPlexMono_400Regular,
     IBMPlexMono_500Medium,
