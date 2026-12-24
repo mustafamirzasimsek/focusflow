@@ -202,6 +202,7 @@ export function SettingsModal({
     devForceShow,
     isDevToolsEnabled,
     openPreview,
+    openReplay,
     openGuidedTour,
     restartPreview,
     resetCompletion,
@@ -332,15 +333,16 @@ export function SettingsModal({
   const motion = useDialogMotion(visible, 'settings');
   const { mascot, openMascotPicker } = useMascot();
   const mascotName = useMascotName();
-  const pendingReplay = useRef<'tour' | 'mascot' | null>(null);
+  const pendingReplay = useRef<'story' | 'tour' | 'mascot' | null>(null);
   useEffect(() => {
     if (motion.mounted || !pendingReplay.current) return;
     const replay = pendingReplay.current;
     pendingReplay.current = null;
-    if (replay === 'tour') openGuidedTour();
+    if (replay === 'story') openReplay();
+    else if (replay === 'tour') openGuidedTour();
     else openMascotPicker();
-  }, [motion.mounted, openGuidedTour, openMascotPicker]);
-  const renderOnboardingEntry = (key: 'mascot' | 'tour', title: string, description: string) => (
+  }, [motion.mounted, openGuidedTour, openMascotPicker, openReplay]);
+  const renderOnboardingEntry = (key: 'mascot' | 'story' | 'tour', title: string, description: string) => (
     <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={description}
       onPress={() => { pendingReplay.current = key; handleClose(); }}
       style={({ pressed }) => [styles.toggleRow, pressed && { backgroundColor: palette.surfaceInteractive }]}>
@@ -779,6 +781,12 @@ export function SettingsModal({
                   <View style={[styles.divider, { backgroundColor: palette.divider }]} />
                   {renderOnboardingEntry('mascot', t('Maskotu değiştir', 'Change mascot'),
                     t('Listenin sol üstünde sana eşlik edecek karakteri seç.', 'Choose the companion in the top corner of your list.'))}
+                  <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+                  {renderOnboardingEntry('story', t('Tanıtımı izle', 'Watch the introduction'),
+                    t('Dört kısa sayfada Butino.', 'Butino in four short pages.'))}
+                  <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+                  {renderOnboardingEntry('tour', t('Kısa tur', 'Quick tour'),
+                    t('Temanı seç, beş adımda ekranları gez.', 'Pick a theme, then see the screens in five steps.'))}
                 </View>
               </View>
 
