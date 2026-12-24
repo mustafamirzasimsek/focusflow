@@ -10,11 +10,11 @@ import { IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono/500Mediu
 import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono/600SemiBold';
 import { IBMPlexMono_700Bold } from '@expo-google-fonts/ibm-plex-mono/700Bold';
 import { PixelifySans_700Bold } from '@expo-google-fonts/pixelify-sans/700Bold';
-import { useFonts } from 'expo-font';
+import { FontDisplay, useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -38,6 +38,39 @@ import { isProThemeMode, type ThemeMode } from '@/types/todo';
 import { releaseSoundEffects, setSoundSet, warmSoundEffects } from '@/utils/soundEffects';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/** Web'de `swap`: süre dolup ekran açılırsa yazı görünmez kalmaz, yedeğiyle okunur. */
+const face = (source: number) => (Platform.OS === 'web' ? { uri: source, display: FontDisplay.SWAP } : source);
+/** Telefon genişliğindeki Liste ekranında görünen yüzler; yayın betiği yalnızca bunları önden ister. */
+const FIRST_FACES = {
+  PixelifySans_700Bold: face(PixelifySans_700Bold),
+  IBMPlexMono_600SemiBold: face(IBMPlexMono_600SemiBold),
+};
+const OTHER_FACES = {
+  IBMPlexMono_400Regular: face(IBMPlexMono_400Regular),
+  IBMPlexMono_500Medium: face(IBMPlexMono_500Medium),
+  IBMPlexMono_700Bold: face(IBMPlexMono_700Bold),
+};
+/** Web'de uygulama hazır olduktan sonra yazı tipleri için en fazla bu kadar beklenir. */
+const FONT_GRACE_MS = 300;
+const FontsReadyContext = createContext(false);
+
+/** Telefonda açılan Liste ilk iki yüzle tamdır. Başka sekmede ve geniş menüde kalan yüzler de görünür. */
+const opensOnPhoneList = () => Platform.OS === 'web' && window.innerWidth < 515
+  && !/\/(?:pomodoro|countdown|profile)\/?$/.test(window.location.pathname);
+
+/** Ekran, kayıtlar okununca ve görünecek yazı tipleri inince açılır; bir kez açılınca geri kapanmaz. */
+function useOpening(recordsRead: boolean) {
+  const fontsReady = useContext(FontsReadyContext);
+  const [graceOver, setGraceOver] = useState(false);
+  const waiting = recordsRead && !fontsReady && !graceOver;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setGraceOver(true), FONT_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  return recordsRead && !waiting;
+}
 
 function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boolean) {
   // Tarayıcı değişkenleri düz renk ister; cam görünümün saydam paleti burada kullanılmaz.
@@ -200,7 +233,7 @@ function RootShell() {
 
   const { isVisible: guideOpen, isHydrated: onboardingHydrated, completed } = useOnboarding();
   const { mascot, mascotHydrated, editingMascot, cancelMascotPicker, chooseMascot } = useMascot();
-  const ready = mascotHydrated && onboardingHydrated && settingsLoaded;
+  const ready = useOpening(mascotHydrated && onboardingHydrated && settingsLoaded);
   const firstMascot = ready && needsFirstMascot(completed, mascot);
   const pickerOpen = firstMascot || (ready && editingMascot && !guideOpen);
   const surfaceBlocked = !ready || guideOpen || pickerOpen;
@@ -264,31 +297,7 @@ function RootShell() {
   );
 }
 
-export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    PixelifySans_700Bold,
-    IBMPlexMono_400Regular,
-    IBMPlexMono_500Medium,
-    IBMPlexMono_600SemiBold,
-    IBMPlexMono_700Bold,
-  });
-
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      void SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [fontsLoaded, fontError]);
-
-  useEffect(() => {
-    return () => {
-      releaseSoundEffects();
-    };
-  }, []);
-
-  if (!fontsLoaded && !fontError) {
-    return null;
-  }
-
+function AppTree() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
@@ -305,6 +314,38 @@ export default function RootLayout() {
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+// Tek örnek: yazı tipleri indikçe yalnızca onları bekleyen parça yeniden çizilir, bütün ağaç değil.
+const appTree = <AppTree />;
+
+export default function RootLayout() {
+  const [firstLoaded, firstError] = useFonts(FIRST_FACES);
+  const [othersLoaded, othersError] = useFonts(OTHER_FACES);
+  const [phoneList] = useState(opensOnPhoneList);
+  const firstReady = firstLoaded || Boolean(firstError);
+  const allReady = firstReady && (othersLoaded || Boolean(othersError));
+
+  useEffect(() => {
+    if (allReady) {
+      void SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [allReady]);
+
+  useEffect(() => {
+    return () => {
+      releaseSoundEffects();
+    };
+  }, []);
+
+  // Telefonda açılış görseli bütün yazı tipleri hazır olana kadar kalır. Web'de sağlayıcılar ve ekranlar
+  // hemen kurulur; kayıtlar okunurken yazı tipleri iner.
+  if (Platform.OS !== 'web' && !allReady) {
+    return null;
+  }
+
+  return (
+    <FontsReadyContext.Provider value={phoneList ? firstReady : allReady}>{appTree}</FontsReadyContext.Provider>
   );
 }
 
