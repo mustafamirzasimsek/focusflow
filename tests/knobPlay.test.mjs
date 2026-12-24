@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createKnobPlay } from '../src/utils/knobPlay.ts';
 
@@ -30,4 +31,15 @@ test('catching the coasting knob keeps the minute it had reached', () => {
   knob.turn(37);
   knob.begin();
   assert.equal(knob.take(), 37);
+});
+
+test('every other way to choose a length first takes the coasting knob out of play', () => {
+  const screen = readFileSync(new URL('../src/app/(tabs)/pomodoro.tsx', import.meta.url), 'utf8');
+  const body = (name) => screen.slice(screen.indexOf(`const ${name} = `)).split('\n  };')[0];
+  for (const name of ['handlePhaseSelect', 'handlePresetSelect', 'handleApplyCustomDuration']) {
+    assert.match(body(name), /crown\.current\?\.drop\(\)/, name);
+  }
+  // The box for a typed length would otherwise close by itself when the knob comes to rest.
+  assert.match(body('openCustomEditor'), /crown\.current\?\.settle\(\)[\s\S]*setCustomEditorOpen\(true\)/);
+  assert.match(body('handleStartOrPause'), /crown\.current\?\.settle\(\)/);
 });
