@@ -30,6 +30,7 @@ import { SwitchPlate } from '@/components/ui/SwitchPlate';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { ClosePixelIcon, SettingsPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
 import { ProBadge } from '@/components/pro/ProBadge';
+import { RestoreBackup } from '@/components/hud/RestoreBackup';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useOnboarding } from '@/context/OnboardingContext';
@@ -462,6 +463,8 @@ export function SettingsModal({
 
             <ScrollView
               ref={bodyRef}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
               showsVerticalScrollIndicator
               style={styles.bodyScroll}
               contentContainerStyle={styles.body}
@@ -857,6 +860,8 @@ export function SettingsModal({
                     )}
                   </Pressable>
 
+                  <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+                  <RestoreBackup onAdded={handleClose} />
                   <View style={[styles.divider, { backgroundColor: palette.divider }]} />
 
                   <View style={styles.aboutRow}>

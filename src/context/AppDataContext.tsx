@@ -18,7 +18,7 @@ import {
   loadFocusHistory,
   type FocusHistoryMap,
 } from '@/storage/focusHistoryStorage';
-import { COUNTDOWNS_KEY } from '@/storage/countdownStorage';
+import { countdownList, COUNTDOWNS_KEY } from '@/storage/countdownStorage';
 import { CORRUPT_BACKUP_SUFFIX } from '@/storage/guardedJson';
 import { loadSessionLog, type FocusSessionLogEntry } from '@/storage/sessionLogStorage';
 import { timerStorage } from '@/storage/timerStorage';
@@ -80,6 +80,7 @@ import {
   toggleSubtaskInList,
   type MemoryStats,
 } from '@/utils/todoHelpers';
+import { addMissing, mergeTodos, type Backup, type RestorePart } from '@/utils/restoreBackup';
 import { createTodoWriteQueue, createUndoLog } from '@/utils/todoWriteQueue';
 import { generateUuid } from '@/utils/uuid';
 
@@ -119,6 +120,8 @@ interface AppDataContextValue {
   clearCompleted: () => Promise<boolean>;
   undoLastDelete: () => void;
   exportBackupJson: () => Promise<string>;
+  /** Adds what a backup holds, never removes. Resolves with the parts that could not be added. */
+  restoreBackup: (backup: Backup) => Promise<RestorePart[]>;
 
   // Toast & Settings modal (the toast itself lives in ToastStateContext)
   showToast: (message: string, canUndo?: boolean) => void;
@@ -999,6 +1002,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return createBackup({ todos, countdowns, dailyStats, focusHistory, sessionLog });
   }, [todos, dailyStats, focusHistory, sessionLog]);
 
+  const restoreBackup = useCallback(async (backup: Backup) => {
+    const failed: RestorePart[] = [];
+    if (backup.todos.length && !await commitTodos((prev) => mergeTodos(prev, backup.todos), undefined, true)) failed.push('todos');
+    if (backup.countdowns.length) {
+      await countdownList.update((prev) => addMissing(prev, backup.countdowns)).catch(() => { failed.push('countdowns'); });
+    }
+    if (!focusRecordsReady || await journal.absorb(backup) !== null) failed.push('focus');
+    showFocusRecords();
+    return failed;
+  }, [commitTodos, focusRecordsReady, journal, showFocusRecords]);
+
   const stats = useMemo(() => computeMemoryStats(todos), [todos]);
   const totalPhaseSeconds = useMemo(
     () => getPhaseDurationSeconds(phase, preset, customDurationMinutes),
@@ -1030,6 +1044,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       clearCompleted,
       undoLastDelete,
       exportBackupJson,
+      restoreBackup,
       showToast,
       showPassiveToast,
       settingsOpen,
@@ -1078,6 +1093,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       clearCompleted,
       undoLastDelete,
       exportBackupJson,
+      restoreBackup,
       showToast,
       showPassiveToast,
       settingsOpen,
