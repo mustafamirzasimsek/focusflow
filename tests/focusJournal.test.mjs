@@ -135,3 +135,30 @@ test('waiting sessions are read from old and new timer records and damaged ones 
   assert.deepEqual(read({ endTimestamp: at, pendingCompletion: { ...focus(1), minutes: 0 } }), []);
   for (const raw of [null, '', '{', 'null', '5']) assert.deepEqual(readPendingReceipts(raw), []);
 });
+
+test('two tabs interleaving: the one cut before its log row does not count its session twice', async () => {
+  for (const stop of [keys.daily, keys.log]) {
+    const db = new Map(), own = {}, fault = { records: (key) => key === stop };
+    const first = open(db, own, fault);
+    assert.notEqual(await first.journal.record(focus(1, 'a'), idle), null); // History is written, then the write stops.
+    assert.equal(await open(db).journal.record(focus(2, 'a'), idle), null);
+    fault.records = null;
+    assert.equal(await first.journal.flush(), null);
+    assert.deepEqual([totals(db).history.sessions, totals(db).history.minutes, totals(db).daily.completedSessions, totals(db).daily.totalFocusMinutes, totals(db).log.length], [2, 50, 2, 50, 2], stop);
+  }
+});
+
+test('ending a focus early moves the timer on and keeps its minutes in one write', async () => {
+  const db = new Map(), own = {}, writes = [];
+  const early = { ...focus(1, 'a'), minutes: 12, partial: true, plannedMinutes: 25 };
+  const app = open(db, { get raw() { return own.raw; }, set raw(value) { own.raw = value; writes.push(JSON.parse(value)); } });
+  const next = { ...idle, cycleCount: 0 };
+  assert.equal(await app.journal.record(early, next), null);
+  assert.deepEqual([writes[0].phase, writes[0].cycleCount, writes[0].pendingCompletions], ['kisa_mola', 0, [early]]);
+  assert.deepEqual(seen(app), [12, 12, 1]);
+  assert.deepEqual([totals(db).history.sessions, totals(db).daily.completedSessions], [0, 0]);
+  assert.deepEqual(app.counted, [], 'the task does not get a session');
+  assert.equal(app.journal.knows(early.id), true);
+  await app.journal.record(early);
+  assert.deepEqual(seen(app), [12, 12, 1]);
+});

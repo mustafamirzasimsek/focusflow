@@ -27,6 +27,14 @@ test('one damaged task is repaired where possible and never hides the others', (
   assert.deepEqual(b, { id: 'b', title: 'Görev b', category: 'genel', priority: 'orta', completed: false, subtasks: [{ id: 's', title: 'Adım', done: true }] });
 });
 
+test('the line about where you stopped is kept like a note, and only a damaged one is dropped', () => {
+  const todos = [todo('a', { resumeNote: '3. sayfanın altı' }), todo('b', { resumeNote: null })];
+  assert.deepEqual(read(salvageTodos, todos), { items: todos, damaged: false });
+  const { items, damaged } = read(salvageTodos, [todo('a', { resumeNote: 7, receiptIds: ['x', 4] }), todo('b', { resumeNote: 'Şema', priority: 'cok' })]);
+  assert.equal(damaged, true);
+  assert.deepEqual(['resumeNote' in items[0], items[0].receiptIds, items[1].resumeNote], [false, ['x'], 'Şema']);
+});
+
 test('two tasks with one id both stay and can be told apart', () => {
   const { items, damaged } = read(salvageTodos, [todo('a'), todo('a', { title: 'İkinci' })]);
   assert.equal(damaged, true);
