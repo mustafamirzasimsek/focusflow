@@ -26,7 +26,7 @@ html{background:${light.page}}
 @keyframes ${launchId}-end{to{opacity:0;visibility:hidden}}
 #${launchId} .page{box-sizing:border-box;width:100%;max-width:640px;margin:0 auto;padding:8px 16px 0}
 #${launchId} .page>div{box-sizing:border-box;margin-bottom:8px;border-radius:10px;background:var(--face)}
-#${launchId} .page>.head{display:flex;justify-content:space-between;height:108px;padding:12px 13px}
+#${launchId} .page>.head{display:flex;justify-content:space-between;height:108px;padding:12px 13px;overflow:hidden}
 #${launchId} .page>.tabs{height:46px;background:var(--dock)}
 #${launchId} .page>.tools{height:44px;margin-bottom:10px}
 #${launchId} .page>.card{height:68px;margin-bottom:9px}

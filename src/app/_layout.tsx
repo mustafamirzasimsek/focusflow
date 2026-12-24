@@ -40,7 +40,7 @@ import { releaseSoundEffects, setSoundSet, warmSoundEffects } from '@/utils/soun
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /** Web'de `swap`: süre dolup ekran açılırsa yazı görünmez kalmaz, yedeğiyle okunur. */
-const face = (source: number) => (Platform.OS === 'web' ? { uri: source, display: FontDisplay.SWAP } : source);
+const face = (source: string | number) => (Platform.OS === 'web' ? { uri: source, display: FontDisplay.SWAP } : source);
 /** Telefon genişliğindeki Liste ekranında görünen yüzler; yayın betiği yalnızca bunları önden ister. */
 const FIRST_FACES = {
   PixelifySans_700Bold: face(PixelifySans_700Bold),
