@@ -269,6 +269,7 @@ export default function PomodoroScreen({
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
   const [customEditorOpen, setCustomEditorOpen] = useState(false);
   const [windingMinutes, setWindingMinutes] = useState<number | null>(null);
+  const crown = useRef<CrownHandle>(null);
   const [customInputText, setCustomInputText] = useState('');
   const [customError, setCustomError] = useState(false);
   const customInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -537,6 +538,8 @@ export default function PomodoroScreen({
       setCustomError(true);
       return;
     }
+    crown.current?.drop();
+    setWindingMinutes(null);
     setCustomPhaseDuration(validMinutes);
     setCustomError(false);
     setCustomEditorOpen(false);
@@ -548,6 +551,7 @@ export default function PomodoroScreen({
       setCustomEditorOpen(false);
       setCustomError(false);
     }
+    crown.current?.drop();
     setWindingMinutes(null);
     if (hasActiveTimerProgress) {
       windBack(elapsedDegrees, remainingSeconds);
@@ -561,6 +565,8 @@ export default function PomodoroScreen({
       setCustomEditorOpen(false);
       setCustomError(false);
     }
+    // Süzülen kol, basılan tuşun süresini sonradan değiştirmesin.
+    if (!turned) crown.current?.drop();
     setWindingMinutes(null);
     if (hasActiveTimerProgress) windBack(elapsedDegrees, remainingSeconds);
     // Kol parmakla bırakıldıysa sesini zaten verdi; hazır süreye basınca tek bir dişe oturur.
@@ -581,11 +587,10 @@ export default function PomodoroScreen({
     else feel('tick', fast ? { ...settings, soundEnabled: false } : settings, inFive - 1);
   }, [settings]);
   const handleTurnStop = useCallback(() => feel('stop', settings), [settings]);
-  const crown = useRef<CrownHandle>(null);
 
   const handleTurnEnd = (minutes: number) => {
     setWindingMinutes(null);
-    if (minutes === setMinutes) return;
+    if (minutes === setMinutes || !windable) return;
     const match = presetForMinutes(stage, minutes, preset, sortedPresets);
     if (match) handlePresetSelect(match, true);
     else {
