@@ -65,7 +65,7 @@ jobs:
             npm ci > /tmp/i-$1.txt 2>&1 || tail -20 /tmp/i-$1.txt
             npm i --no-save --no-audit --no-fund expo-atlas@^0.5.0 > /tmp/a-$1.txt 2>&1 || tail -5 /tmp/a-$1.txt
             rm -rf .expo; EXPO_ATLAS=true npx expo export --clear --platform web --output-dir /tmp/$1 > /tmp/e-$1.txt 2>&1 || { tail -40 /tmp/e-$1.txt; npx expo export --clear --platform web --output-dir /tmp/$1 > /tmp/e-$1.txt 2>&1 || tail -40 /tmp/e-$1.txt; }
-            node scripts/harden-public-web.mjs /tmp/$1/index.html && node scripts/add-home-screen-icon.mjs /tmp/$1 && node scripts/prepare-public-offline.mjs github-pages /tmp/$1 && cp /tmp/$1/index.html /tmp/$1/404.html
+            node scripts/harden-public-web.mjs /tmp/$1/index.html && node scripts/add-home-screen-icon.mjs /tmp/$1 && { [ ! -f scripts/preload-first-fonts.mjs ] || node scripts/preload-first-fonts.mjs /tmp/$1; } && node scripts/prepare-public-offline.mjs github-pages /tmp/$1 && cp /tmp/$1/index.html /tmp/$1/404.html
             node /tmp/bench/size.mjs /tmp/$1 .expo/atlas.jsonl $1
           }
           cp -r scripts/bench /tmp/bench

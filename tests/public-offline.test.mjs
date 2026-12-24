@@ -171,7 +171,7 @@ test('the published page keeps its script policy and still turns offline use on'
 test('the deploy prepares offline use on the final page, before the fallback copy is made', async () => {
   const deploy = await readFile(new URL('../.github/workflows/deploy-web.yml', import.meta.url), 'utf8');
   const steps = ['harden-public-web.mjs dist/index.html', 'add-home-screen-icon.mjs dist',
-    'prepare-public-offline.mjs github-pages dist', 'cp dist/index.html dist/404.html'].map((step) => deploy.indexOf(step));
+    'preload-first-fonts.mjs dist', 'prepare-public-offline.mjs github-pages dist', 'cp dist/index.html dist/404.html'].map((step) => deploy.indexOf(step));
   assert.ok(steps.every((at) => at > 0), String(steps));
   assert.deepEqual([...steps].sort((a, b) => a - b), steps);
 });
