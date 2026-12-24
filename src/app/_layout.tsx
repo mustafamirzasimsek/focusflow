@@ -35,6 +35,7 @@ import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
 import { THEME_STAGE_CSS } from '@/theme/themeStage';
 import { ThemeCurtain } from '@/components/ui/ThemeCurtain';
 import { isProThemeMode, type ThemeMode } from '@/types/todo';
+import { dismissLaunchShell } from '@/utils/launchShell';
 import { releaseSoundEffects, setSoundSet, warmSoundEffects } from '@/utils/soundEffects';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -226,7 +227,7 @@ function useUltraTheme(mode: ThemeMode, loaded: boolean, sound: boolean) {
 }
 
 function RootShell() {
-  const { palette, settings, settingsLoaded, setThemeMode } = useAppTheme();
+  const { palette, settings, settingsLoaded, reducedMotion, setThemeMode } = useAppTheme();
   useUltraTheme(settings.themeMode, settingsLoaded, settings.soundEnabled);
   useWebAccessibility(settings.language, palette.mode, settings.liquidGlass);
   const { isHydrated: subscriptionHydrated, isPro } = useSubscription();
@@ -234,6 +235,10 @@ function RootShell() {
   const { isVisible: guideOpen, isHydrated: onboardingHydrated, completed } = useOnboarding();
   const { mascot, mascotHydrated, editingMascot, cancelMascotPicker, chooseMascot } = useMascot();
   const ready = useOpening(mascotHydrated && onboardingHydrated && settingsLoaded);
+  // Örtünün kalktığı karede, boyanmadan önce: iki görüntünün arasında boş kare kalmaz.
+  useLayoutEffect(() => {
+    if (ready) dismissLaunchShell(reducedMotion);
+  }, [ready, reducedMotion]);
   const firstMascot = ready && needsFirstMascot(completed, mascot);
   const pickerOpen = firstMascot || (ready && editingMascot && !guideOpen);
   const surfaceBlocked = !ready || guideOpen || pickerOpen;
