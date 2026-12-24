@@ -110,6 +110,8 @@ interface AppDataContextValue {
   syncStatus: SyncStatus;
   syncNow: () => Promise<void>;
   addTodo: (payload: TaskPayload, shown?: Arrival | 'tab') => Promise<boolean>;
+  /** First launch: save this task, link it and start its focus in one step. False when nothing was started. */
+  startFocusOn: (title: string, preset: PomodoroPreset) => Promise<boolean>;
   updateTodo: (id: string, payload: TaskPayload) => Promise<boolean>;
   toggleTodo: (id: string, inlineFeedback?: boolean) => Promise<boolean>;
   toggleSubtask: (todoId: string, subtaskId: string) => void;
@@ -849,6 +851,26 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     setRemainingSeconds,
   ]);
 
+  const startFocusOn = useCallback(async (title: string, nextPreset: PomodoroPreset) => {
+    if (!timerReady || isRunning) return false;
+    const id = generateUuid();
+    const saved = await commitTodos((prev) => [{
+      id, title, category: 'genel', priority: 'orta', schedule: 'today', completed: false, createdAt: Date.now(), pomodoroCount: 0,
+    }, ...prev]);
+    if (!saved || endTimestampRef.current !== null) return false;
+    const seconds = getPhaseDurationSeconds('odak', nextPreset);
+    setFocusedTodo(id);
+    setPhase('odak');
+    setPreset(nextPreset);
+    setCustomPhaseDurations({});
+    spareMs.current = null;
+    endTimestampRef.current = Date.now() + seconds * 1000;
+    setRemainingSeconds(seconds);
+    setIsRunning(true);
+    feel(isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
+    return true;
+  }, [commitTodos, isRunning, settings, timerReady, setRemainingSeconds]);
+
   const resetTimer = useCallback(() => {
     if (!timerReady) return;
     // Geri sarılacak bir şey varsa kadran, rakamlar ve ses birlikte geri kurulur.
@@ -1000,6 +1022,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       syncStatus: 'local',
       syncNow,
       addTodo,
+      startFocusOn,
       updateTodo,
       toggleTodo,
       toggleSubtask,
@@ -1047,6 +1070,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       startOverTodoList,
       stats,
       addTodo,
+      startFocusOn,
       updateTodo,
       toggleTodo,
       toggleSubtask,
