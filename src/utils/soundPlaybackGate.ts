@@ -7,8 +7,9 @@ const ALERT_GUARD_MS = 1400;
  * İki şerit: olaylar ve uyarılar sıraya girmez; süre bitince çalan uyarı başarı sesini kesebilir.
  * Parmağın değdiği sesler (öncelik -1) kısadır ve olay sesinin kuyruğuna binebilir; yalnız bir uyarı
  * söyleyeceğini söylerken susar. Aynı dokunuşun kendi olay sesi gelirse bekleyen dokunuş sesi düşer.
+ * Süreler takvim saatiyle değil geçen zamanla ölçülür; telefonun saati geri alınınca sesler susmaz.
  */
-export function createSoundPlaybackGate(now: () => number = Date.now) {
+export function createSoundPlaybackGate(now: () => number = () => performance.now()) {
   let revision = 0;
   let touchRevision = 0;
   let touchedAt = -Infinity;

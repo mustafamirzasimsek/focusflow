@@ -573,7 +573,7 @@ export default function PomodoroScreen({
   const handleTurn = useCallback((minutes: number) => {
     setWindingMinutes(minutes);
     const inFive = minutes % 5;
-    const now = Date.now();
+    const now = performance.now();
     // Kol savrulunca ara dişlerin sesi susar, yalnız beşlikler sayılır; yoksa dişler birbirine karışıp vızıldar.
     const fast = now - turnedAt.current < 45;
     turnedAt.current = now;
