@@ -165,6 +165,7 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
     drop: () => { if (play.take() !== null) park(latest.current.minutes); },
   }), [park, play]);
 
+  // Gesture Handler bu işlevleri parmak hareket ettikçe çağırır, çizim sırasında değil.
   const pan = useMemo(() => Gesture.Pan()
     .enabled(available)
     .minDistance(1)
@@ -183,6 +184,7 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
       lastAngle.set(dialAngle(event.absoluteX - originX.get(), event.absoluteY - originY.get()));
       held.set(withSpring(1, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.System }));
     })
+    // eslint-disable-next-line react-hooks/refs
     .onUpdate((event) => {
       dragging.set(true);
       const angle = dialAngle(event.absoluteX - originX.get(), event.absoluteY - originY.get());
@@ -206,6 +208,7 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
       if (atEnd && !stopped.get()) scheduleOnRN(onStop);
       stopped.set(atEnd);
     })
+    // eslint-disable-next-line react-hooks/refs
     .onFinalize((event, success) => {
       held.set(withSpring(0, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.System }));
       const moved = dragging.get();
