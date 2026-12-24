@@ -22,9 +22,8 @@ import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { MascotPicker } from '@/components/onboarding/MascotPicker';
 import { MASCOT_OPTIONS, needsFirstMascot, parseMascotId } from '@/components/onboarding/mascotChoices';
 import { MascotProvider, useMascot } from '@/context/MascotContext';
-import { OnboardingStoryModal } from '@/components/onboarding/OnboardingStoryModal';
-import { PaywallModal } from '@/components/pro/PaywallModal';
 import { CrtOverlay } from '@/components/ui/CrtOverlay';
+import { OnboardingPart, PaywallPart, preloadOnboarding } from '@/components/ui/LaterParts';
 import { AppDataProvider } from '@/context/AppDataContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { OnboardingProvider, useOnboarding } from '@/context/OnboardingContext';
@@ -242,6 +241,10 @@ function RootShell() {
   const firstMascot = ready && needsFirstMascot(completed, mascot);
   const pickerOpen = firstMascot || (ready && editingMascot && !guideOpen);
   const surfaceBlocked = !ready || guideOpen || pickerOpen;
+  // İlk ziyarette yazı tiplerini ve maskot seçimini beklemeden inmeye başlar.
+  useEffect(() => {
+    if (guideOpen) preloadOnboarding();
+  }, [guideOpen]);
   const mainLayer = useRef<React.ComponentRef<typeof View>>(null);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -283,7 +286,7 @@ function RootShell() {
       </Stack>
       </View>
       {!ready ? <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.bg, zIndex: 100 }]} /> : null}
-      {ready && !pickerOpen ? <OnboardingStoryModal /> : null}
+      {ready && !pickerOpen ? <OnboardingPart /> : null}
       {pickerOpen ? (
         <MascotPicker
           key={firstMascot ? 'first-mascot' : 'change-mascot'}
@@ -295,7 +298,7 @@ function RootShell() {
           renderMascot={(id, size, selected) => <MascotAvatar id={parseMascotId(id) ?? 'buti'} size={size} celebrating={selected} />}
         />
       ) : null}
-      <PaywallModal />
+      <PaywallPart />
       <CrtOverlay />
       <ThemeCurtain />
     </View>
