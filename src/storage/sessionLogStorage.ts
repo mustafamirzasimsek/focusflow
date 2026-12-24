@@ -1,13 +1,24 @@
+import type { CategoryId } from '../types/todo.ts';
 import { localJson } from './localJson.ts';
 
 export const SESSION_LOG_STORAGE_KEY = '@ps1_gorev_karti/session_log_v1';
 
+/** Haftanın dağılımı bu kayıtlardan çıkar; ekranda yalnız son birkaçı listelenir. */
+export const MAX_LOG_ENTRIES = 400;
+
 export interface FocusSessionLogEntry {
   id: string;
+  /** Yeni bir değer eklenmez: eski sürümler tanımadığı satırı atar. */
   mode: 'pomodoro' | 'stopwatch';
   minutes: number;
   todoTitle?: string | null;
   completedAt: number;
+  taskId?: string | null;
+  category?: CategoryId;
+  /** Yarıda bitirilen ya da süre dolduktan sonra eklenen dakikalar; tam tur sayılmaz. */
+  partial?: true;
+  /** Yarıda bitirilen odağın kurulduğu dakika. */
+  plannedMinutes?: number;
 }
 
 /**
@@ -16,7 +27,7 @@ export interface FocusSessionLogEntry {
 export function appendSessionLogEntry(
   entries: FocusSessionLogEntry[],
   entry: FocusSessionLogEntry,
-  maxItems: number = 30
+  maxItems: number = MAX_LOG_ENTRIES
 ): FocusSessionLogEntry[] {
   const limit = Math.max(1, Math.floor(maxItems));
   if (entries.some(({ id }) => id === entry.id)) return entries;

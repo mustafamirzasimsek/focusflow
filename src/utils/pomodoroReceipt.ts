@@ -1,6 +1,6 @@
 import { MAX_HISTORY_DAYS, recordFocusHistoryEntry, sanitizeFocusHistory, type FocusHistoryMap } from '../storage/focusHistoryStorage.ts';
 import { CORRUPT_BACKUP_SUFFIX } from '../storage/guardedJson.ts';
-import { appendSessionLogEntry, sanitizeSessionLog, type FocusSessionLogEntry } from '../storage/sessionLogStorage.ts';
+import { appendSessionLogEntry, MAX_LOG_ENTRIES, sanitizeSessionLog, type FocusSessionLogEntry } from '../storage/sessionLogStorage.ts';
 import type { PomodoroDailyStats, TodoItem } from '../types/todo.ts';
 import { rollDailyStatsToToday } from './pomodoroHelpers.ts';
 
@@ -98,7 +98,7 @@ function addToDaily(daily: PomodoroDailyStats, receipt: NativePomodoroReceipt, t
 
 function addToLog(log: FocusSessionLogEntry[], { id, minutes, todoTitle, completedAt, mode }: NativePomodoroReceipt): FocusSessionLogEntry[] {
   return appendSessionLogEntry(log, { id, mode: mode ?? 'pomodoro', minutes, todoTitle, completedAt }, log.length + 1)
-    .sort((a, b) => b.completedAt - a.completedAt).slice(0, 30);
+    .sort((a, b) => b.completedAt - a.completedAt).slice(0, MAX_LOG_ENTRIES);
 }
 
 /** The records as they read once this session is in them. */
