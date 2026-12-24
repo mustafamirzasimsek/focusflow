@@ -1,333 +1,242 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ProBadge } from '@/components/pro/ProBadge';
-import { useSubscription } from '@/context/SubscriptionContext';
-import {
-  formatSessionTimeTr,
-  type FocusSessionLogEntry,
-} from '@/storage/sessionLogStorage';
+import React, { useEffect, useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
+import { useI18n } from '@/i18n/useI18n';
+import type { FocusHistoryMap } from '@/storage/focusHistoryStorage';
+import type { FocusSessionLogEntry } from '@/storage/sessionLogStorage';
+import { lightLayer } from '@/theme/material';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
-import { triggerSelectHaptic } from '@/utils/haptics';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
+import { formatFocusMinutes, plannedMinutesOf, weeklySplit } from '@/utils/weeklySplit';
+
+const RECENT_SESSIONS = 5;
+
+/** Çubukların da ışığı yukarıdan gelir. */
+export const BAR_LIGHT = lightLayer('linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 60%)');
+
+function SplitBar({ ratio, order, color, reducedMotion }: {
+  /** En uzun satıra göre uzunluk, 0 ile 1 arası. */
+  ratio: number;
+  order: number;
+  color: string;
+  reducedMotion: boolean;
+}) {
+  const currentRatio = useSharedValue(reducedMotion ? ratio : 0);
+  useEffect(() => {
+    cancelAnimation(currentRatio);
+    if (reducedMotion) {
+      currentRatio.set(ratio);
+    } else if (currentRatio.get() !== ratio) {
+      currentRatio.set(withDelay(order * 34, withTiming(ratio, {
+        duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
+      })));
+    }
+    return () => cancelAnimation(currentRatio);
+  }, [currentRatio, order, ratio, reducedMotion]);
+  const growthStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: reducedMotion ? 1 : currentRatio.get() / ratio }],
+  }), [ratio, reducedMotion]);
+  return (
+    <Animated.View
+      testID="weekly-split-bar"
+      style={[styles.splitBar, BAR_LIGHT, { backgroundColor: color, width: `${ratio * 100}%` }, growthStyle]}
+    />
+  );
+}
 
 interface SessionLogCardProps {
   entries: FocusSessionLogEntry[];
+  history: FocusHistoryMap;
+  todayKey: string;
 }
 
-const PREVIEW_ROWS = [
-  { id: 'p1', minutes: '25 dk', label: 'Odak oturumu', time: '14:30' },
-  { id: 'p2', minutes: '18 dk', label: 'Kronometre kaydı', time: '11:15' },
-  { id: 'p3', minutes: '50 dk', label: 'Derin çalışma', time: '09:00' },
-] as const;
-
-export function SessionLogCard({ entries }: SessionLogCardProps) {
-  const { palette, settings } = useAppTheme();
-  const { isPro, openPaywall } = useSubscription();
-  const shadows = THEME_SHADOWS[palette.mode];
-
-  const visibleEntries = entries.slice(0, 8);
-
-  const handleUnlockPress = () => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
-    openPaywall('analytics');
-  };
+/**
+ * Odak analizinin açılan bölümü: önce haftanın görevlere dağılımı, sonra son oturumlar.
+ * Yalnız bölüm açılınca kurulur; çubuklar o anda uzar. Pro denetimi FocusInsightsCard'dadır.
+ */
+export function SessionLogCard({ entries, history, todayKey }: SessionLogCardProps) {
+  const { palette } = useAppTheme();
+  const { lang, t } = useI18n();
+  const { reducedMotion } = useMotionPreference();
+  const rows = useMemo(() => weeklySplit(entries, history, todayKey), [entries, history, todayKey]);
+  // Yalnız 'other' varsa hangi işe gittiği hiç bilinmiyordur; satır yerine ne görüneceği yazar.
+  const splitRows = rows.some(({ kind }) => kind !== 'other') ? rows : [];
+  const longest = Math.max(1, ...splitRows.map(({ minutes }) => minutes));
+  const recent = entries.slice(0, RECENT_SESSIONS);
+  const hasPlanned = recent.some((entry) => plannedMinutesOf(entry) !== null);
+  const locale = lang === 'tr' ? 'tr-TR' : 'en-US';
+  const well = { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle };
 
   return (
-    <View style={shadows.card}>
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: palette.surface,
-            borderColor: palette.borderSubtle,
-          },
-        ]}
-      >
-        <View style={styles.headerRow}>
-          <View style={styles.headerLeft}>
-            <Text
-              style={[
-                styles.eyebrow,
-                { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
-              ]}
-            >
-              OTURUM GÜNLÜĞÜ
-            </Text>
-            {!isPro ? <ProBadge size="xs" /> : null}
-          </View>
-
-          {isPro ? (
-            <Text
-              style={[
-                styles.countText,
-                NUMERIC_TEXT_STYLE,
-                { color: palette.inkMuted, fontFamily: FONTS.numeric },
-              ]}
-            >
-              {entries.length} kayıt
-            </Text>
-          ) : (
-            <Text
-              style={[
-                styles.countText,
-                { color: palette.inkSubtle, fontFamily: FONTS.mono },
-              ]}
-            >
-              Son oturumlar
-            </Text>
-          )}
+    <View style={styles.body}>
+      {splitRows.length === 0 ? (
+        <View style={[styles.emptyWell, well]}>
+          <Text style={[styles.emptyText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+            {t('Göreve bağlı odakların burada görünür.', 'Focus linked to a task shows up here.')}
+          </Text>
         </View>
-
-        {isPro ? (
-          visibleEntries.length === 0 ? (
-            <View
-              style={[
-                styles.emptyWell,
-                {
-                  backgroundColor: palette.bgSecondary,
-                  borderColor: palette.borderSubtle,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.emptyTitle,
-                  { color: palette.inkMuted, fontFamily: FONTS.monoMedium },
-                ]}
+      ) : (
+        <View testID="weekly-split" style={[styles.splitWell, well]}>
+          {splitRows.map(({ key, kind, minutes, title }, order) => {
+            const label = kind === 'none' ? t('Görev bağlamadan', 'No task linked')
+              : kind === 'other' ? t('Diğer', 'Other') : title;
+            return (
+              <View
+                key={key}
+                accessible
+                accessibilityLabel={t(`${label}: ${minutes} dakika`, `${label}: ${minutes} minutes`)}
+                style={styles.splitRow}
               >
-                Henüz kayıtlı odak oturumu yok.
-              </Text>
-              <Text
-                style={[
-                  styles.emptySub,
-                  { color: palette.inkSubtle, fontFamily: FONTS.mono },
-                ]}
-              >
-                Bir Pomodoro veya Kronometre oturumu tamamladığında burada listelenir.
-              </Text>
-            </View>
-          ) : (
-            <View
-              style={[
-                styles.listWell,
-                {
-                  backgroundColor: palette.bgSecondary,
-                  borderColor: palette.borderSubtle,
-                },
-              ]}
-            >
-              {visibleEntries.map((entry, idx) => {
-                const isStopwatch = entry.mode === 'stopwatch';
-                const modeLabel = isStopwatch ? 'Kronometre' : 'Odak';
-                const titleText = entry.todoTitle?.trim() || modeLabel;
-                const timeText = formatSessionTimeTr(entry.completedAt);
+                <View style={styles.splitHead}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.splitTitle, {
+                      color: kind === 'task' ? palette.ink : palette.inkMuted, fontFamily: FONTS.uiMedium,
+                    }]}
+                  >
+                    {label}
+                  </Text>
+                  <Text style={[styles.splitTime, NUMERIC_TEXT_STYLE, { color: palette.inkMuted, fontFamily: FONTS.numeric }]}>
+                    {formatFocusMinutes(minutes, lang)}
+                  </Text>
+                </View>
+                <View style={[styles.splitTrack, { backgroundColor: palette.surfaceSecondary }]}>
+                  <SplitBar ratio={minutes / longest} order={order} reducedMotion={reducedMotion}
+                    color={order === 0 ? palette.brand.primary : palette.brand.primaryMuted} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
 
-                return (
-                  <React.Fragment key={entry.id}>
-                    {idx > 0 ? (
-                      <View style={[styles.divider, { backgroundColor: palette.divider }]} />
-                    ) : null}
-                    <View
-                      accessible
-                      accessibilityLabel={`${entry.minutes} dakika, ${titleText}, saat ${timeText}`}
-                      style={styles.logRow}
-                    >
-                      <View
-                        style={[
-                          styles.modeDot,
-                          {
-                            backgroundColor: isStopwatch
-                              ? palette.success
-                              : palette.brand.primary,
-                          },
-                        ]}
-                      />
+      {recent.length > 0 ? (
+        <View style={styles.recent}>
+          <Text accessibilityRole="header" style={[styles.recentHeading, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+            {t('Son oturumlar', 'Recent sessions')}
+          </Text>
+          <View style={[styles.listWell, well]}>
+            {recent.map((entry, idx) => {
+              const isStopwatch = entry.mode === 'stopwatch';
+              const modeLabel = isStopwatch ? t('Kronometre', 'Stopwatch') : t('Odak', 'Focus');
+              const titleText = entry.todoTitle?.trim() || modeLabel;
+              const timeText = new Date(entry.completedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+              const planned = plannedMinutesOf(entry);
 
-                      <Text
-                        style={[
-                          styles.durationText,
-                          NUMERIC_TEXT_STYLE,
-                          { color: palette.ink, fontFamily: FONTS.numericBold },
-                        ]}
-                      >
-                        {entry.minutes} dk
-                      </Text>
-
-                      <Text
-                        style={[
-                          styles.sepDot,
-                          { color: palette.inkSubtle, fontFamily: FONTS.mono },
-                        ]}
-                      >
-                        ·
-                      </Text>
-
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.titleText,
-                          { color: palette.inkMuted, fontFamily: FONTS.monoMedium },
-                        ]}
-                      >
-                        {titleText}
-                      </Text>
-
-                      <Text
-                        style={[
-                          styles.timeText,
-                          NUMERIC_TEXT_STYLE,
-                          { color: palette.inkSubtle, fontFamily: FONTS.numeric },
-                        ]}
-                      >
-                        {timeText}
-                      </Text>
-                    </View>
-                  </React.Fragment>
-                );
-              })}
-            </View>
-          )
-        ) : (
-          <View
-            style={[
-              styles.lockedWell,
-              {
-                backgroundColor: palette.bgSecondary,
-                borderColor: palette.borderSubtle,
-              },
-            ]}
-          >
-            <View pointerEvents="none" style={styles.previewList}>
-              {PREVIEW_ROWS.map((row, idx) => (
-                <React.Fragment key={row.id}>
+              return (
+                <React.Fragment key={entry.id}>
                   {idx > 0 ? (
                     <View style={[styles.divider, { backgroundColor: palette.divider }]} />
                   ) : null}
-                  <View style={styles.previewRow}>
+                  <View
+                    accessible
+                    accessibilityLabel={planned === null
+                      ? t(`${entry.minutes} dakika, ${titleText}, saat ${timeText}`,
+                        `${entry.minutes} minutes, ${titleText}, at ${timeText}`)
+                      : t(`${planned} dakikalık odaktan ${entry.minutes} dakika, ${titleText}, saat ${timeText}`,
+                        `${entry.minutes} of ${planned} minutes, ${titleText}, at ${timeText}`)}
+                    style={styles.logRow}
+                  >
                     <View
-                      style={[styles.modeDot, { backgroundColor: palette.brand.primaryBorder }]}
+                      style={[styles.modeDot, { backgroundColor: isStopwatch ? palette.success : palette.brand.primary }]}
                     />
                     <Text
                       style={[
                         styles.durationText,
+                        // "12/25 dk" varsa bütün satırların adı aynı yerde başlasın.
+                        hasPlanned && styles.durationTextWide,
                         NUMERIC_TEXT_STYLE,
-                        { color: palette.inkMuted, fontFamily: FONTS.numeric },
+                        { color: palette.ink, fontFamily: FONTS.numericBold },
                       ]}
                     >
-                      {row.minutes}
+                      {planned === null ? entry.minutes : `${entry.minutes}/${planned}`} {t('dk', 'min')}
                     </Text>
+                    <Text style={[styles.sepDot, { color: palette.inkSubtle, fontFamily: FONTS.ui }]}>·</Text>
                     <Text
                       numberOfLines={1}
-                      style={[
-                        styles.titleText,
-                        { color: palette.inkSubtle, fontFamily: FONTS.mono },
-                      ]}
+                      style={[styles.titleText, { color: palette.inkMuted, fontFamily: FONTS.uiMedium }]}
                     >
-                      {row.label}
+                      {titleText}
                     </Text>
                     <Text
-                      style={[
-                        styles.timeText,
-                        NUMERIC_TEXT_STYLE,
-                        { color: palette.inkSubtle, fontFamily: FONTS.numeric },
-                      ]}
+                      style={[styles.timeText, NUMERIC_TEXT_STYLE, { color: palette.inkSubtle, fontFamily: FONTS.numeric }]}
                     >
-                      {row.time}
+                      {timeText}
                     </Text>
                   </View>
                 </React.Fragment>
-              ))}
-            </View>
-
-            <View style={styles.lockedContent}>
-              <Text
-                style={[
-                  styles.lockedTitle,
-                  { color: palette.ink, fontFamily: FONTS.displayBold },
-                ]}
-              >
-                Oturum geçmişini tek akışta gör
-              </Text>
-              <Text
-                style={[
-                  styles.lockedDesc,
-                  { color: palette.inkMuted, fontFamily: FONTS.mono },
-                ]}
-              >
-                Tamamladığın Pomodoro ve Kronometre oturumlarını saat ve görev bazında izle.
-              </Text>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Oturum Günlüğünü Aç"
-                onPress={handleUnlockPress}
-                style={({ pressed }) => [
-                  styles.unlockBtn,
-                  {
-                    backgroundColor: pressed
-                      ? palette.brand.primaryPressed
-                      : palette.brand.primary,
-                    borderColor: palette.brand.primaryBorder,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.unlockBtnText,
-                    { color: palette.brand.onPrimary, fontFamily: FONTS.displayBold },
-                  ]}
-                >
-                  Oturum Günlüğünü Aç
-                </Text>
-              </Pressable>
-            </View>
+              );
+            })}
           </View>
-        )}
-      </View>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    gap: 12,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  eyebrow: {
-    fontSize: 10,
-    letterSpacing: 1.1,
-  },
-  countText: {
-    fontSize: 11,
-  },
+  body: { gap: 12 },
   emptyWell: {
     borderWidth: 1,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
-    gap: 4,
     alignItems: 'center',
   },
-  emptyTitle: {
+  emptyText: {
     fontSize: 12,
+    lineHeight: 17,
     textAlign: 'center',
   },
-  emptySub: {
-    fontSize: 11,
-    lineHeight: 16,
-    textAlign: 'center',
+  splitWell: {
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  splitRow: {
+    minHeight: 36,
+    justifyContent: 'center',
+    gap: 4,
+  },
+  splitHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  splitTitle: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  splitTime: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  splitTrack: {
+    height: 6,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  splitBar: {
+    transformOrigin: 'left center',
+    minWidth: 4,
+    height: 6,
+    borderRadius: 2,
+  },
+  recent: { gap: 6 },
+  recentHeading: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   listWell: {
     borderWidth: 1,
@@ -350,12 +259,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     minWidth: 42,
   },
+  durationTextWide: { minWidth: 66 },
   sepDot: {
     fontSize: 12,
   },
   titleText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 12.5,
+    fontWeight: '500',
   },
   timeText: {
     fontSize: 11,
@@ -363,46 +274,5 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     marginHorizontal: 12,
-  },
-  lockedWell: {
-    borderWidth: 1,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    gap: 12,
-  },
-  previewList: {
-    opacity: 0.52,
-    gap: 2,
-  },
-  previewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    gap: 7,
-  },
-  lockedContent: {
-    alignItems: 'center',
-    gap: 6,
-  },
-  lockedTitle: {
-    fontSize: 14,
-    textAlign: 'center',
-    letterSpacing: 0.2,
-  },
-  lockedDesc: {
-    fontSize: 11.5,
-    lineHeight: 16,
-    textAlign: 'center',
-  },
-  unlockBtn: {
-    marginTop: 4,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderWidth: 1,
-    borderRadius: RADIUS.md,
-  },
-  unlockBtnText: {
-    fontSize: 12.5,
-    letterSpacing: 0.3,
   },
 });
