@@ -42,8 +42,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { set: scenes2, part: 'dial-' }
-          - { set: scenes2, part: 'dial-flick|dial-typed|dial-held', old: 48c465f }
+          - { set: scenes, part: 'damaged|old-|tabs-|first-run|undo|dial|custom|backup|queue|streak|tomorrow' }
+          - { set: scenes, part: 'stopwatch|clock|pause|midnight|long-gone|freeze|reload-storm|double|hammer|capture|^delete|back-' }
+          - { set: scenes, part: 'search|storage|small|odd-text|reduced|offline|account' }
+          - { set: scenes, part: 'many|long-life|idle|language|web-shell' }
+          - { set: scenes, part: 'monkey' }
+          - { set: scenes2, part: 'dial-flick|dial-typed' }
+          - { set: scenes2, part: 'dial-h|rewind|stopwatch|blocked|lock-' }
+          - { set: scenes2, part: 'finish|sound' }
+          - { set: scenes2, part: 'flight|complete|undo|add-|capture|shield|turn-while' }
+          - { set: scenes2, part: 'loud-monkey' }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,10 +61,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - if: ${{ matrix.old }}
-        run: |
-          git fetch -q --depth 40 origin claude/butino-stres-testi-56gi7d
-          git show ${{ matrix.old }}:src/components/pomodoro/DialCrown.tsx > src/components/pomodoro/DialCrown.tsx; git show "${{ matrix.old }}:src/app/(tabs)/pomodoro.tsx" > "src/app/(tabs)/pomodoro.tsx"; git diff --stat
       - name: Export web builds (the account build has a placeholder key and never reaches a server)
         env:
           EXPO_NO_TELEMETRY: '1'
@@ -86,3 +90,76 @@ jobs:
           echo "===PACK-BEGIN==="
           tar cf - *.jpg 2>/dev/null | base64 -w 6000
           echo "===PACK-END==="
+  releases:
+    if: ${{ !contains(github.event.head_commit.message, '[no-stress]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Two releases, prepared the way the deploy does it
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          GITHUB_PAGES: 'true'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+        run: |
+          set +e
+          npx expo export --platform web --output-dir /tmp/raw1 > /tmp/e1.txt 2>&1 || tail -30 /tmp/e1.txt
+          echo "globalThis.__butinoTrial = 2;" >> src/app/_layout.tsx
+          npx expo export --clear --platform web --output-dir /tmp/raw2 > /tmp/e2.txt 2>&1 || tail -30 /tmp/e2.txt
+          git show 64031f7:scripts/prepare-public-offline.mjs > scripts/stress/before.mjs
+          sed "s/fetch(request, { cache: 'no-cache' })/fetch(request)/" scripts/prepare-public-offline.mjs > scripts/stress/plain.mjs
+          make() { # name, raw export, offline script
+            cp -r "$2" /tmp/$1 && node scripts/harden-public-web.mjs /tmp/$1/index.html && node scripts/add-home-screen-icon.mjs /tmp/$1
+            [ -z "$3" ] || node "$3" github-pages /tmp/$1 || echo "RESULT prepare $1 failed"
+            cp /tmp/$1/index.html /tmp/$1/404.html
+          }
+          make v1 /tmp/raw1 scripts/prepare-public-offline.mjs; make v2 /tmp/raw2 scripts/prepare-public-offline.mjs
+          make v1before /tmp/raw1 scripts/stress/before.mjs
+          make v1plain /tmp/raw1 scripts/stress/plain.mjs; make v2plain /tmp/raw2 scripts/stress/plain.mjs
+          make v2none /tmp/raw2 ''
+          make v2bad /tmp/raw2 scripts/prepare-public-offline.mjs; f=$(find /tmp/v2bad/assets -name '*.wav' | head -1); echo x >> "$f"
+          ls /tmp/v1 /tmp/v1/_expo/static/js/web /tmp/v2/_expo/static/js/web
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout /tmp/k.pem -out /tmp/c.pem -subj /CN=mustafamirzasimsek.github.io -addext subjectAltName=DNS:mustafamirzasimsek.github.io 2>/dev/null
+          exit 0
+      - name: Play them
+        timeout-minutes: 8
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          export ONLY=$(printf '%s' "$MESSAGE" | grep -oP '(?<=\[only ).*?(?=\])' | head -1)
+          export SPKI=$(openssl x509 -in /tmp/c.pem -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64)
+          node scripts/stress/release.mjs /tmp/shots '{"v1":"/tmp/v1","v2":"/tmp/v2","v1before":"/tmp/v1before","v1plain":"/tmp/v1plain","v2plain":"/tmp/v2plain","v2none":"/tmp/v2none","v2bad":"/tmp/v2bad"}' || echo "RESULT release run failed"
+      - name: Pictures as text
+        run: |
+          mkdir -p /tmp/shots && cd /tmp/shots && ls -la
+          echo "===PACK-BEGIN==="
+          tar cf - *.jpg 2>/dev/null | base64 -w 6000
+          echo "===PACK-END==="
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Web build as text
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+        run: |
+          npx expo export --platform web --output-dir /tmp/web > /tmp/w.txt 2>&1 || tail -30 /tmp/w.txt
+          tar czf /tmp/web.tgz -C /tmp/web . && ls -la /tmp/web.tgz && sha256sum /tmp/web.tgz
+          echo "===WEB-BEGIN==="; base64 -w 6000 /tmp/web.tgz; echo "===WEB-END==="
