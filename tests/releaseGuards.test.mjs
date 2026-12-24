@@ -55,3 +55,23 @@ test('a toast re-renders only its host, not every app-data screen', () => {
   assert.doesNotMatch(value, /^\s+toast,$/m);
   assert.match(read('src/app/(tabs)/_layout.tsx'), /useToastState\(\)/);
 });
+
+test('leaving a focus with minutes behind it asks on the tapped control, and whatever is left is offered', () => {
+  const screen = read('src/app/(tabs)/pomodoro.tsx');
+  assert.match(screen, /onPress=\{handleSkipPress\}/);
+  for (const key of ["'skip'", '`phase:${nextPhase}`', '`preset:${nextPreset.id}`', '`custom:${validMinutes}`']) {
+    assert.ok(screen.includes(`worked > 0 && !confirms(${key})`), key);
+  }
+  const data = read('src/context/AppDataContext.tsx');
+  for (const name of ['resetTimer', 'selectPhase', 'selectPreset', 'setCustomPhaseDuration']) {
+    const [body] = data.slice(data.indexOf(`const ${name} = useCallback(`)).split('\n  const ');
+    assert.match(body, /const left = earlyReceipt\(\);[\s\S]*?offerMinutes\(left\);/, name);
+  }
+});
+
+test('the finish window does not open the keyboard by itself, and the keyboard does not resize it', () => {
+  const window = read('src/components/pomodoro/FocusCompleteModal.tsx');
+  assert.doesNotMatch(window, /autoFocus/);
+  assert.match(window, /const dialSize = .*room\.height \* 0\.18/);
+  assert.match(window, /maxHeight: Math\.max\(230, room\.height \* 0\.87\)/);
+});

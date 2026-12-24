@@ -734,7 +734,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     const now = Date.now();
     const deadline = endTimestampRef.current;
     const total = getPhaseDurationSeconds('odak', curPreset, durations.odak);
-    const minutes = elapsedFocusMinutes(total, deadline === null ? displayClock.getSnapshot() : computeRemainingSeconds(deadline, now));
+    // Saat az önce geri alındıysa bitiş anı henüz kaymamıştır; ekranda görünen süre doğrudur.
+    const shown = displayClock.getSnapshot();
+    const minutes = elapsedFocusMinutes(total, deadline === null ? shown : Math.min(shown, computeRemainingSeconds(deadline, now)));
     return minutes < 1 ? null : createFocusReceipt({
       platform: PLATFORM, completedAt: now, minutes, taskId, todos: curTodos, partial: true, plannedMinutes: Math.round(total / 60),
     });
