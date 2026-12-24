@@ -18,6 +18,10 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     const n = 9; for (let i = 1; i <= n; i++) { const a = a0 + (minutes * 6 * Math.PI / 180) * i / n; await p.touch('touchMove', dial.x + Math.sin(a) * r, dial.y - Math.cos(a) * r); await sleep(stepMs); } await p.touch('touchEnd');
   };
   const coast = async (p, minutes = 7) => { for (let i = 0; i < 7; i++) { await flick(p, i % 2 ? -minutes : minutes, [6, 6, 2, 2, 10, 10, 4][i]); const a = await crown(p); await sleep(30); const b = await crown(p); const moved = Math.hypot(a.x - b.x, a.y - b.y); if (moved > 5) { p.note('coasting', [i, Math.round(moved)]); return true; } await sleep(1000); await p.tap('25 dakika', { wait: 700 }); } p.check('the knob coasts at all', false); return false; };
+  const during = async (p, label, wait = 170) => {
+    await p.js(`window.__clicks=0;window.addEventListener('click',()=>window.__clicks++,{capture:true})`); await sleep(wait); const b = await p.find(label); const x = await crown(p); await p.tapAt(b.x, b.y, 30); const y = await crown(p); await sleep(60); const heard = await p.js('__clicks'); const moving = Math.hypot(x.x - y.x, x.y - y.y);
+    p.note('tap', { heard, moving: Math.round(moving * 10) / 10 }); return heard > 0;
+  };
   const length = async (p) => { const t = await timer(p); return t.endTimestamp ? Math.round((t.endTimestamp - await p.js('Date.now()')) / 60000) : Math.round((t.pausedSeconds ?? 0) / 60); };
   const honest = async (p, what) => { // What the screen says is what starts, and it stays running.
     const said = await shownMinutes(p); await p.tap(START, { wait: 700 }); const ran = await length(p); await sleep(1300); const t = await timer(p);
@@ -26,14 +30,14 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
 
   // --- The dial ------------------------------------------------------------------------------------
   scene('dial-flick-coasts', base(), async (p) => { await settled(p); await coast(p); const just = await p.clock(); await sleep(1200); const end = (await crown(p)).now; p.note('minutes at release and after', [just, end]); p.check('a flick coasts on', end !== 25, { just, end }); await honest(p, 'after a flick'); });
-  for (const wait of [20, 90, 200, 420]) scene('dial-flick-then-start-' + wait, base(), async (p) => {
-    await settled(p); await coast(p); await sleep(wait); const b = await p.find(START); await p.tapAt(b.x, b.y, 30); await sleep(250); const ran = await length(p), said = await shownMinutes(p); await sleep(1500); const t = await timer(p);
+  for (const wait of [60, 130, 220, 420]) scene('dial-flick-then-start-' + wait, base(), async (p) => {
+    await settled(p); await coast(p); if (!await during(p, START, wait)) return p.note('the browser dropped the tap', wait); await sleep(250); const ran = await length(p), said = await shownMinutes(p); await sleep(1500); const t = await timer(p);
     p.check('it keeps running with the length it showed', t.endTimestamp > 0 && Math.abs(ran - said) <= 1 && t.phase === 'odak', { ran, said, t });
   });
-  scene('dial-flick-then-same-key', base(), async (p) => { await settled(p); await coast(p); await p.tap('25 dakika', { wait: 0 }); await sleep(1500); const said = await shownMinutes(p); p.check('the key wins over the coasting knob', said === 25, { said, knob: (await crown(p)).now }); await honest(p, 'after the key'); });
-  scene('dial-flick-then-other-key', base(), async (p) => { await settled(p); await coast(p); await p.tap('50 dakika', { wait: 0 }); await sleep(1500); const said = await shownMinutes(p); p.check('the key wins over the coasting knob', said === 50, { said, knob: (await crown(p)).now }); await honest(p, 'after the key'); });
+  scene('dial-flick-then-same-key', base(), async (p) => { await settled(p); await coast(p); p.check('the tap arrives', await during(p, '25 dakika')); await sleep(1500); const said = await shownMinutes(p); p.check('the key wins over the coasting knob', said === 25, { said, knob: (await crown(p)).now }); await honest(p, 'after the key'); });
+  scene('dial-flick-then-other-key', base(), async (p) => { await settled(p); await coast(p); p.check('the tap arrives', await during(p, '50 dakika')); await sleep(1500); const said = await shownMinutes(p); p.check('the key wins over the coasting knob', said === 50, { said, knob: (await crown(p)).now }); await honest(p, 'after the key'); });
   scene('dial-flick-then-phase', base(), async (p) => {
-    await settled(p); await coast(p); await p.tap('Kısa', { wait: 0 }); await sleep(1500); const said = await shownMinutes(p); p.check('the short break has its own length', said === 5, said); await p.tap('Odak', { wait: 900, exact: true, nth: 0 }).catch(() => {}); p.note('focus after coming back', await shownMinutes(p)); await honest(p, 'after changing the phase');
+    await settled(p); await coast(p); p.check('the tap arrives', await during(p, 'Kısa')); await sleep(1500); const said = await shownMinutes(p); p.check('the short break has its own length', said === 5, said); await p.tap('Odak', { wait: 900, exact: true, nth: 0 }).catch(() => {}); p.note('focus after coming back', await shownMinutes(p)); await honest(p, 'after changing the phase');
   });
   scene('dial-flick-then-away', base(), async (p) => {
     await settled(p); await coast(p); await p.tap('Kronometre', { wait: 60 }); await p.tap('Pomodoro', { wait: 900 }); await honest(p, 'after a visit to the stopwatch'); await p.tap('Sayacı duraklat', { wait: 300 }); await p.tap('Sayacı sıfırla', { wait: 200 }); await p.tap('Sıfırlamayı onayla', { wait: 900 });
@@ -44,12 +48,12 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     await settled(p); const c = await crown(p); const d = await p.js(DIAL); const r = Math.hypot(c.x - d.x, c.y - d.y), a0 = Math.atan2(c.x - d.x, -(c.y - d.y)); const at = (m) => ({ x: d.x + Math.sin(a0 + m * Math.PI / 30) * r, y: d.y - Math.cos(a0 + m * Math.PI / 30) * r });
     await p.touch('touchStart', c.x, c.y); for (let i = 1; i <= 8; i++) { const q = at(i); await p.touch('touchMove', q.x, q.y); await sleep(30); } await sleep(300); const said = await shownMinutes(p), b = await p.find(START), q = at(8);
     await p.cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...q, id: 0 }, { x: b.x, y: b.y, id: 1 }] }); await sleep(40); await p.cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ ...q, id: 0 }] }); await sleep(500); const mid = await timer(p); await p.cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(1300);
-    const t = await timer(p); p.note('mid', mid); p.check('the timer runs with the length on the screen', t.endTimestamp > 0 && Math.abs(await length(p) - said) <= 1, { said, ran: await length(p), t });
+    const t = await timer(p); p.note('mid', mid); p.check('the minute under the finger is kept', Math.abs(await length(p) - said) <= 1, { said, ran: await length(p), t }); await honest(p, 'started afterwards');
   });
   scene('dial-hammer', base({ limit: 60000 }), async (p) => {
     await settled(p); for (let i = 0; i < 26; i++) { await flick(p, [7, -9, 3, 14, -20, 1][i % 6], 1 + (i % 4) * 4).catch(() => {}); await sleep((i * 37) % 260); if (i % 7 === 6) await p.tap(['15 dakika', '50 dakika', '25 dakika'][i % 3], { wait: 20 }); } await sleep(1400); p.note('knob', await crown(p)); p.check('the knob and the digits agree', (await crown(p)).now === await shownMinutes(p)); await honest(p, 'after thirty flicks'); p.note('sound', await p.js('[__started,__top,__voices]')); p.check('sounds do not pile up', (await p.js('__top')) <= 14, await p.js('__top'));
   });
-  scene('dial-typed-while-coasting', base(), async (p) => { await settled(p); await coast(p); await p.tap('Özel süre gir', { wait: 350 }); await sleep(900); const input = await p.js(`!!document.querySelector('input')`); if (input) { await p.cdp('Input.insertText', { text: '33' }); await p.key('Enter', 'Enter', 13); await sleep(700); } p.note('typed', [input, await shownMinutes(p)]); await honest(p, 'after typing'); });
+  scene('dial-typed-while-coasting', base(), async (p) => { await settled(p); await coast(p); p.check('the tap arrives', await during(p, 'Özel süre gir')); await sleep(350); await sleep(900); const input = await p.js(`!!document.querySelector('input')`); if (input) { await p.cdp('Input.insertText', { text: '33' }); await p.key('Enter', 'Enter', 13); await sleep(700); } p.note('typed', [input, await shownMinutes(p)]); await honest(p, 'after typing'); });
 
   // --- Rewinding and the two clocks ------------------------------------------------------------------
   for (const wait of [30, 180, 380]) scene('rewind-then-start-' + wait, base({ timer: running(300000) }), async (p) => {

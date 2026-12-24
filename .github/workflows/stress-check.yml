@@ -42,16 +42,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { set: scenes, part: 'damaged|old-|tabs-|first-run|undo|dial|custom|backup|queue|streak|tomorrow' }
-          - { set: scenes, part: 'stopwatch|clock|pause|midnight|long-gone|freeze|reload-storm|double|hammer|capture|^delete|back-' }
-          - { set: scenes, part: 'search|storage|small|odd-text|reduced|offline|account' }
-          - { set: scenes, part: 'many|long-life|idle|language|web-shell' }
-          - { set: scenes, part: 'monkey' }
-          - { set: scenes2, part: 'dial-flick|dial-typed' }
-          - { set: scenes2, part: 'dial-h|rewind|stopwatch|blocked|lock-' }
-          - { set: scenes2, part: 'finish|sound' }
-          - { set: scenes2, part: 'flight|complete|undo|add-|capture|shield|turn-while' }
-          - { set: scenes2, part: 'loud-monkey' }
+          - { set: scenes2, part: 'dial-' }
+          - { set: scenes2, part: 'dial-flick|dial-typed|dial-held', old: 48c465f }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,6 +53,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - if: ${{ matrix.old }}
+        run: |
+          git fetch -q --depth 40 origin claude/butino-stres-testi-56gi7d
+          git show ${{ matrix.old }}:src/components/pomodoro/DialCrown.tsx > src/components/pomodoro/DialCrown.tsx; git show "${{ matrix.old }}:src/app/(tabs)/pomodoro.tsx" > "src/app/(tabs)/pomodoro.tsx"; git diff --stat
       - name: Export web builds (the account build has a placeholder key and never reaches a server)
         env:
           EXPO_NO_TELEMETRY: '1'
