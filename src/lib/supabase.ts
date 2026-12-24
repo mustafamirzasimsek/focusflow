@@ -1,6 +1,8 @@
+/* eslint @typescript-eslint/no-require-imports: "off" */
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type * as SupabaseClientModule from './supabaseClient';
 import { createWebAuthStorage } from './webAuthStorage';
 
 export const emailWebRedirect = 'https://mustafamirzasimsek.github.io/focusflow/profile';
@@ -18,6 +20,13 @@ export const sharesWebAccountProject = supabaseUrl === 'https://cxfccpmgdxycfsgs
 export const isSupabaseConfigured = wantsFirstPartyEmail
   ? emailWebAccounts
   : supabaseUrl.length > 0 && hasPublishableKey;
+
+// Builds without an account server leave the package out: Metro resolves this comparison while bundling and
+// drops the branch, so the guest site does not download it. Every configured build has the address, and it
+// still loads synchronously: the client must read an email link before anything else changes the URL.
+const createClient = supabaseUrl !== ''
+  ? (require('./supabaseClient') as typeof SupabaseClientModule).createClient
+  : null;
 
 const ExpoStorageAdapter = {
   getItem: (key: string) => {
@@ -42,7 +51,7 @@ const webStorage = isSupabaseConfigured && Platform.OS === 'web' && typeof windo
     )
   : null;
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
+export const supabase: SupabaseClient | null = isSupabaseConfigured && createClient
   ? createClient(supabaseUrl, supabasePublishableKey, {
       auth: {
         storage: webStorage?.storage ?? ExpoStorageAdapter,
