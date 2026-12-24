@@ -14,6 +14,11 @@ test('the web loads its two layouts with the first bundle', () => {
   for (const screen of ['countdown', 'index', 'pomodoro', 'profile']) assert.ok(tabs.includes(`from './${screen}'`), screen);
 });
 
+test('the export stays one static page, whatever a later Expo version chooses by default', () => {
+  // GitHub Pages runs no server, and the post-export steps expect the single page with an empty app root.
+  assert.equal(app.web.output, 'single');
+});
+
 test('the web downloads the introduction and the paywall apart, phones carry them inside', () => {
   const layout = read('src/app/_layout.tsx');
   assert.doesNotMatch(layout, /OnboardingStoryModal|PaywallModal/);
