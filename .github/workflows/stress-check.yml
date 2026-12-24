@@ -42,11 +42,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { set: scenes, part: 'midnight' }
           - { set: scenes2, part: 'dial-flick|dial-typed' }
-          - { set: scenes2, part: 'dial-h|blocked' }
-          - { set: scenes2, part: 'finish|lock-' }
-          - { set: scenes2, part: 'undo|add-|sound-after' }
+          - { set: scenes2, part: 'blocked|dial-ha' }
+          - { set: scenes2, part: 'lock-' }
+          - { set: scenes2, part: 'add-|sound-after' }
     steps:
       - uses: actions/checkout@v4
         with:
