@@ -132,13 +132,15 @@ test('failed new offline installation leaves the existing version and unrelated 
 });
 
 /** The registration script a prepared page points to, run against a pretend browser. */
-async function register(dir, href, { waiting = null } = {}) {
+async function register(dir, href, { waiting = null, readyState = 'complete', events = {}, waits = [] } = {}) {
   const page = await readFile(join(dir, 'index.html'), 'utf8');
   const [, src] = page.match(/<script src="\/focusflow\/(butino-offline-[^"]+\.js)"/);
   const calls = [];
   const registration = { waiting, addEventListener() {} };
   vm.runInNewContext(await readFile(join(dir, src), 'utf8'), {
-    URL, location: { href },
+    URL, location: { href }, document: { readyState },
+    addEventListener: (event, callback) => { events[event] = callback; },
+    setTimeout: (callback, ms) => { waits.push(ms); callback(); },
     navigator: { serviceWorker: { register: async (...args) => { calls.push(args); return registration; } } },
   });
   await new Promise(setImmediate);
@@ -166,6 +168,17 @@ test('the published page keeps its script policy and still turns offline use on'
   assert.equal(calls[0][0], '/focusflow/butino-sw.js');
   assert.deepEqual(await register(dir, 'https://mustafamirzasimsek.github.io/focusflow/?code=x'), []);
   assert.deepEqual(await register(dir, 'https://private.site/focusflow/'), []);
+});
+
+test('offline files are fetched after the page has opened, not while it is opening', async (t) => {
+  const dir = await fixture(t);
+  await preparePublicOffline(dir, 'github-pages');
+  const events = {}, waits = [];
+  const calls = await register(dir, 'https://mustafamirzasimsek.github.io/focusflow/', { readyState: 'interactive', events, waits });
+  assert.deepEqual([calls.length, waits.length], [0, 0]);
+  events.load();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(waits, [3000]);
 });
 
 test('the deploy prepares offline use on the final page, before the fallback copy is made', async () => {
