@@ -912,7 +912,8 @@ export default function PomodoroScreen({
                 : hasActiveTimerProgress ? t('Duraklatıldı', 'Paused') : t(currentTab.idleTr, currentTab.idleEn)}
               textStyle={[
                 styles.statusTag,
-                question ? { color: palette.isDark ? askTone : darken(askTone, 0.25), fontFamily: FONTS.monoSemiBold }
+                // Harf arası kapanır: en küçük kadranda da soru dilimlere değmez.
+                question ? { color: palette.isDark ? askTone : darken(askTone, 0.25), fontFamily: FONTS.monoSemiBold, letterSpacing: skipConfirming ? 0 : 0.5 }
                   : { color: isRunning ? phaseAccent : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
               ]}
             />
