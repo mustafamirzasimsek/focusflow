@@ -692,7 +692,7 @@ function TaskForm({
         <BevelButton
           accessibilityRole="button"
           accessibilityLabel={t('Görevi kaydet', 'Save task')}
-          accessibilityState={{ busy: saving }}
+          accessibilityState={{ busy: saving }} aria-busy={saving}
           disabled={saving}
           onPress={handleSubmit}
           backgroundColor={palette.brand.primary}

@@ -157,7 +157,7 @@ export function AuthTerminalCard() {
 
           <Pressable
             accessibilityRole="tab"
-            accessibilityState={{ selected: mode === 'login' }}
+            accessibilityState={{ selected: mode === 'login' }} aria-selected={mode === 'login'}
             accessibilityLabel={t('Giriş Yap sekmesi', 'Sign In tab')}
             onPress={() => switchMode('login')}
             style={styles.tabItem}
@@ -178,7 +178,7 @@ export function AuthTerminalCard() {
 
           <Pressable
             accessibilityRole="tab"
-            accessibilityState={{ selected: mode === 'register' }}
+            accessibilityState={{ selected: mode === 'register' }} aria-selected={mode === 'register'}
             accessibilityLabel={t('Kayıt Ol sekmesi', 'Sign Up tab')}
             onPress={() => switchMode('register')}
             style={styles.tabItem}
@@ -379,7 +379,6 @@ export function AuthTerminalCard() {
                 accessibilityLabel={
                   showPassword ? t('Şifreyi gizle', 'Hide password') : t('Şifreyi göster', 'Show password')
                 }
-                accessibilityState={{ expanded: showPassword }}
                 onPress={() => setShowPassword((prev) => !prev)}
                 hitSlop={8}
                 style={styles.eyeBtn}
@@ -477,7 +476,7 @@ export function AuthTerminalCard() {
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={mode === 'login' ? t('Giriş yap', 'Sign in') : t('Hesap oluştur', 'Create account')}
-            accessibilityState={{ disabled: submitting, busy: submitting }}
+            accessibilityState={{ disabled: submitting, busy: submitting }} aria-busy={submitting}
             disabled={submitting}
             onPress={() => void handleSubmit()}
             backgroundColor={palette.brand.primary}

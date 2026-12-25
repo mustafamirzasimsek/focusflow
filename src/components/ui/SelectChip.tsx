@@ -106,10 +106,15 @@ export function SelectChip({
     transform: [{ scale: reducedMotion ? 1 : 1 + 0.34 * on.get() }],
   }), [reducedMotion]);
 
+  // Web, accessibilityState'i taşımaz. Radyo "işaretli", düğme "basılı" der; bölüm açan çip yalnız açık mı kapalı mı söyler.
+  const radio = rest.accessibilityRole === 'radio';
+  const opensMore = rest['aria-expanded'] !== undefined;
   return (
     <AnimatedPressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={radio ? { checked: selected } : { selected }}
+      aria-checked={radio ? selected : undefined}
+      aria-pressed={radio || opensMore ? undefined : selected}
       {...rest}
       ref={ref}
       disabled={disabled}

@@ -635,7 +635,7 @@ export const TodoItemCard = memo(function TodoItemCard({
                           <Pressable
                             {...PRESS_AT_ONCE}
                             accessibilityRole="button"
-                            accessibilityState={{ expanded: subtasksExpanded }}
+                            accessibilityState={{ expanded: subtasksExpanded }} aria-expanded={subtasksExpanded}
                             accessibilityLabel={t(
                               `Alt adımlar: ${subtaskProgress.done}/${subtaskProgress.total}`,
                               `Subtasks: ${subtaskProgress.done}/${subtaskProgress.total}`

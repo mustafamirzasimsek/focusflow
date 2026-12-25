@@ -48,6 +48,8 @@ export function TaskPickerModal({
       maxHeightRatio={0.78}
     >
       <ScrollView
+        accessibilityRole={activeTodos.length > 0 ? 'radiogroup' : undefined}
+        accessibilityLabel={activeTodos.length > 0 ? t('Açık görevler', 'Open tasks') : undefined}
         style={styles.listScroll}
         contentContainerStyle={styles.listBody}
         showsVerticalScrollIndicator={false}
@@ -79,7 +81,7 @@ export function TaskPickerModal({
               <TactilePressable
                 key={item.id}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: isSelected }}
+                accessibilityState={{ checked: isSelected }} aria-checked={isSelected}
                 accessibilityLabel={t(`Görev seç: ${item.title}`, `Select task: ${item.title}`)}
                 onPress={() => {
                   void triggerSelectHaptic(settings.hapticsEnabled);

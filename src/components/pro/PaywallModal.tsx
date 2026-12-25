@@ -112,7 +112,7 @@ function PlanOptionCard({
   return (
     <AnimatedPressable
       accessibilityRole="radio"
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ checked: selected, disabled }} aria-checked={selected}
       accessibilityLabel={`${plan.title} planı, ${plan.priceLabel} ${plan.cadenceLabel}`}
       disabled={disabled}
       onPress={onSelect}
@@ -608,7 +608,7 @@ function PaywallContent() {
               <BevelButton
                 accessibilityRole="button"
                 accessibilityLabel={getCtaLabel(selectedPlan)}
-                accessibilityState={{ busy: purchasingPlanId !== null }}
+                accessibilityState={{ busy: purchasingPlanId !== null }} aria-busy={purchasingPlanId !== null}
                 disabled={isBusy}
                 onPress={() => {
                   void handlePurchase();

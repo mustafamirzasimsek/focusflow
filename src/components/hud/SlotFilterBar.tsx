@@ -190,7 +190,7 @@ export function SlotFilterBar({
           <SelectChip
             label={categoryLabel ? t(`Kategori: ${categoryLabel}`, `Category: ${categoryLabel}`) : t('Kategoriler', 'Categories')}
             selected={Boolean(categoryLabel)}
-            accessibilityState={{ expanded: categoriesExpanded }}
+            accessibilityState={{ expanded: categoriesExpanded }} aria-expanded={categoriesExpanded}
             onPress={() => {
               void triggerSelectHaptic(settings.hapticsEnabled);
               setCategoriesExpanded((expanded) => !expanded);

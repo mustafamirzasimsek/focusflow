@@ -270,7 +270,7 @@ export function FirstFocusPage() {
                     <BevelButton testID="first-focus-start" ownSound={ready} blendKey={ready ? 'ready' : 'empty'}
                       accessibilityLabel={t(...startLabel(preset))}
                       accessibilityHint={ready ? undefined : t('Önce işini yaz', 'Write your task first')}
-                      accessibilityState={{ busy: leaving }}
+                      accessibilityState={{ busy: leaving }} aria-busy={leaving}
                       onPress={() => void begin()}
                       backgroundColor={ready ? palette.brand.primary : palette.surfaceSecondary}
                       pressedBackgroundColor={ready ? palette.brand.primaryPressed : palette.surfaceInteractive}

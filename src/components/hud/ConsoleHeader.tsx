@@ -327,6 +327,7 @@ export function ConsoleHeader({
               <BevelButton
                 tourAnchor="search"
                 accessibilityLabel={t('Ara ve sırala', 'Search and sort')}
+                accessibilityState={{ expanded: searchOpen }} aria-expanded={searchOpen}
                 active={searchOpen}
                 backgroundColor={searchOpen ? palette.brand.primarySoft : palette.surfaceSecondary}
                 pressedBackgroundColor={

@@ -102,7 +102,7 @@ function WebPomodoroNotificationSetting() {
         </View>
         {status === 'default' ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('Pomodoro bildirimlerine izin ver', 'Allow Pomodoro notifications')}
-            disabled={busy} accessibilityState={{ disabled: busy, busy }} onPress={enable}
+            disabled={busy} accessibilityState={{ disabled: busy, busy }} aria-busy={busy} onPress={enable}
             style={({ pressed }) => [styles.motionChoice, {
               backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
               borderColor: palette.borderSubtle,
@@ -505,7 +505,7 @@ export function SettingsModal({
                             <Pressable
                               testID={`theme-select-${opt.mode}`}
                               accessibilityRole="button"
-                              accessibilityState={{ selected }}
+                              accessibilityState={{ selected }} aria-pressed={selected}
                               accessibilityLabel={locked
                                 ? t(`${opt.title}: Pro teması, kilitli`, `${opt.title}: locked Pro theme`)
                                 : t(`${opt.title} temasını seç`, `Select ${opt.title} theme`)}
@@ -967,7 +967,7 @@ export function SettingsModal({
                           'Permanently clear completed tasks'
                         )}
                         disabled={clearBusy}
-                        accessibilityState={{ busy: clearBusy }}
+                        accessibilityState={{ busy: clearBusy }} aria-busy={clearBusy}
                         onPress={() => {
                           if (clearPending.current) return;
                           clearPending.current = true;
@@ -1066,7 +1066,7 @@ export function SettingsModal({
                 <View style={styles.section}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityState={{ expanded: devExpanded }}
+                    accessibilityState={{ expanded: devExpanded }} aria-expanded={devExpanded}
                     accessibilityLabel={t('Geliştirici araçlarını aç veya kapat', 'Toggle developer tools')}
                     onPress={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
@@ -1251,7 +1251,7 @@ export function SettingsModal({
 
                       <Pressable
                         accessibilityRole="switch"
-                        accessibilityState={{ checked: devForceShow }}
+                        accessibilityState={{ checked: devForceShow }} aria-checked={devForceShow}
                         accessibilityLabel={`Açılışta Zorla Göster: ${
                           devForceShow ? 'Açık' : 'Kapalı'
                         }`}
@@ -1341,7 +1341,7 @@ export function SettingsModal({
                                 <Pressable
                                   key={item.id}
                                   accessibilityRole="button"
-                                  accessibilityState={{ selected: active }}
+                                  accessibilityState={{ selected: active }} aria-pressed={active}
                                   accessibilityLabel={`Üyelik seviyesini ${item.label} yap`}
                                   onPress={() => {
                                     void triggerSelectHaptic(settings.hapticsEnabled);

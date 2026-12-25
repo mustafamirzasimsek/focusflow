@@ -742,7 +742,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         <Pressable
                           key={item.id}
                           accessibilityRole="radio"
-                          accessibilityState={{ selected }}
+                          accessibilityState={{ checked: selected }} aria-checked={selected}
                           accessibilityLabel={t(`${badgeLabel} rozetini seç`, `Select ${badgeLabel} badge`)}
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
@@ -1086,7 +1086,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   <BevelButton
                     accessibilityRole="button"
                     accessibilityLabel={t('Profil değişikliklerini kaydet', 'Save profile changes')}
-                    accessibilityState={{ disabled: saving, busy: saving }}
+                    accessibilityState={{ disabled: saving, busy: saving }} aria-busy={saving}
                     disabled={saving}
                     onPress={() => void handleSaveProfile()}
                     backgroundColor={palette.brand.primary}

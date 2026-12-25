@@ -106,7 +106,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Hesabı kalıcı olarak sil', 'Permanently delete account')}
-          accessibilityState={{ disabled: busy, busy }}
+          accessibilityState={{ disabled: busy, busy }} aria-busy={busy}
           disabled={busy}
           onPress={confirm}
           style={({ pressed }) => [

@@ -179,7 +179,7 @@ function QuickCaptureForm({
         <BevelButton
           accessibilityRole="button"
           accessibilityLabel={t('Listeye Ekle', 'Add to List')}
-          accessibilityState={{ busy: saving }}
+          accessibilityState={{ busy: saving }} aria-busy={saving}
           disabled={saving}
           onPress={handleSubmit}
           backgroundColor={palette.brand.primary}

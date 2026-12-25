@@ -529,7 +529,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
             <BevelButton
               accessibilityRole="button"
               accessibilityLabel={primaryLabel}
-              accessibilityState={{ busy: isFinishing }}
+              accessibilityState={{ busy: isFinishing }} aria-busy={isFinishing}
               disabled={isFinishing}
               onPress={offersTour ? () => { void startGuidedTour(); } : isFinalScene ? handleFinish : () => stepScene(1)}
               backgroundColor={palette.brand.primary}

@@ -413,7 +413,7 @@ function FocusCompleteContent({
                       <TactilePressable accessibilityRole="button"
                         accessibilityLabel={completed ? t('Görev tamamlandı', 'Task completed')
                           : saving ? t('Kaydediliyor…', 'Saving…') : t('Görevi tamamla', 'Complete task')}
-                        accessibilityState={{ busy: saving, disabled: saving || completed }} accessibilityLiveRegion="polite"
+                        accessibilityState={{ busy: saving, disabled: saving || completed }} aria-busy={saving} accessibilityLiveRegion="polite"
                         {...OWN_SOUND} disabled={saving || completed} onPress={() => void completeTask()} sink={0.08}
                         style={styles.stampHit}>
                         {/* Kayıt sürerken kutu basılı kalır; işaret, kayıt tamamlanınca iner. */}
