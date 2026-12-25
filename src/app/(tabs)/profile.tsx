@@ -767,7 +767,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                             style={[
                               styles.avatarLabel,
                               {
-                                color: selected ? palette.brand.primary : palette.inkMuted,
+                                color: selected ? palette.text.primary : palette.inkMuted,
                                 fontFamily: selected ? FONTS.uiBold : FONTS.uiSemiBold,
                                 fontWeight: selected ? '700' : '600',
                               },
@@ -901,7 +901,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                           <Text
                             style={[
                               styles.goalDoneTagText,
-                              { color: palette.success, fontFamily: FONTS.monoSemiBold },
+                              { color: palette.text.success, fontFamily: FONTS.monoSemiBold },
                             ]}
                           >
                             {t('TAMAM', 'DONE')}
@@ -958,7 +958,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                             styles.goalValueCurrent,
                             NUMERIC_TEXT_STYLE,
                             {
-                              color: goalReached ? palette.success : palette.ink,
+                              color: goalReached ? palette.text.success : palette.ink,
                               fontFamily: FONTS.numericBold,
                             },
                           ]}
@@ -1074,7 +1074,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                       style={[
                         styles.errorText,
                         NUMERIC_TEXT_STYLE,
-                        { color: palette.danger, fontFamily: FONTS.monoMedium },
+                        { color: palette.text.danger, fontFamily: FONTS.monoMedium },
                       ]}
                     >
                       {profileError}
@@ -1123,7 +1123,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   <Text
                     style={[
                       styles.footerBtnText,
-                      { color: palette.danger, fontFamily: FONTS.uiBold, fontWeight: '700' },
+                      { color: palette.text.danger, fontFamily: FONTS.uiBold, fontWeight: '700' },
                     ]}
                   >
                     {t('Çıkış Yap', 'Sign Out')}

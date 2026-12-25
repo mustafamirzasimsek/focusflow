@@ -150,7 +150,7 @@ function QuickCaptureForm({
 
       {error ? (
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
-          style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}
+          style={[styles.errorText, { color: palette.text.danger, fontFamily: FONTS.uiMedium }]}
         >
           {error}
         </Text>

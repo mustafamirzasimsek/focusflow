@@ -35,7 +35,7 @@ export function SwitchPlate({ on }: { on: boolean }) {
 
   return (
     <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.plate}>
-      <Text style={[styles.label, { color: on ? palette.success : palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>
+      <Text style={[styles.label, { color: on ? palette.text.success : palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>
         {on ? t('AÇIK', 'ON') : t('KAPALI', 'OFF')}
       </Text>
       <Animated.View style={[styles.track, track]}>

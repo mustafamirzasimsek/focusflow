@@ -173,7 +173,7 @@ export function RestoreBackup({ onAdded }: { onAdded: () => void }) {
         </View>
         {WEB ? (
           <View style={[styles.badge, { backgroundColor: palette.brand.primarySoft, borderColor: palette.brand.primaryBorder }]}>
-            <Text style={[styles.badgeText, { color: palette.brand.primary, fontFamily: FONTS.monoSemiBold }]}>
+            <Text style={[styles.badgeText, { color: palette.text.primary, fontFamily: FONTS.monoSemiBold }]}>
               {t('İÇE AKTAR', 'IMPORT')}
             </Text>
           </View>
@@ -240,7 +240,7 @@ export function RestoreBackup({ onAdded }: { onAdded: () => void }) {
 
       <View accessibilityLiveRegion="polite">
         <Collapsible open={notice !== null}>
-          <Text style={[styles.note, styles.notice, { color: palette.danger, fontFamily: FONTS.ui }]}>{lastNotice}</Text>
+          <Text style={[styles.note, styles.notice, { color: palette.text.danger, fontFamily: FONTS.ui }]}>{lastNotice}</Text>
         </Collapsible>
       </View>
 

@@ -82,6 +82,20 @@ export const BRAND_ACCENT = {
 /** Ekranın dokusu: her temanın kendine ait tek ayrıntısı. `ghost`, sönük LCD hücreleridir. */
 export type ScreenTextureKind = 'none' | 'ghost' | 'scan' | 'dots' | 'grid' | 'grain' | 'satin';
 
+/** Anlam renklerinin yazı hâli. Dolgu, simge ve çizgiler kendi renginde kalır; aynı renk yazı olunca her zeminde 4,5:1 okunur. */
+export interface TextTones {
+  primary: string;
+  success: string;
+  warning: string;
+  danger: string;
+  violet: string;
+}
+
+/** Açık temaların ortak yazı tonları; vurgu yazısı her temanın kendi rengidir. */
+const LIGHT_TEXT = {
+  primary: BRAND_ACCENT.light.primaryHover, success: '#136446', warning: '#80490A', danger: '#A62A3C', violet: '#5244A8',
+} satisfies TextTones;
+
 export interface Palette {
   mode: ThemeMode;
   label: string;
@@ -121,6 +135,8 @@ export interface Palette {
   dangerSoft: string;
   violet: string;
   violetSoft: string;
+  /** Yukarıdaki renkler yazı olarak kullanılınca. */
+  text: TextTones;
   // Ultra hafif doku katmanı ve modal arka plan örtüsü
   crtLine: string;
   scrim: string;
@@ -167,6 +183,7 @@ const HARDWARE_PALETTES = {
     dangerSoft: '#F9DFE3',
     violet: '#5D4EB5',
     violetSoft: '#ECE9FA',
+    text: LIGHT_TEXT,
     crtLine: 'rgba(26, 29, 33, 0.015)',
     scrim: 'rgba(26, 29, 33, 0.44)',
     display: { face: '#D3D5C7', ink: '#1F2417', idle: '#1F2417', glow: 'transparent', texture: 'ghost' },
@@ -206,6 +223,7 @@ const HARDWARE_PALETTES = {
     dangerSoft: '#341D22',
     violet: '#9A8FF0',
     violetSoft: '#24223A',
+    text: { primary: BRAND_ACCENT.dark.primaryMuted, success: '#4CC38A', warning: '#E2AC54', danger: '#EC949E', violet: '#ABA2F3' },
     crtLine: 'rgba(240, 240, 236, 0.014)',
     scrim: 'rgba(6, 7, 9, 0.72)',
     display: { face: '#040810', ink: '#E1ECFF', idle: '#E1ECFF', glow: 'rgba(99, 140, 244, 0.42)', texture: 'none' },
@@ -245,6 +263,7 @@ const HARDWARE_PALETTES = {
     dangerSoft: '#351D21',
     violet: '#A99CE8',
     violetSoft: '#262339',
+    text: { primary: BRAND_ACCENT.amber.primary, success: '#55C48F', warning: '#E5A93B', danger: '#EC949E', violet: '#ADA1E9' },
     crtLine: 'rgba(242, 239, 233, 0.014)',
     scrim: 'rgba(8, 7, 6, 0.74)',
     display: { face: '#0D0704', ink: '#FACC83', idle: '#FACC83', glow: 'rgba(229, 169, 59, 0.40)', texture: 'scan' },
@@ -284,6 +303,7 @@ const HARDWARE_PALETTES = {
     dangerSoft: '#341E22',
     violet: '#9F96EB',
     violetSoft: '#23233A',
+    text: { primary: BRAND_ACCENT.sage.primary, success: '#5CC49A', warning: '#E2B45A', danger: '#EC949E', violet: '#ABA3ED' },
     crtLine: 'rgba(238, 242, 240, 0.014)',
     scrim: 'rgba(6, 9, 8, 0.74)',
     display: { face: '#020B06', ink: '#B2F3CB', idle: '#B2F3CB', glow: 'rgba(92, 196, 154, 0.38)', texture: 'dots' },
@@ -303,6 +323,7 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     glowSoft: 'rgba(104, 67, 152, 0.10)', ink: '#211A2C', inkMuted: '#4D4459', inkSubtle: '#5D556A',
     brand: BRAND_ACCENT.lilac, primary: BRAND_ACCENT.lilac.primary,
     primarySoft: BRAND_ACCENT.lilac.primarySoft, primaryText: BRAND_ACCENT.lilac.onPrimary,
+    text: { ...LIGHT_TEXT, primary: BRAND_ACCENT.lilac.primary, danger: '#A02839' },
     crtLine: 'rgba(39, 28, 52, 0.015)', scrim: 'rgba(39, 28, 52, 0.44)',
     display: { face: '#D5CDE6', ink: '#2B1746', idle: '#2B1746', glow: 'transparent', texture: 'grid' },
     ambient: ['#D9C6FE', '#FFCDE8', '#C9E0FE'], shade: '48, 28, 78',
@@ -317,6 +338,7 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     glowSoft: 'rgba(148, 70, 56, 0.09)', ink: '#2B190D', inkMuted: '#594436', inkSubtle: '#6A5446',
     brand: BRAND_ACCENT.peach, primary: BRAND_ACCENT.peach.primary,
     primarySoft: BRAND_ACCENT.peach.primarySoft, primaryText: BRAND_ACCENT.peach.onPrimary,
+    text: { ...LIGHT_TEXT, primary: BRAND_ACCENT.peach.primary },
     crtLine: 'rgba(49, 33, 28, 0.012)', scrim: 'rgba(49, 33, 28, 0.43)',
     display: { face: '#EDD8C3', ink: '#421D0F', idle: '#421D0F', glow: 'transparent', texture: 'grain' },
     ambient: ['#FFCEBD', '#FEE5B3', '#FCD0E3'], shade: '88, 44, 20',
@@ -331,6 +353,7 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     glowSoft: 'rgba(148, 63, 96, 0.09)', ink: '#2B171F', inkMuted: '#58424A', inkSubtle: '#69525B',
     brand: BRAND_ACCENT.rose, primary: BRAND_ACCENT.rose.primary,
     primarySoft: BRAND_ACCENT.rose.primarySoft, primaryText: BRAND_ACCENT.rose.onPrimary,
+    text: { ...LIGHT_TEXT, primary: BRAND_ACCENT.rose.primary },
     crtLine: 'rgba(64, 42, 52, 0.012)', scrim: 'rgba(64, 42, 52, 0.43)',
     display: { face: '#E9D1DC', ink: '#451627', idle: '#451627', glow: 'transparent', texture: 'satin' },
     ambient: ['#FFC5DA', '#FFDCCD', '#E5D6F9'], shade: '88, 26, 48',
@@ -345,6 +368,7 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     glowSoft: 'rgba(69, 119, 192, 0.12)', ink: '#101F36', inkMuted: '#21344D', inkSubtle: '#25364D',
     brand: BRAND_ACCENT.liquid, primary: BRAND_ACCENT.liquid.primary,
     primarySoft: BRAND_ACCENT.liquid.primarySoft, primaryText: BRAND_ACCENT.liquid.onPrimary,
+    text: { ...LIGHT_TEXT, primary: BRAND_ACCENT.liquid.primary },
     crtLine: 'transparent', scrim: 'rgba(23, 40, 68, 0.29)',
     display: { face: '#C5DAEA', ink: '#0A2140', idle: '#0A2140', glow: 'transparent', texture: 'none' },
     ambient: ['#B2DFFA', '#BCECEB', '#DAD6FA'], shade: '20, 46, 84',
@@ -361,6 +385,7 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     primarySoft: BRAND_ACCENT.ultra.primarySoft, primaryText: BRAND_ACCENT.ultra.onPrimary,
     success: '#99F1CE', successSoft: '#153A34', warning: '#FFDB98', warningSoft: '#3A2C20',
     danger: '#FFB7C7', dangerSoft: '#432438', violet: '#D7BEFF', violetSoft: '#30254A',
+    text: { primary: BRAND_ACCENT.ultra.primary, success: '#99F1CE', warning: '#FFDB98', danger: '#FFBECC', violet: '#DAC4FF' },
     crtLine: 'transparent', scrim: 'rgba(3,6,15,.78)',
     display: { face: 'rgba(8, 14, 32, 0.46)', ink: '#F5FAFF', idle: '#BFD6F2', glow: 'rgba(140, 214, 255, 0.45)', texture: 'none' },
     ambient: ['#3B46A8', '#1F7C9C', '#7A3FA6'], shade: '0, 4, 16',
@@ -375,6 +400,7 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     glowSoft: 'rgba(90,139,211,.16)', ink: '#14233D', inkMuted: '#364764', inkSubtle: '#394A67',
     brand: BRAND_ACCENT.ultraLight, primary: BRAND_ACCENT.ultraLight.primary,
     primarySoft: BRAND_ACCENT.ultraLight.primarySoft, primaryText: BRAND_ACCENT.ultraLight.onPrimary,
+    text: { primary: BRAND_ACCENT.ultraLight.primary, success: '#115E41', warning: '#7B4609', danger: '#9B2637', violet: '#5244A8' },
     crtLine: 'transparent', scrim: 'rgba(32,49,82,.38)',
     display: { face: 'rgba(196, 213, 238, 0.55)', ink: '#14233D', idle: '#3C5680', glow: 'transparent', texture: 'none' },
     ambient: ['#B9C6FA', '#A9E2F0', '#E0C8F6'], shade: '28, 52, 96',

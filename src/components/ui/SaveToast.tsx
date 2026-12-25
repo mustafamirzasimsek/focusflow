@@ -332,7 +332,7 @@ export function SaveToast({
                 <Text
                   style={[
                     styles.undoText,
-                    { color: palette.brand.primary, fontFamily: FONTS.uiBold },
+                    { color: palette.text.primary, fontFamily: FONTS.uiBold },
                   ]}
                 >
                   {button.label}

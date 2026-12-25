@@ -168,7 +168,7 @@ export function SlotFilterBar({
             trailing: count > 0 ? (
               <RollingText silent value={String(count)} height={16}
                 textStyle={[styles.tabCount, NUMERIC_TEXT_STYLE, {
-                  color: selectedStatus !== tab.id ? palette.inkMuted : palette.isDark ? palette.brand.primaryMuted : palette.brand.primary, fontFamily: FONTS.numeric,
+                  color: selectedStatus !== tab.id ? palette.inkMuted : palette.isDark ? palette.brand.primaryMuted : palette.text.primary, fontFamily: FONTS.numeric,
                 }]} />
             ) : null,
           };
@@ -219,7 +219,7 @@ export function SlotFilterBar({
               label={getCategoryLabel(cat.id, lang)}
               selected={selectedCategory === cat.id}
               onPress={() => handleCategoryPress(cat.id)}
-              accent={accent}
+              accent={palette.text[cat.colorKey]}
               accentSoft={primary ? palette.brand.primarySoft : (palette[`${cat.colorKey}Soft` as keyof typeof palette] as string)}
               accentBorder={primary ? palette.brand.primaryBorder : accent}
               dotColor={accent}

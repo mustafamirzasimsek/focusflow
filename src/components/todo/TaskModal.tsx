@@ -340,7 +340,7 @@ function TaskForm({
           />
         </View>
         {error === 'title' ? (
-          <Text accessibilityRole="alert" style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}>
+          <Text accessibilityRole="alert" style={[styles.errorText, { color: palette.text.danger, fontFamily: FONTS.uiMedium }]}>
             {t('Bir görev başlığı yaz.', 'Please enter a task title.')}
           </Text>
         ) : null}
@@ -433,7 +433,7 @@ function TaskForm({
                 }}
                 label={catLabel}
                 selected={selected}
-                accent={accent}
+                accent={palette.text[cat.colorKey]}
                 accentSoft={softBg}
                 accentBorder={accent}
                 restBackground={palette.surfaceSecondary}
@@ -667,7 +667,7 @@ function TaskForm({
 
       <View style={[styles.footer, { borderTopColor: palette.borderSubtle }]}>
       {error === 'storage' && (
-        <Text accessibilityRole="alert" style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}>
+        <Text accessibilityRole="alert" style={[styles.errorText, { color: palette.text.danger, fontFamily: FONTS.uiMedium }]}>
           {t('Görev kaydedilemedi. Tekrar dene.', 'Task could not be saved. Try again.')}
         </Text>
       )}

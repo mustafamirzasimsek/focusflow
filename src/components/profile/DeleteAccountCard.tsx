@@ -54,7 +54,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
         }}
         style={styles.openBtn}
       >
-        <Text style={[styles.openText, { color: palette.danger, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>
+        <Text style={[styles.openText, { color: palette.text.danger, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>
           {t('Hesabı sil', 'Delete account')}
         </Text>
       </Pressable>
@@ -76,7 +76,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
         <Text
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          style={[styles.detail, { color: palette.danger, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}
+          style={[styles.detail, { color: palette.text.danger, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}
         >
           {error}
         </Text>

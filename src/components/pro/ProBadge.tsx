@@ -47,7 +47,7 @@ export function ProBadge({ label = 'PRO', active = false, size = 'sm' }: ProBadg
           isXs ? styles.textXs : styles.textSm,
           NUMERIC_TEXT_STYLE,
           {
-            color: active ? palette.brand.onPrimary : palette.brand.primary,
+            color: active ? palette.brand.onPrimary : palette.text.primary,
             fontFamily: FONTS.monoBold,
           },
         ]}

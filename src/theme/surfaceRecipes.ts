@@ -77,8 +77,9 @@ export function surfaceRecipes(finish: Finish, dark: boolean, shadeRgb: string):
         light: `linear-gradient(180deg, ${white(0.9)} 0%, ${white(0.1)} 60%, ${shade(0.03)} 100%)`,
         shadow: `inset 0px 1px 0px ${white(1)}`,
       },
+      // Işık yazının üstünde biter; dolu tuşun yazısı kendi zemininde okunur.
       accent: {
-        light: `linear-gradient(180deg, ${white(0.2)} 0%, ${white(0.02)} 52%, ${shade(0.12)} 100%)`,
+        light: `linear-gradient(180deg, ${white(0.2)} 0%, ${white(0.02)} 34%, ${shade(0.12)} 100%)`,
         shadow: `inset 0px 1px 0px ${white(0.4)}`,
       },
       thumb: {
@@ -145,7 +146,7 @@ export function surfaceRecipes(finish: Finish, dark: boolean, shadeRgb: string):
       shadow: `${cut}inset 0px 1px 0px ${white(1)}, 0px 1px 2px ${shade(0.08)}, 0px 7px 12px -9px ${shade(0.4)}`,
     },
     accent: {
-      light: `linear-gradient(170deg, ${white(0.34)} 0%, ${white(0.02)} 54%, ${shade(0.12)} 100%)`,
+      light: `linear-gradient(170deg, ${white(0.34)} 0%, ${white(0.02)} 34%, ${shade(0.12)} 100%)`,
       shadow: `inset 0px 1px 0px ${white(0.6)}, 0px 12px 20px -12px ${shade(0.7)}`,
     },
     thumb: {

@@ -406,7 +406,7 @@ export function AuthTerminalCard() {
                 style={[
                   styles.alertText,
                   NUMERIC_TEXT_STYLE,
-                  { color: palette.danger, fontFamily: FONTS.monoMedium },
+                  { color: palette.text.danger, fontFamily: FONTS.monoMedium },
                 ]}
               >
                 {errorMsg}
@@ -431,7 +431,7 @@ export function AuthTerminalCard() {
                 style={[
                   styles.alertText,
                   NUMERIC_TEXT_STYLE,
-                  { color: palette.success, fontFamily: FONTS.monoMedium },
+                  { color: palette.text.success, fontFamily: FONTS.monoMedium },
                 ]}
               >
                 {infoMsg}
@@ -448,7 +448,7 @@ export function AuthTerminalCard() {
               style={styles.noticeLink}
             >
               <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                <Text style={{ color: palette.brand.primary, textDecorationLine: 'underline' }}>
+                <Text style={{ color: palette.text.primary, textDecorationLine: 'underline' }}>
                   {t('Şifremi unuttum', 'Forgot password')}
                 </Text>
                 {t(': web sayfasında aynı hesapla yenileyebilirsin.', ': you can reset it on the web page for the same account.')}
@@ -466,7 +466,7 @@ export function AuthTerminalCard() {
             >
               <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
                 {t('Hesap verilerinin nasıl işlendiğini ', 'How your account data is handled is explained in the ')}
-                <Text style={{ color: palette.brand.primary, textDecorationLine: 'underline' }}>
+                <Text style={{ color: palette.text.primary, textDecorationLine: 'underline' }}>
                   {t('Aydınlatma Metni', 'Privacy Notice')}
                 </Text>
                 {t('’nde okuyabilirsin.', '.')}

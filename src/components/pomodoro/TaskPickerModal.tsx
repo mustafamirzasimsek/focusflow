@@ -133,7 +133,7 @@ export function TaskPickerModal({
                             style={[
                               styles.countPillText,
                               NUMERIC_TEXT_STYLE,
-                              { color: palette.warning, fontFamily: FONTS.numeric },
+                              { color: palette.text.warning, fontFamily: FONTS.numeric },
                             ]}
                           >
                             {item.pomodoroCount}×

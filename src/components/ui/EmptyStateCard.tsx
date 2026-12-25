@@ -132,7 +132,7 @@ export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel
             style={[
               styles.eyebrow,
               {
-                color: variant === 'all_done' ? palette.success : palette.inkSubtle,
+                color: variant === 'all_done' ? palette.text.success : palette.inkSubtle,
                 fontFamily: FONTS.monoSemiBold,
               },
             ]}

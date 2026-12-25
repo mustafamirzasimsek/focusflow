@@ -243,7 +243,7 @@ export function FirstFocusPage() {
                         style={[styles.input, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]} />
                     </View>
                     {unsaved ? (
-                      <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.problem, { color: palette.danger, fontFamily: FONTS.uiMedium }]}>
+                      <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.problem, { color: palette.text.danger, fontFamily: FONTS.uiMedium }]}>
                         {t('Görev kaydedilemedi. Tekrar dene.', 'Your task could not be saved. Try again.')}
                       </Text>
                     ) : null}

@@ -23,7 +23,6 @@ import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
 import { MOTION_CURVES, MOTION_DURATIONS } from '@/theme/motion';
-import { darken } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { FONTS, insetRadius, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
@@ -374,7 +373,7 @@ function FocusCompleteContent({
                         accessibilityLabel={taken > 0
                           ? t(`${offered} dakika eklendi. Geri almak için dokun.`, `${offered} minutes added. Tap to take them back.`)
                           : t(`Süre dolduktan sonraki ${offered} dakikayı ekle`, `Add the ${offered} minutes after the time was up`)}
-                        accent={p.isDark ? p.success : darken(p.success, 0.25)} accentSoft={p.successSoft} accentBorder={p.success}
+                        accent={p.text.success} accentSoft={p.successSoft} accentBorder={p.success}
                         style={styles.extraChip} textStyle={NUMERIC_TEXT_STYLE} />
                     </MotionReveal>
                   ) : null}
@@ -423,7 +422,7 @@ function FocusCompleteContent({
                     </View>
                     {taskStatus === 'error' ? (
                       <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
-                        style={[styles.taskError, { color: p.danger, fontFamily: FONTS.ui }]}>
+                        style={[styles.taskError, { color: p.text.danger, fontFamily: FONTS.ui }]}>
                         {t('Görev kaydedilemedi. Tekrar dene.', 'Could not save the task. Try again.')}
                       </Text>
                     ) : null}

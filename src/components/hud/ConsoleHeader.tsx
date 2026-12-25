@@ -309,7 +309,7 @@ export function ConsoleHeader({
                       style={[
                         styles.pulseText,
                         {
-                          color: allCompleted ? palette.success : palette.inkSubtle,
+                          color: allCompleted ? palette.text.success : palette.inkSubtle,
                           fontFamily: FONTS.uiMedium,
                         },
                       ]}
@@ -397,13 +397,13 @@ export function ConsoleHeader({
             <View style={styles.ratioWrap}>
               <RollingText value={`${stats.completedCount}/${stats.totalCount}`} height={17} still={!isActive}
                 textStyle={[styles.ratioText, NUMERIC_TEXT_STYLE, {
-                  color: allCompleted ? palette.success : palette.ink, fontFamily: FONTS.numeric,
+                  color: allCompleted ? palette.text.success : palette.ink, fontFamily: FONTS.numeric,
                 }]} />
               <Text
                 style={[
                   styles.ratioSuffix,
                   {
-                    color: allCompleted ? palette.success : palette.inkMuted,
+                    color: allCompleted ? palette.text.success : palette.inkMuted,
                     fontFamily: FONTS.uiMedium,
                   },
                 ]}

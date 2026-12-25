@@ -61,7 +61,7 @@ import { getSubtaskProgress } from '@/utils/todoHelpers';
 import { resolveTodoSwipe } from '@/utils/todoSwipe';
 
 /** Üstü çizili yazı ve onay işareti zaten "bitti" der; yazı okunur kalsın. */
-const DONE_OPACITY = 0.86;
+const DONE_OPACITY = 0.92;
 /** Damgadan ve çizgiden sonra kart zemine iner. */
 const SINK_MS = 160;
 const SOFT_SWIPE_LIMIT = 116;
@@ -105,8 +105,8 @@ export const TodoItemCard = memo(function TodoItemCard({
 
   const subtaskProgress = getSubtaskProgress(item);
   const subtasksComplete = subtaskProgress.total > 0 && subtaskProgress.done === subtaskProgress.total;
-  const subtaskInk = subtasksComplete ? palette.success
-    : subtasksExpanded ? palette.brand.primary : palette.inkMuted;
+  const subtaskInk = subtasksComplete ? palette.text.success
+    : subtasksExpanded ? palette.text.primary : palette.inkMuted;
   const scheduleBadgeLabel =
     item.schedule === 'tomorrow' || item.schedule === 'someday'
       ? getScheduleLabel(item.schedule, lang)
@@ -491,7 +491,7 @@ export const TodoItemCard = memo(function TodoItemCard({
               <Text
                 style={[
                   styles.railLabel,
-                  { color: palette.success, fontFamily: FONTS.uiBold },
+                  { color: palette.text.success, fontFamily: FONTS.uiBold },
                 ]}
               >
                 {railDone ? t('Geri Al', 'Undo') : t('Tamamla', 'Done')}
@@ -516,7 +516,7 @@ export const TodoItemCard = memo(function TodoItemCard({
               <Text
                 style={[
                   styles.railLabel,
-                  { color: palette.danger, fontFamily: FONTS.uiBold },
+                  { color: palette.text.danger, fontFamily: FONTS.uiBold },
                 ]}
               >
                 {t('Sil', 'Delete')}
@@ -604,7 +604,7 @@ export const TodoItemCard = memo(function TodoItemCard({
                         <Text
                           style={[
                             styles.metaText,
-                            { color: palette.inkSubtle, fontFamily: FONTS.uiMedium },
+                            { color: item.completed ? palette.inkMuted : palette.inkSubtle, fontFamily: FONTS.uiMedium },
                           ]}
                         >
                           {getCategoryLabel(category.id, lang)}
@@ -678,7 +678,7 @@ export const TodoItemCard = memo(function TodoItemCard({
                               style={[
                                 styles.focusPillText,
                                 NUMERIC_TEXT_STYLE,
-                                { color: palette.warning, fontFamily: FONTS.numeric },
+                                { color: palette.text.warning, fontFamily: FONTS.numeric },
                               ]}
                             >
                               {item.pomodoroCount}×

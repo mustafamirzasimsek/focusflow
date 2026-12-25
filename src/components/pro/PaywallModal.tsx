@@ -205,7 +205,7 @@ function PlanOptionCard({
                       color:
                         plan.highlight && selected
                           ? palette.brand.onPrimary
-                          : palette.brand.primary,
+                          : palette.text.primary,
                       fontFamily: FONTS.numericBold,
                     },
                   ]}
@@ -249,7 +249,7 @@ function PlanOptionCard({
               style={[
                 styles.planHint,
                 NUMERIC_TEXT_STYLE,
-                { color: palette.brand.primary, fontFamily: FONTS.numeric },
+                { color: palette.text.primary, fontFamily: FONTS.numeric },
               ]}
             >
               {plan.perMonthHint}

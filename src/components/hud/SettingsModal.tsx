@@ -168,7 +168,7 @@ function SoundPreviews() {
           </Pressable>
         ))}
         {result && <Text accessibilityRole="status" accessibilityLiveRegion="polite"
-          style={[styles.toggleDesc, { paddingHorizontal: 12, paddingBottom: 9, color: result === 'started' ? palette.success : palette.inkMuted, fontFamily: FONTS.ui }]}>
+          style={[styles.toggleDesc, { paddingHorizontal: 12, paddingBottom: 9, color: result === 'started' ? palette.text.success : palette.inkMuted, fontFamily: FONTS.ui }]}>
           {result === 'started' ? t('Ses başlatıldı.', 'Sound started.')
             : t('Ses başlatılamadı. Bir saniye bekleyip tekrar dene.', 'Sound could not start. Wait a second and try again.')}
         </Text>}
@@ -531,7 +531,7 @@ export function SettingsModal({
                                   style={[
                                     styles.themeBtnText,
                                     {
-                                      color: selected ? palette.brand.primary : palette.ink,
+                                      color: selected ? palette.text.primary : palette.ink,
                                       fontFamily: FONTS.uiBold,
                                     },
                                   ]}
@@ -690,7 +690,7 @@ export function SettingsModal({
                               style={[
                                 styles.langPillText,
                                 {
-                                  color: active ? palette.brand.primary : palette.inkMuted,
+                                  color: active ? palette.text.primary : palette.inkMuted,
                                   fontFamily: FONTS.monoSemiBold,
                                 },
                               ]}
@@ -857,7 +857,7 @@ export function SettingsModal({
                         <Text
                           style={[
                             styles.devStatusBadgeText,
-                            { color: palette.brand.primary, fontFamily: FONTS.monoSemiBold },
+                            { color: palette.text.primary, fontFamily: FONTS.monoSemiBold },
                           ]}
                         >
                           {t('DIŞA AKTAR', 'EXPORT')}
@@ -897,7 +897,7 @@ export function SettingsModal({
                     onPress={openPrivacyNotice}
                     style={styles.aboutRow}
                   >
-                    <Text style={[styles.aboutBrand, { color: palette.brand.primary, fontFamily: FONTS.uiMedium }]}>
+                    <Text style={[styles.aboutBrand, { color: palette.text.primary, fontFamily: FONTS.uiMedium }]}>
                       {t('Aydınlatma Metni ve gizlilik', 'Privacy Notice')}
                     </Text>
                   </Pressable>
@@ -914,7 +914,7 @@ export function SettingsModal({
                     ]}
                   >
                     {clearFailed ? (
-                      <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: palette.danger, fontFamily: FONTS.ui }}>
+                      <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: palette.text.danger, fontFamily: FONTS.ui }}>
                         {t('Temizleme kaydedilemedi. Görevler değişmedi.', 'Could not save this change. Tasks were not modified.')}
                       </Text>
                     ) : null}
@@ -1033,7 +1033,7 @@ export function SettingsModal({
                     <Text
                       style={[
                         styles.clearBtnText,
-                        { color: palette.danger, fontFamily: FONTS.uiBold },
+                        { color: palette.text.danger, fontFamily: FONTS.uiBold },
                       ]}
                     >
                       {t('Tamamlananları Temizle', 'Clear Completed')}
@@ -1051,7 +1051,7 @@ export function SettingsModal({
                         style={[
                           styles.countBadgeText,
                           NUMERIC_TEXT_STYLE,
-                          { color: palette.danger, fontFamily: FONTS.numericBold },
+                          { color: palette.text.danger, fontFamily: FONTS.numericBold },
                         ]}
                       >
                         {stats.completedCount}
@@ -1147,7 +1147,7 @@ export function SettingsModal({
                           <Text
                             style={[
                               styles.devActionText,
-                              { color: palette.brand.primary, fontFamily: FONTS.uiSemiBold },
+                              { color: palette.text.primary, fontFamily: FONTS.uiSemiBold },
                             ]}
                           >
                             {t('Hikayeyi Önizle', 'Preview Story')}
@@ -1236,8 +1236,8 @@ export function SettingsModal({
                               styles.devStatusBadgeText,
                               {
                                 color: onboardingCompleted
-                                  ? palette.success
-                                  : palette.brand.primary,
+                                  ? palette.text.success
+                                  : palette.text.primary,
                                 fontFamily: FONTS.monoSemiBold,
                               },
                             ]}
@@ -1324,7 +1324,7 @@ export function SettingsModal({
                               <Text
                                 style={[
                                   styles.devActionText,
-                                  { color: palette.brand.primary, fontFamily: FONTS.uiSemiBold },
+                                  { color: palette.text.primary, fontFamily: FONTS.uiSemiBold },
                                 ]}
                               >
                                 Üyelik Ekranını Aç
@@ -1366,7 +1366,7 @@ export function SettingsModal({
                                     style={[
                                       styles.devTierPillText,
                                       {
-                                        color: active ? palette.brand.primary : palette.inkMuted,
+                                        color: active ? palette.text.primary : palette.inkMuted,
                                         fontFamily: FONTS.uiSemiBold,
                                       },
                                     ]}

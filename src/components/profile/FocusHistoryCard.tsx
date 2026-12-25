@@ -85,7 +85,7 @@ export function FocusHistoryCard({ history, dailyGoalMinutes = 60 }: FocusHistor
                   styles.streakText,
                   NUMERIC_TEXT_STYLE,
                   {
-                    color: streakDays > 0 ? palette.success : palette.inkMuted,
+                    color: streakDays > 0 ? palette.text.success : palette.inkMuted,
                     fontFamily: FONTS.numeric,
                   },
                 ]}

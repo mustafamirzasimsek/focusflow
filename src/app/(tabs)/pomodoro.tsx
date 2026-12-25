@@ -491,7 +491,7 @@ export default function PomodoroScreen({
 
   const phaseBorder = stage === 'odak' ? palette.brand.primaryBorder : phaseAccent;
   // Koyu temada seçili yazı bir ton açılır; renkli zeminin üstünde de okunur.
-  const phaseInk = stage === 'odak' && palette.isDark ? palette.brand.primaryMuted : phaseAccent;
+  const phaseInk = stage !== 'odak' ? palette.text[stage === 'kisa_mola' ? 'success' : 'violet'] : palette.isDark ? palette.brand.primaryMuted : palette.text.primary;
 
   const elapsedRatio = ended ? 1
     : totalPhaseSeconds > 0
@@ -921,7 +921,7 @@ export default function PomodoroScreen({
                 styles.statusTag,
                 // Harf arası kapanır: en küçük kadranda da soru dilimlere değmez.
                 question ? { color: palette.isDark ? askTone : darken(askTone, 0.25), fontFamily: FONTS.monoSemiBold, letterSpacing: skipConfirming ? 0 : 0.5 }
-                  : { color: isRunning ? phaseAccent : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
+                  : { color: isRunning ? phaseInk : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
               ]}
             />
             </Animated.View>
@@ -1061,7 +1061,7 @@ export default function PomodoroScreen({
               style={[
                 styles.customErrorText,
                 NUMERIC_TEXT_STYLE,
-                { color: palette.danger, fontFamily: FONTS.numeric },
+                { color: palette.text.danger, fontFamily: FONTS.numeric },
               ]}
             >
               {t(

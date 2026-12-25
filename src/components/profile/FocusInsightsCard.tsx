@@ -174,7 +174,7 @@ export function FocusInsightsCard({
                     styles.streakText,
                     NUMERIC_TEXT_STYLE,
                     {
-                      color: onStreak ? palette.success : palette.inkMuted,
+                      color: onStreak ? palette.text.success : palette.inkMuted,
                       fontFamily: FONTS.numeric,
                     },
                   ]}
@@ -323,7 +323,7 @@ export function FocusInsightsCard({
                   <TactilePressable accessibilityRole="button" onPress={onOpenFocus}
                     backgroundColor={palette.surface} pressedBackgroundColor={palette.surfaceInteractive}
                     style={[styles.emptyAction, { borderColor: palette.brand.primaryBorder }]}>
-                    <Text style={{ color: palette.brand.primary, fontFamily: FONTS.uiBold, fontWeight: '700' }}>{t('Odak ekranını aç', 'Open Focus')}</Text>
+                    <Text style={{ color: palette.text.primary, fontFamily: FONTS.uiBold, fontWeight: '700' }}>{t('Odak ekranını aç', 'Open Focus')}</Text>
                   </TactilePressable>
                 ) : null}
               </View>

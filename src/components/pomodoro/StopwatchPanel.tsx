@@ -20,7 +20,6 @@ import { timerStorage } from '@/storage/timerStorage';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
-import { darken } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
@@ -73,7 +72,7 @@ const LapRow = React.memo(function LapRow({ id, splitMs, totalMs, divided, mark 
 }) {
   const { palette } = useAppTheme();
   const { t } = useI18n();
-  const tint = mark === 'fastest' ? palette.success : mark === 'slowest' ? palette.danger : palette.ink;
+  const tint = mark === 'fastest' ? palette.text.success : mark === 'slowest' ? palette.text.danger : palette.ink;
   return (
     <Collapsible open appear>
       <View style={[styles.lapRow, divided && { borderTopWidth: 1, borderTopColor: palette.divider }]}>
@@ -402,8 +401,8 @@ export function StopwatchPanel({
     : held
     ? t('Duraklatıldı', 'Paused')
     : t('Hazır', 'Ready');
-  const statusColor = resetConfirming ? (palette.isDark ? palette.danger : darken(palette.danger, 0.25))
-    : isRunning ? palette.brand.primary : palette.display.ink;
+  const statusColor = resetConfirming ? palette.text.danger
+    : isRunning ? palette.text.primary : palette.display.ink;
 
   return (
     <View style={styles.root}>
@@ -521,7 +520,7 @@ export function StopwatchPanel({
               style={[
                 styles.saveSessionText,
                 NUMERIC_TEXT_STYLE,
-                { color: palette.success, fontFamily: FONTS.numericBold },
+                { color: palette.text.success, fontFamily: FONTS.numericBold },
               ]}
             >
               {t(
@@ -575,7 +574,7 @@ export function StopwatchPanel({
           <Text
             style={[
               styles.taskBindAction,
-              { color: palette.brand.primary, fontFamily: FONTS.uiBold },
+              { color: palette.text.primary, fontFamily: FONTS.uiBold },
             ]}
           >
             {focusedTodoTitle ? t('Değiştir', 'Change') : t('Seç', 'Select')}
