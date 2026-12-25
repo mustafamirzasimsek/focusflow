@@ -23,7 +23,7 @@ import { MascotPicker } from '@/components/onboarding/MascotPicker';
 import { MASCOT_OPTIONS, needsFirstMascot, parseMascotId } from '@/components/onboarding/mascotChoices';
 import { MascotProvider, useMascot } from '@/context/MascotContext';
 import { CrtOverlay } from '@/components/ui/CrtOverlay';
-import { OnboardingPart, PaywallPart, preloadOnboarding } from '@/components/ui/LaterParts';
+import { OnboardingPart, PaywallPart, preloadOnboarding, useOnboardingReady } from '@/components/ui/LaterParts';
 import { AppDataProvider } from '@/context/AppDataContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { OnboardingProvider, useOnboarding } from '@/context/OnboardingContext';
@@ -231,7 +231,8 @@ function RootShell() {
   useWebAccessibility(settings.language, palette.mode, settings.liquidGlass);
   const { isHydrated: subscriptionHydrated, isPro } = useSubscription();
 
-  const { isVisible: guideOpen, isHydrated: onboardingHydrated, completed } = useOnboarding();
+  const { isVisible: guideOpen, isPreviewMode: guideAsked, isHydrated: onboardingHydrated, completed } = useOnboarding();
+  const guideReady = useOnboardingReady();
   const { mascot, mascotHydrated, editingMascot, cancelMascotPicker, chooseMascot } = useMascot();
   const ready = useOpening(mascotHydrated && onboardingHydrated && settingsLoaded);
   // Örtünün kalktığı karede, boyanmadan önce: iki görüntünün arasında boş kare kalmaz.
@@ -240,7 +241,10 @@ function RootShell() {
   }, [ready, reducedMotion]);
   const firstMascot = ready && needsFirstMascot(completed, mascot);
   const pickerOpen = firstMascot || (ready && editingMascot && !guideOpen);
-  const surfaceBlocked = !ready || guideOpen || pickerOpen;
+  // Kişinin açtığı tanıtım inene kadar uygulama kullanılır. Yeni kişide ise ilk sayfa gelene kadar yalnız zemin
+  // durur: boş liste görünüp sonra altından kaymaz.
+  const covered = !ready || (guideOpen && !guideReady && !guideAsked);
+  const surfaceBlocked = covered || pickerOpen || (guideOpen && guideReady);
   // İlk ziyarette yazı tiplerini ve maskot seçimini beklemeden inmeye başlar.
   useEffect(() => {
     if (guideOpen) preloadOnboarding();
@@ -285,7 +289,7 @@ function RootShell() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
       </View>
-      {!ready ? <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.bg, zIndex: 100 }]} /> : null}
+      {covered ? <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.bg, zIndex: 100 }]} /> : null}
       {ready && !pickerOpen ? <OnboardingPart /> : null}
       {pickerOpen ? (
         <MascotPicker
