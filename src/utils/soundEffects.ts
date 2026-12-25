@@ -4,6 +4,7 @@ import { Asset } from 'expo-asset';
 import { isAudibleUiControl, soundPriority } from './uiTapPolicy';
 import { createWebSoundPlayer, type VoiceLane } from './webSoundPlayer';
 import { createSoundPlaybackGate } from './soundPlaybackGate';
+import { isCueHeard } from './cueRoles';
 
 export type SoundEffectKey =
   | 'uiTap' | 'dialTick' | 'dialDetent' | 'dialStop' | 'toggleOn' | 'toggleOff'
@@ -250,6 +251,12 @@ export function setSoundPlaybackEnabled(enabled: boolean): void {
   if (!enabled) { pauseMain(); webPlayer.stop(); }
 }
 
+let touchSounds = true;
+/** "Dokunuş sesleri" ayarı. Hangi sesin dokunuş olduğunu `cueRoles.ts` söyler. */
+export function setTouchSoundsEnabled(enabled: boolean): void {
+  touchSounds = enabled;
+}
+
 export interface PlayOptions {
   preview?: boolean;
   /** Basamaklı seslerde hangi basamak: kadranın dakikası, biten alt adım sayısı. */
@@ -267,7 +274,7 @@ export function playWebPomodoroAlarm(key: 'pomodoroDone' | 'breakDone', enabled:
 
 async function playCue(key: SoundEffectKey, enabled: boolean, { preview = false, step }: PlayOptions, webBackground: boolean): Promise<boolean> {
   const audible = () => webBackground || inForeground();
-  if (!enabled || !audible()) return false;
+  if (!enabled || !audible() || !isCueHeard(key, touchSounds, preview)) return false;
   const alertMs = ALERTS[key];
   const lane: VoiceLane = preview ? 'main' : LAYERS.has(key) ? 'layer' : TOUCHES.has(key) ? 'touch' : 'main';
   const ticket = lane === 'layer' ? OPEN_TICKET

@@ -28,6 +28,8 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   crtEnabled: true,
   hapticsEnabled: true,
   soundEnabled: true,
+  touchSoundsEnabled: true,
+  keepScreenOn: false,
   motionMode: 'smooth',
   language: 'en',
 };
@@ -94,6 +96,8 @@ export async function loadSettings(): Promise<SystemSettings> {
       crtEnabled: typeof parsed.crtEnabled === 'boolean' ? parsed.crtEnabled : true,
       hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      touchSoundsEnabled: parsed.touchSoundsEnabled !== false,
+      keepScreenOn: parsed.keepScreenOn === true,
       motionMode: normalizeMotionMode(parsed.motionMode),
       language: isValidLanguage(parsed.language) ? parsed.language : 'en',
     };

@@ -111,6 +111,10 @@ export interface SystemSettings {
   crtEnabled: boolean;
   hapticsEnabled: boolean;
   soundEnabled: boolean;
+  /** Tuş ve kadran sesleri. Eski kayıtta yoktur; yoksa açıktır. */
+  touchSoundsEnabled?: boolean;
+  /** Sayaç işlerken ekran kararmaz. Eski kayıtta yoktur; yoksa kapalıdır. */
+  keepScreenOn?: boolean;
   motionMode: MotionMode;
   language: 'tr' | 'en';
 }

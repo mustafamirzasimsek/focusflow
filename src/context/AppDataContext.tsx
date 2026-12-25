@@ -87,6 +87,7 @@ import {
 } from '@/utils/todoHelpers';
 import { addMissing, mergeTodos, type Backup, type RestorePart } from '@/utils/restoreBackup';
 import { createTodoWriteQueue, createUndoLog } from '@/utils/todoWriteQueue';
+import { useKeepScreenOn } from '@/utils/useKeepScreenOn';
 import { generateUuid } from '@/utils/uuid';
 
 interface TaskPayload {
@@ -217,6 +218,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     Partial<Record<PomodoroPhase, number>>
   >({});
   const [isRunning, setIsRunning] = useState(false);
+  useKeepScreenOn(isRunning && settings.keepScreenOn === true);
   const [remainingSeconds, setStoredSeconds] = useState(initialPomodoroSeconds);
   const [displayClock] = useState(() => createPomodoroDisplayClock(initialPomodoroSeconds));
   const setRemainingSeconds = useCallback((seconds: number) => {
