@@ -132,7 +132,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        perf: ['klasik,,4,', 'klasik,cam,4,', 'ultra-liquid,,4,', 'klasik,,4,profile']
+        perf: ${{ fromJSON(contains(github.event.head_commit.message, '[prof]') && '["klasik,,4,profile"]' || '["klasik,,4,","klasik,cam,4,","ultra-liquid,,4,"]') }}
     steps:
       - uses: actions/checkout@v4
         with:

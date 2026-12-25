@@ -17,7 +17,7 @@ export default async (scene) => {
     const metrics = async () => Object.fromEntries((await p.cdp('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
     await p.cdp('Performance.enable');
     const a = await metrics();
-    if (PROFILE) await p.cdp('Profiler.start');
+    if (PROFILE) { await p.cdp('Profiler.enable'); await p.cdp('Profiler.setSamplingInterval', { interval: 500 }); await p.cdp('Profiler.start'); }
     await p.js('__m.start()'); await act(); await p.sleep(ms);
     const r = await p.js('__m.stop()');
     if (PROFILE) {
