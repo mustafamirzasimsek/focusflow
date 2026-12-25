@@ -145,7 +145,7 @@ export default function TabsLayout() {
   } | null>(null);
   const stopFlight = useCallback(() => setFlight(null), []);
   // Kart odak satırına değdi: hafif bir temas.
-  const landFlight = useCallback(() => { setFlight(null); feel('land', settings); }, [settings]);
+  const landFlight = useCallback(() => feel('land', settings), [settings]);
 
   // Odaktayken yakalanan fikir, yazıldığı yerden Liste sekmesine düşer; sekme onu alınca hafifçe esner.
   const catchAnchor = useRef<FlightNode>(null);
@@ -197,7 +197,8 @@ export default function TabsLayout() {
 
   useEffect(() => {
     if (!flight || flight.destination) return;
-    const timeout = setTimeout(stopFlight, 165);
+    // Yavaş telefonda odak ekranı geç hazır olur; kart beklemeden kaybolmasın.
+    const timeout = setTimeout(stopFlight, 600);
     return () => clearTimeout(timeout);
   }, [flight, stopFlight]);
 
@@ -419,7 +420,7 @@ export default function TabsLayout() {
           </Animated.View>
         </GestureDetector>
         {flight && <FocusTaskFlight key={flight.key} title={flight.title} tint={flight.tint}
-          source={flight.source} destination={flight.destination} copy={flight.copy} onDone={landFlight} />}
+          source={flight.source} destination={flight.destination} copy={flight.copy} onLand={landFlight} onDone={stopFlight} />}
 
         <View pointerEvents="box-none" style={[styles.toastLayer, Platform.OS === 'web' && (settings.liquidGlass || isUltraTheme(palette.mode)) && { bottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
           <SaveToast
