@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, fontWeight: '600',
     borderRadius: insetRadius('md', 1), outlineWidth: 0, outlineColor: 'transparent',
   },
-  problem: { fontSize: 12.5, fontWeight: '500', marginTop: 6 },
+  problem: { fontSize: 13, fontWeight: '500', marginTop: 6 },
   durations: { flexDirection: 'row', gap: SPACING.sm },
   duration: { flex: 1 },
   durationText: { fontSize: 14 },

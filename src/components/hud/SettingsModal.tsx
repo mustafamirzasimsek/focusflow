@@ -1411,8 +1411,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   langPillText: {
-    fontSize: 11,
-    letterSpacing: 0.6,
+    fontSize: 12,
+    letterSpacing: 0.4,
   },
   backdrop: {
     flex: 1,
@@ -1459,8 +1459,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   modeTagText: {
-    fontSize: 9.5,
-    letterSpacing: 0.6,
+    fontSize: 12,
+    letterSpacing: 0.3,
   },
   closeBtn: {
     width: MIN_TOUCH_TARGET,
@@ -1551,8 +1551,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   themeBtnSub: {
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   togglesContainer: {
     borderWidth: 1,
@@ -1584,8 +1584,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   toggleDesc: {
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   divider: {
     height: 1,
@@ -1699,7 +1699,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   devStatusBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.3,
   },
   devTierGrid: {
@@ -1721,7 +1721,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   devTierPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   aboutRow: {
@@ -1737,7 +1737,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   aboutVersion: {
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.2,
   },
 });

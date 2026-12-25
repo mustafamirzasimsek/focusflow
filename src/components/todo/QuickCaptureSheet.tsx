@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
     outlineColor: 'transparent',
   },
   errorText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '500',
   },
   footer: {

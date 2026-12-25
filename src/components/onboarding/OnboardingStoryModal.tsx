@@ -741,8 +741,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   stepCounter: {
-    fontSize: 11,
-    letterSpacing: 0.4,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   previewTag: {
     paddingHorizontal: 7,
@@ -834,8 +834,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   eyebrow: {
-    fontSize: 11,
-    letterSpacing: 0.9,
+    fontSize: 12,
+    letterSpacing: 0.7,
     textTransform: 'uppercase',
   },
   title: {

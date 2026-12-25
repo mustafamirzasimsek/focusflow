@@ -1167,8 +1167,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   mastheadEyebrow: {
-    fontSize: 11,
-    letterSpacing: 1.3,
+    fontSize: 12,
+    letterSpacing: 1.1,
   },
   mastheadTitle: {
     fontSize: 27,
@@ -1200,8 +1200,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   proEyebrowHint: {
-    fontSize: 11,
-    letterSpacing: 0.9,
+    fontSize: 12,
+    letterSpacing: 0.6,
   },
   proTitle: {
     fontSize: 16.5,
@@ -1231,7 +1231,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   managePlanText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   headerActions: {
@@ -1292,7 +1292,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   userEmail: {
-    fontSize: 11,
+    fontSize: 12,
   },
   syncBadge: {
     flexDirection: 'row',
@@ -1309,8 +1309,8 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   syncText: {
-    fontSize: 11,
-    letterSpacing: 0.4,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   blockSection: {
     gap: 8,
@@ -1322,11 +1322,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   sectionEyebrow: {
-    fontSize: 11,
-    letterSpacing: 1.1,
+    fontSize: 12,
+    letterSpacing: 0.9,
   },
   sectionMeta: {
-    fontSize: 11,
+    fontSize: 12,
   },
   avatarGrid: {
     flexDirection: 'row',
@@ -1343,7 +1343,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
   },
   avatarLabel: {
-    fontSize: 11,
+    fontSize: 12,
   },
   inputsRow: {
     flexDirection: 'row',
@@ -1354,7 +1354,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 11.5,
+    fontSize: 12,
     letterSpacing: 0.2,
   },
   inputFrame: {
@@ -1394,8 +1394,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   goalDoneTagText: {
-    fontSize: 11,
-    letterSpacing: 0.6,
+    fontSize: 12,
+    letterSpacing: 0.4,
   },
   goalControls: {
     flexDirection: 'row',
@@ -1462,8 +1462,8 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   errorText: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
   },
   saveBtnContent: {
     minHeight: 44,
@@ -1500,7 +1500,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     letterSpacing: 0.1,
   },
   statDot: {

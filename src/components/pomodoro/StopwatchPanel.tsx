@@ -28,6 +28,7 @@ import {
 } from '@/theme/tokens';
 import { useMotionPreference } from '@/theme/motion';
 import { isUltraTheme } from '@/types/todo';
+import { DIAL_TEXT_MAX_SCALE } from '@/utils/dialSteps';
 import { moveEase, REWIND_MS } from '@/utils/dialTurn';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
@@ -327,6 +328,7 @@ export function StopwatchPanel({
               />
               <View pointerEvents="none" style={styles.dialOverlay}>
                 <Text
+                  maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE}
                   style={[
                     styles.previewClock,
                     NUMERIC_TEXT_STYLE,
@@ -336,6 +338,7 @@ export function StopwatchPanel({
                   00:00.00
                 </Text>
                 <Text
+                  maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE}
                   style={[
                     styles.dialStatus,
                     { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
@@ -430,7 +433,7 @@ export function StopwatchPanel({
             <View pointerEvents="none" style={styles.dialOverlay}>
               <HeldInk held={held}>
                 {settings.crtEnabled && palette.display.texture === 'ghost' ? (
-                  <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={[
+                  <Text maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE} aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={[
                     styles.clockText, isLongFormat && styles.clockTextLong, NUMERIC_TEXT_STYLE, styles.ghostClock,
                     { color: palette.display.ink, fontFamily: FONTS.numericBold },
                   ]}>
@@ -439,6 +442,7 @@ export function StopwatchPanel({
                 ) : null}
                 <Text
                   accessibilityLiveRegion="none"
+                  maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE}
                   style={[
                     styles.clockText,
                     isLongFormat && styles.clockTextLong,
@@ -453,7 +457,7 @@ export function StopwatchPanel({
                   {formattedClock}
                 </Text>
               </HeldInk>
-              <RollLabel height={15} style={{ minWidth: 134 }} text={statusText}
+              <RollLabel height={15} maxScale={DIAL_TEXT_MAX_SCALE} style={{ minWidth: 134 }} text={statusText}
                 textStyle={[styles.dialStatus, { color: statusColor, fontFamily: FONTS.monoSemiBold }]} />
             </View>
           </View>
@@ -651,9 +655,9 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   lockedEyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
   },
   lockedDialWell: {
     alignItems: 'center',
@@ -717,8 +721,8 @@ const styles = StyleSheet.create({
   },
   ghostClock: { position: 'absolute', left: 0, top: 0, opacity: 0.1 },
   dialStatus: {
-    fontSize: 11,
-    letterSpacing: 1,
+    fontSize: 12,
+    letterSpacing: 0.8,
   },
   spoken: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0.01 },
   controlsRow: {
@@ -781,9 +785,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   taskBindLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
   },
   taskBindTitle: {
     fontSize: 13,
@@ -804,8 +808,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   lapsColHead: {
-    fontSize: 11,
-    letterSpacing: 0.7,
+    fontSize: 12,
+    letterSpacing: 0.4,
   },
   lapRow: {
     flexDirection: 'row',
@@ -832,8 +836,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   lapExtremeTag: {
-    fontSize: 11,
-    letterSpacing: 0.4,
+    fontSize: 12,
+    letterSpacing: 0,
   },
   lapSplitText: {
     fontSize: 12.5,

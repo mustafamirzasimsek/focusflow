@@ -786,8 +786,8 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   valueDesc: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   planList: {
     gap: 8,
@@ -849,8 +849,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   planSubtitle: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
     paddingLeft: 22,
   },
   planPriceCol: {
@@ -863,12 +863,12 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   planCadence: {
-    fontSize: 10.5,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 15,
   },
   planHint: {
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 15,
     marginTop: 1,
   },
   footerBlock: {
@@ -889,7 +889,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   restoreNote: {
-    fontSize: 11.5,
+    fontSize: 12,
     textAlign: 'center',
   },
   metaFooterRow: {
@@ -897,7 +897,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sandboxNote: {
-    fontSize: 11,
+    fontSize: 12,
     textAlign: 'center',
   },
   restoreBtn: {
@@ -905,7 +905,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   restoreBtnText: {
-    fontSize: 11.5,
+    fontSize: 12,
     textDecorationLine: 'underline',
   },
   successWrap: {
@@ -946,6 +946,6 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   successPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
 });

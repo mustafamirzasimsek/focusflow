@@ -45,7 +45,7 @@ import { DialClock } from '@/components/pomodoro/DialClock';
 import { type CrownHandle, DialCrown } from '@/components/pomodoro/DialCrown';
 import type { DialSpot } from '@/components/pomodoro/DialFlight';
 import { FocusDial, lapArrivalMs } from '@/components/pomodoro/FocusDial';
-import { fitDial, windedSegments } from '@/utils/dialSteps';
+import { DIAL_TEXT_MAX_SCALE, fitDial, windedSegments } from '@/utils/dialSteps';
 import { WIND_UP_MS } from '@/utils/dialTurn';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
@@ -911,7 +911,7 @@ export default function PomodoroScreen({
               style={[styles.clockDigits, NUMERIC_TEXT_STYLE, material.digits, { color: display.ink, fontFamily: FONTS.numericBold }]}
             />
             <RollLabel
-              height={15}
+              height={15} maxScale={DIAL_TEXT_MAX_SCALE}
               style={{ minWidth: Math.round(dialSize * 0.62) }}
               text={skipConfirming ? (worked < 100 ? t(`${worked} dk, mola mı?`, `${worked} min, break?`) : t('Mola mı?', 'Break?'))
                 : question ? t('Sıfırlansın mı?', 'Reset?') : ended ? t('Bitti', 'Done') : isRunning
@@ -1332,9 +1332,9 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   subtitleTag: {
-    fontSize: 11,
-    letterSpacing: 0.9,
-    lineHeight: 14,
+    fontSize: 12,
+    letterSpacing: 0.4,
+    lineHeight: 15,
   },
   headerActions: {
     flexShrink: 0,
@@ -1463,7 +1463,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   customErrorText: {
-    fontSize: 11,
+    fontSize: 13,
     textAlign: 'center',
   },
   chassisDivider: {
@@ -1522,7 +1522,7 @@ const styles = StyleSheet.create({
     borderRadius: 1.5,
   },
   focusCopy: { flex: 1, minWidth: 0, gap: 2, paddingVertical: 4 },
-  focusEyebrow: { fontSize: 11, letterSpacing: 0.4 },
+  focusEyebrow: { fontSize: 12, letterSpacing: 0.2 },
   linkedTitle: {
     fontSize: 13.5,
     fontWeight: '600',

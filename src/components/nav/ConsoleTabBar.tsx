@@ -588,9 +588,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   badgeText: {
-    fontSize: 11,
-    lineHeight: 13,
-    letterSpacing: 0.2,
+    fontSize: 12,
+    lineHeight: 14,
+    letterSpacing: 0,
   },
   statusLed: {
     width: 6,

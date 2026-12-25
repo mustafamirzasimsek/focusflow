@@ -212,8 +212,8 @@ const styles = StyleSheet.create({
     maxWidth: 300,
   },
   eyebrow: {
-    fontSize: 10,
-    letterSpacing: 1.2,
+    fontSize: 12,
+    letterSpacing: 0.8,
   },
   title: {
     fontSize: 17,

@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   top: { minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   topIdentity: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 7 },
   avatar: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, width: 35, height: 35, marginBottom: 2 },
-  label: { fontSize: 11, fontFamily: FONTS.monoSemiBold, letterSpacing: 1.15, flexShrink: 1 },
+  label: { fontSize: 12, fontFamily: FONTS.monoSemiBold, letterSpacing: 0.9, flexShrink: 1 },
   mascot: { borderRadius: 38, alignSelf: 'flex-start', padding: 5, marginBottom: 8 },
   title: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 29, marginBottom: 6 },
   smallTitle: { fontSize: 23 },

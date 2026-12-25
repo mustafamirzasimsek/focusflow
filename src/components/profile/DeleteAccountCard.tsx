@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   detail: {
-    fontSize: 12.5,
+    fontSize: 13,
     lineHeight: 18,
   },
   actions: {

@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   arrow: { width: 44, height: 44, borderWidth: 1, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontSize: 25, lineHeight: 29 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  week: { flex: 1, textAlign: 'center', paddingVertical: 7, fontFamily: FONTS.monoSemiBold, fontSize: 11 },
+  week: { flex: 1, textAlign: 'center', paddingVertical: 7, fontFamily: FONTS.monoSemiBold, fontSize: 12 },
   day: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   dayText: { fontSize: 14, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
   range: { textAlign: 'center', fontSize: 12, paddingVertical: 7, fontFamily: FONTS.mono },

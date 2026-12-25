@@ -488,18 +488,18 @@ const styles = StyleSheet.create({
   },
   pulseText: {
     flexShrink: 1,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     lineHeight: 15,
   },
   pulseSep: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     lineHeight: 15,
   },
   pulseCount: {
     flexShrink: 1,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 15,
   },
   title: {
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   ratioSuffix: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
   },
 });

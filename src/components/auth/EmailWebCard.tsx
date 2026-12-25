@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   intro: { gap: 5, paddingBottom: 4 },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   statusPixel: { width: 6, height: 6, borderRadius: 1 },
-  eyebrowText: { fontSize: 10, fontWeight: '700', letterSpacing: 1.3 },
+  eyebrowText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.9 },
   heading: { fontSize: 23, lineHeight: 29, fontWeight: '700' },
   detail: { fontSize: 13, lineHeight: 19 },
   field: { minHeight: 46, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 },

@@ -47,7 +47,7 @@ export function SwitchPlate({ on }: { on: boolean }) {
 
 const styles = StyleSheet.create({
   plate: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
-  label: { minWidth: 48, textAlign: 'right', fontSize: 11, letterSpacing: 0.5 },
+  label: { minWidth: 48, textAlign: 'right', fontSize: 12, letterSpacing: 0.4 },
   track: { width: TRACK, borderWidth: 1, borderRadius: RADIUS.sm, padding: INSET },
   thumb: { width: THUMB, height: THUMB, borderRadius: 2 },
 });

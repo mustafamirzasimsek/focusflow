@@ -637,8 +637,8 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   alertText: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
   },
   submitBtnContent: {
     minHeight: 46,
@@ -667,7 +667,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   hintText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '400',
   },
 });

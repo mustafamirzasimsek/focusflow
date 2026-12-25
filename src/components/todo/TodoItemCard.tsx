@@ -913,7 +913,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   schedulePillText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
   },
   subtaskPillHit: {
@@ -933,7 +933,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   subtaskPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
   subtasksDrawer: {
     borderTopWidth: 1,
@@ -959,7 +959,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   metaText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     letterSpacing: 0.1,
   },
@@ -970,7 +970,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   focusPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
   rightActions: {
     alignSelf: 'stretch',

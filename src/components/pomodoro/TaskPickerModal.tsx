@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   countPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
   footer: {
     paddingHorizontal: SPACING.lg,

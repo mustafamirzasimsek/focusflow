@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: FONTS.displayBold, fontSize: 27, lineHeight: 32 },
   titleCompact: { fontSize: 23, lineHeight: 28 },
   formTitle: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 20, lineHeight: 25 },
-  kicker: { fontFamily: FONTS.monoSemiBold, fontSize: 11, letterSpacing: 0.8 },
+  kicker: { fontFamily: FONTS.monoSemiBold, fontSize: 12, letterSpacing: 0.6 },
   small: { fontFamily: FONTS.ui, fontSize: 13, lineHeight: 18 },
   note: { fontFamily: FONTS.ui, fontSize: 14, lineHeight: 20 },
   eventTitle: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 26, lineHeight: 31 },

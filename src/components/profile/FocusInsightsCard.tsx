@@ -427,11 +427,11 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   eyebrow: {
-    fontSize: 11,
-    letterSpacing: 1.1,
+    fontSize: 12,
+    letterSpacing: 0.9,
   },
   metaHint: {
-    fontSize: 11,
+    fontSize: 12,
   },
   streakPill: {
     paddingHorizontal: 8,
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   segmentCount: {
-    fontSize: 10.5,
+    fontSize: 12,
   },
   summaryRow: {
     borderBottomWidth: 1,
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   barTopLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     lineHeight: 15,
     minHeight: 15,
   },
@@ -551,7 +551,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   dayLabel: {
-    fontSize: 11,
+    fontSize: 12,
   },
   emptyWell: {
     borderWidth: 1,
@@ -566,7 +566,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptySub: {
-    fontSize: 11.5,
+    fontSize: 12,
     lineHeight: 16,
     textAlign: 'center',
   },
