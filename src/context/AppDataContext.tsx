@@ -2,6 +2,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -1100,6 +1101,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Yan yana duran dört ekrandan yalnız görüneni veriyi o anda alır. Öbürleri aynı veriyi hemen arkasından,
+ * tarayıcı boş kaldıkça parça parça işler; görünen ekrandaki dokunuş onları beklemez.
+ */
+export function AppDataPane({ live, children }: { live: boolean; children: React.ReactNode }) {
+  const value = useContext(AppDataContext);
+  const later = useDeferredValue(value);
+  return <AppDataContext.Provider value={live ? value : later}>{children}</AppDataContext.Provider>;
+}
+
 export function useAppData(): AppDataContextValue {
   const ctx = useContext(AppDataContext);
   if (!ctx) {
@@ -1122,4 +1133,11 @@ export function usePomodoroSeconds(visible = true): number {
     clock.getSnapshot,
     clock.getSnapshot
   );
+}
+
+/** Reads the painted second at the moment of a tap, without subscribing to any tick. */
+export function usePomodoroSecondsReader(): () => number {
+  const clock = useContext(PomodoroDisplayContext);
+  if (!clock) throw new Error('usePomodoroSecondsReader must be used inside AppDataProvider');
+  return clock.getSnapshot;
 }

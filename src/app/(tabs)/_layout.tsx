@@ -5,7 +5,7 @@ import { darken } from '@/theme/surfaceRecipes';
 import { PALETTES } from '@/theme/tokens';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { usePathname, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type LayoutChangeEvent,
   type ViewProps,
@@ -38,7 +38,7 @@ import { hasFlightRect, isVisibleFlightRect, sourceInHost, targetInHost, type Fl
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
 import { SaveToast } from '@/components/ui/SaveToast';
 import { TapShield } from '@/components/ui/TapShield';
-import { useAppData, useToastState } from '@/context/AppDataContext';
+import { AppDataPane, useAppData, useToastState } from '@/context/AppDataContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import {
   GESTURE_THRESHOLDS,
@@ -101,7 +101,9 @@ function MotionPane({ index, width, progress, active, visualRef, children }: {
       aria-hidden={!active}
       pointerEvents={active ? 'auto' : 'none'}
     >
-      <Animated.View ref={visualRef} collapsable={false} style={[styles.paneSurface, motion]}>{children}</Animated.View>
+      <Animated.View ref={visualRef} collapsable={false} style={[styles.paneSurface, motion]}>
+        <AppDataPane live={active}>{children}</AppDataPane>
+      </Animated.View>
     </View>
   );
 }
@@ -126,6 +128,8 @@ export default function TabsLayout() {
   } = useAppData();
 
   const routeIndex = pathnameToTabIndex(pathname);
+  // Dokunuş önce harekete döner. Ekranların "şimdi görünüyorum" hazırlığı hareket sürerken parça parça yapılır.
+  const readyIndex = useDeferredValue(routeIndex);
   const [countdownFocusRequest, setCountdownFocusRequest] = useState<number | null>(null);
   const nextFocusRequest = useRef(0);
   const [pageWidth, setPageWidth] = useState(windowWidth);
@@ -394,10 +398,11 @@ export default function TabsLayout() {
             ]}
           >
             <MotionPane index={0} width={pageWidth} progress={pagerProgress} active={routeIndex === 0}>
-              <TodoListScreen isActive={routeIndex === 0} awayId={flight?.id} onFocusHandoff={beginFocusHandoff} />
+              <TodoListScreen isActive={readyIndex === 0} awayId={flight?.id} onFocusHandoff={beginFocusHandoff} />
             </MotionPane>
             <MotionPane index={1} width={pageWidth} progress={pagerProgress} active={routeIndex === 1} visualRef={handoffPane}>
               <PomodoroScreen
+                isActive={readyIndex === 1}
                 countdownFocusRequest={countdownFocusRequest}
                 onConsumeCountdownFocus={consumeCountdownFocus}
                 flightAnchor={setHandoffAnchor}
@@ -406,10 +411,10 @@ export default function TabsLayout() {
               />
             </MotionPane>
             <MotionPane index={2} width={pageWidth} progress={pagerProgress} active={routeIndex === 2}>
-              <CountdownScreen isActive={routeIndex === 2} onFocusFromCountdown={handleCountdownFocus} />
+              <CountdownScreen isActive={readyIndex === 2} onFocusFromCountdown={handleCountdownFocus} />
             </MotionPane>
             <MotionPane index={3} width={pageWidth} progress={pagerProgress} active={routeIndex === 3}>
-              <ProfileScreen isActive={routeIndex === 3} />
+              <ProfileScreen isActive={readyIndex === 3} />
             </MotionPane>
           </Animated.View>
         </GestureDetector>
