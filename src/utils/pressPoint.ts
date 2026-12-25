@@ -26,11 +26,10 @@ export function leanDegrees(side: number, width: number, drop: number, most: num
 export function pressPoint(event: GestureResponderEvent, measured: number): PressPoint & { width: number } {
   const target: unknown = event.currentTarget;
   if (typeof HTMLElement !== 'undefined' && target instanceof HTMLElement) {
-    const native = event.nativeEvent as unknown as { clientX?: number; clientY?: number; changedTouches?: ArrayLike<{ clientX: number; clientY: number }> };
-    const at = native.changedTouches?.[0] ?? native;
+    const { pageX, pageY, changedTouches } = event.nativeEvent;
+    const at = changedTouches?.[0] ?? { pageX, pageY };
     const box = target.getBoundingClientRect();
-    if (at.clientX === undefined || at.clientY === undefined) return { ...MIDDLE, width: box.width };
-    return { ...pointIn(at.clientX - box.left, at.clientY - box.top, box.width), width: box.width };
+    return { ...pointIn(at.pageX - window.scrollX - box.left, at.pageY - window.scrollY - box.top, box.width), width: box.width };
   }
   return { ...pointIn(event.nativeEvent.locationX, event.nativeEvent.locationY, measured), width: measured };
 }
