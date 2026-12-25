@@ -395,19 +395,22 @@ const UI_SANS_MEDIUM =
     default: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   }) ?? 'System';
 
+/** Kendi yazı tipi inene kadar tarayıcının yazacağı yedek. Rakamlar yedekte de eş genişliktedir, satır zıplamaz. */
+const UI_MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Roboto Mono", monospace';
+const webFace = (face: string, fallback: string) => (Platform.OS === 'web' ? `${face}, ${fallback}` : face);
+
 export const FONTS = {
-  display: 'PixelifySans_500Medium',
-  displayBold: 'PixelifySans_700Bold',
+  displayBold: webFace('PixelifySans_700Bold', UI_SANS_REGULAR),
   ui: UI_SANS_REGULAR,
   uiMedium: UI_SANS_MEDIUM,
   uiSemiBold: UI_SANS_MEDIUM,
   uiBold: UI_SANS_REGULAR,
-  mono: 'IBMPlexMono_400Regular',
-  monoMedium: 'IBMPlexMono_500Medium',
-  monoSemiBold: 'IBMPlexMono_600SemiBold',
-  monoBold: 'IBMPlexMono_700Bold',
-  numeric: 'IBMPlexMono_600SemiBold',
-  numericBold: 'IBMPlexMono_700Bold',
+  mono: webFace('IBMPlexMono_400Regular', UI_MONO),
+  monoMedium: webFace('IBMPlexMono_500Medium', UI_MONO),
+  monoSemiBold: webFace('IBMPlexMono_600SemiBold', UI_MONO),
+  monoBold: webFace('IBMPlexMono_700Bold', UI_MONO),
+  numeric: webFace('IBMPlexMono_600SemiBold', UI_MONO),
+  numericBold: webFace('IBMPlexMono_700Bold', UI_MONO),
 } as const;
 
 export const NUMERIC_TEXT_STYLE: Pick<TextStyle, 'fontVariant'> = {

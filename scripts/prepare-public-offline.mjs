@@ -11,6 +11,8 @@ const htmlPaths = [
   'index.html', 'pomodoro/index.html', 'countdown/index.html', 'profile/index.html',
 ];
 
+const installDelayMs = 3000;
+
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 async function regularFiles(dir, prefix) {
@@ -58,7 +60,7 @@ export async function preparePublicOffline(dir, mode) {
   const url = new URL(location.href);
   if (!(${guard}) || !url.pathname.startsWith(${JSON.stringify(scope)})
     || url.search || url.hash || !('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register(${JSON.stringify(scope + 'butino-sw.js')}, {
+  const register = () => navigator.serviceWorker.register(${JSON.stringify(scope + 'butino-sw.js')}, {
     scope: ${JSON.stringify(scope)}, updateViaCache: 'none'
   }).then((registration) => {
     // This page came from the new release, so its worker need not wait for the window to close.
@@ -68,6 +70,10 @@ export async function preparePublicOffline(dir, mode) {
     watch();
     takeOver();
   }).catch(() => {});
+  // Installing downloads the whole app once more. On a slow phone the first screen gets the line to itself.
+  const later = () => setTimeout(register, ${installDelayMs});
+  if (document.readyState === 'complete') later();
+  else addEventListener('load', later, { once: true });
 })();
 `;
   const installName = `butino-offline-${digest(installSource).slice(0, 24)}.js`;
