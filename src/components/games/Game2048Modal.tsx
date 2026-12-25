@@ -9,11 +9,13 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, wi
 import { scheduleOnRN } from 'react-native-worklets';
 import { useDialogMotion } from '@/components/ui/MotionReveal';
 import { shieldTaps } from '@/components/ui/TapShield';
+import { usePomodoroSeconds } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS } from '@/theme/tokens';
 import { isGameOver2048, newGame2048, planMove2048, type Direction2048, type Game2048, type MovePlan2048 } from '@/utils/game2048';
+import { formatCountdown } from '@/utils/pomodoroHelpers';
 
 const BEST_SCORE_KEY = '@butino/2048/best_v1';
 const GAP = 5;
@@ -61,16 +63,41 @@ function BoardTile({ value, from, to, cell, slide, arrival, accent, moving }: {
   );
 }
 
-export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+/** Moladan kalan süre. Saniyede bir yalnız bu yazı yeniden çizilir, tahta çizilmez. */
+function BreakLeft({ running }: { running: boolean }) {
+  const { palette } = useAppTheme();
+  const { t } = useI18n();
+  const seconds = usePomodoroSeconds(running);
+  // Mola bitip pencere kapanırken sayaç çoktan odağın süresini gösterir; burada sıfırda durur.
+  const time = formatCountdown(running ? seconds : 0);
+  return (
+    <Text testID="2048-break-left" accessibilityRole="timer" accessibilityLabel={t(`Moladan kalan ${time}`, `Break time left ${time}`)}
+      style={[styles.kicker, NUMERIC_TEXT_STYLE, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>
+      {t(`MOLA · ${time}`, `BREAK · ${time}`)}
+    </Text>
+  );
+}
+
+/** Sayaç ekranı her saniye yeniden çizilir; oyun yalnız kendi değişince çizilir. */
+export const Game2048Modal = React.memo(function Game2048Modal({ visible, breakRunning, onClose }: {
+  visible: boolean;
+  /** Süren bir mola var: başlık kalan süreyi gösterir. */
+  breakRunning: boolean;
+  onClose: () => void;
+}) {
   const { palette, settings } = useAppTheme();
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
-  const motion = useDialogMotion(visible);
   const { width, height } = useWindowDimensions();
   const [state, setState] = useState(() => ({ game: newGame2048(), best: 0 }));
   const { game, best } = state;
   const [bestLoaded, setBestLoaded] = useState(false);
+  // Pencere kapanırken başlık değişmez.
+  const [timed, setTimed] = useState(breakRunning);
+  if (visible && timed !== breakRunning) setTimed(breakRunning);
   const [moving, setMoving] = useState<Ticket | null>(null);
+  // Mola bitince pencere dışarıdan kapanır: kayan taş önce yerine oturur, pencere sonra çekilir.
+  const motion = useDialogMotion(visible || moving !== null);
   const [accents, setAccents] = useState<number[]>([]);
   const queue = useRef<Ticket | null>(null);
   const currentGame = useRef(game);
@@ -133,6 +160,14 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
     }));
     return () => cancelAnimation(slide);
   }, [moving, settle, slide]);
+
+  // Kayma yarıda kalırsa pencere yine de açık kalmaz.
+  useEffect(() => {
+    if (visible || !moving) return;
+    const token = moving.serial;
+    const timer = setTimeout(() => settle(token, false), MOVE_MS * 2);
+    return () => clearTimeout(timer);
+  }, [moving, settle, visible]);
 
   useEffect(() => {
     acceptsInput.current = visible;
@@ -244,7 +279,8 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
             <Animated.View style={[styles.content, motion.content]}>
             <View style={styles.header}>
               <View style={styles.heading}>
-                <Text style={[styles.kicker, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{t('MOLA OYUNU', 'BREAK GAME')}</Text>
+                {timed ? <BreakLeft running={breakRunning} />
+                  : <Text style={[styles.kicker, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{t('MOLA OYUNU', 'BREAK GAME')}</Text>}
                 <Text accessibilityRole="header" style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>2048</Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={t('2048’i kapat', 'Close 2048')}
@@ -293,7 +329,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
       </GestureHandlerRootView>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   overlay: { flex: 1 },

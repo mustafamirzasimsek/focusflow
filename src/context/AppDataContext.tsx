@@ -464,7 +464,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const showToast = useCallback((message: string, button: boolean | ToastAction = false) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     if (button !== true) undoLog.clear(); // Its button is gone from the screen.
-    setToast({ id: Date.now(), message, ...(typeof button === 'object' ? { action: button } : { canUndo: button }) });
+    // Aynı milisaniyede gelen ikinci bildirim de yenidir; ekran onu numarasından tanır.
+    setToast((shown) => ({ id: Math.max(Date.now(), (shown?.id ?? 0) + 1), message, ...(typeof button === 'object' ? { action: button } : { canUndo: button }) }));
     toastTimerRef.current = setTimeout(finishToast, toastMs(button !== false));
   }, [finishToast, undoLog]);
 
