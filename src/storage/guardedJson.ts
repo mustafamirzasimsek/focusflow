@@ -123,3 +123,56 @@ export function createStoredList<T>(store: KeyValueStore, key: string, salvage: 
     },
   };
 }
+
+/**
+ * A stored list that more than one part of the app changes. Every change starts from the list as it is
+ * stored at that moment, one after the other, and whoever shows the list is told, so an open screen
+ * never saves an older copy over rows that came from elsewhere.
+ */
+export function shareStoredList<T>(list: ReturnType<typeof createStoredList<T>>) {
+  let items: T[] = [];
+  let opened = false;
+  let turn: Promise<unknown> = Promise.resolve();
+  const listeners = new Set<(items: T[]) => void>();
+  const inTurn = <R>(work: () => Promise<R>): Promise<R> => {
+    const result = turn.then(work);
+    turn = result.catch(() => undefined);
+    return result;
+  };
+  const show = (next: T[]) => {
+    items = next;
+    listeners.forEach((listener) => listener(next));
+  };
+  const open = async (options?: { startOver?: boolean }) => {
+    const found = await list.open(options);
+    opened = true;
+    show(found ?? []);
+    return found;
+  };
+  const follow = async () => {
+    const next = await list.changed();
+    if (next) show(next);
+    return next;
+  };
+  return {
+    open: (options?: { startOver?: boolean }) => inTurn(() => open(options)),
+    changed: () => inTurn(follow),
+    /** Returns the saved list. An unreadable list is refused by `open` before anything is written. */
+    update: (change: (items: T[]) => T[]): Promise<T[]> => inTurn(async () => {
+      if (!opened) await open();
+      await follow();
+      const next = change(items);
+      if (next !== items) {
+        await list.save(next);
+        show(next);
+      }
+      return next;
+    }),
+    /** The newest list this app knows. */
+    current: () => items,
+    subscribe(listener: (items: T[]) => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+  };
+}

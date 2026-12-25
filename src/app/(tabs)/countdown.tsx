@@ -234,9 +234,9 @@ export default function CountdownScreen({
     void Promise.all([
       countdownList.open(attempt),
       AsyncStorage.getItem(COUNTDOWN_EDITOR_KEY).then((raw) => ({ raw, ok: true }), () => ({ raw: null, ok: false })),
-    ]).then(([stored, editor]) => {
-      const decoded = stored ?? [];
+    ]).then(([, editor]) => {
       if (!alive) return;
+      const decoded = countdownList.current();
       const restored = restoreCountdownEditor(editor.raw, decoded);
       setEvents(decoded);
       setDraft(restored.draft);
@@ -251,11 +251,13 @@ export default function CountdownScreen({
     });
     return () => { alive = false; };
   }, [attempt]);
+  // Restoring a backup changes the list while this screen has it open.
+  useEffect(() => countdownList.subscribe(setEvents), []);
   useEffect(() => {
     if (Platform.OS !== 'web' || !loaded || loadError) return;
     const follow = (event: StorageEvent) => {
       if (event.key !== COUNTDOWNS_KEY || busy.current) return;
-      void countdownList.changed().then((next) => { if (next) setEvents(next); }, () => undefined);
+      void countdownList.changed().catch(() => undefined);
     };
     window.addEventListener('storage', follow);
     return () => window.removeEventListener('storage', follow);
@@ -341,12 +343,8 @@ export default function CountdownScreen({
     setError(null);
     try {
       if (pending && draft) await writer({ draft, is12h, period, pending });
-      // Another tab may have saved since this one opened the list.
-      const elsewhere = await countdownList.changed();
-      if (elsewhere) setEvents(elsewhere);
-      const next = change(elsewhere ?? events);
-      await countdownList.save(next);
-      setEvents(next);
+      // Another tab, or a restored backup, may have changed the list since this screen opened it.
+      await countdownList.update(change);
       setSortTime(Date.now());
       after();
       if (pending) {
