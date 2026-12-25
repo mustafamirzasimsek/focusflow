@@ -2,6 +2,7 @@ import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   ReduceMotion,
@@ -10,8 +11,11 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import { useWeekScrub, type WeekScrub } from '@/components/profile/useWeekScrub';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
+import { RollingText } from '@/components/ui/RollingText';
+import { RollLabel } from '@/components/ui/RollLabel';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -41,6 +45,15 @@ interface FocusInsightsCardProps {
 
 /** Çubukların da ışığı yukarıdan gelir. */
 const BAR_LIGHT = lightLayer('linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 60%)');
+
+/** Parmak gezinirken altındaki gün tam ışıkta kalır, uzaklaştıkça öbürleri geri çekilir. */
+function DayColumn({ order, scrub, label, children }: { order: number; scrub: WeekScrub; label: string; children: React.ReactNode }) {
+  const focus = useAnimatedStyle(() => {
+    const near = Math.max(0, 1 - Math.abs(scrub.at.get() - order));
+    return { opacity: 1 - 0.58 * scrub.on.get() * (1 - near), transform: [{ translateY: -3 * scrub.on.get() * near }] };
+  }, [order]);
+  return <Animated.View accessible accessibilityLabel={label} style={[styles.barCol, focus]}>{children}</Animated.View>;
+}
 
 function RhythmBar({ height, order, color, visible, reducedMotion }: {
   height: number;
@@ -101,11 +114,21 @@ export function FocusInsightsCard({
     [series]
   );
   const locale = lang === 'tr' ? 'tr-TR' : 'en-US';
-  const hours = Math.floor(weeklyMinutes / 60);
-  const minutes = weeklyMinutes % 60;
-  const durationLabel = hours > 0
-    ? `${hours} ${t('sa', 'h')}${minutes ? ` ${minutes} ${t('dk', 'min')}` : ''}`
-    : `${minutes} ${t('dk', 'min')}`;
+  const durationOf = (total: number) => {
+    const hours = Math.floor(total / 60);
+    const minutes = total % 60;
+    return hours > 0
+      ? `${hours} ${t('sa', 'h')}${minutes ? ` ${minutes} ${t('dk', 'min')}` : ''}`
+      : `${minutes} ${t('dk', 'min')}`;
+  };
+  const { day: pickedDay, gesture, scrub, measure } = useWeekScrub(series.length, reducedMotion,
+    () => { void triggerSelectHaptic(settings.hapticsEnabled); });
+  const picked = pickedDay === null ? null : series[pickedDay] ?? null;
+  const dayName = ({ dateKey, isToday }: { dateKey: string; isToday: boolean }) => {
+    if (isToday) return t('Bugün', 'Today');
+    const [year, month, date] = dateKey.split('-').map(Number);
+    return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(year, month - 1, date));
+  };
   const dateRange = useMemo(() => {
     const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
     const day = (key: string) => {
@@ -193,8 +216,12 @@ export function FocusInsightsCard({
 
             <View style={[styles.summaryRow, { borderBottomColor: palette.divider }]}>
               <View style={styles.summaryCopy}>
-                <Text accessibilityRole="header" style={[styles.weeklyUnit, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>{t('7 günlük odak', '7-day focus')}</Text>
-                <Text testID="weekly-focus-duration" style={[styles.weeklyValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numericBold }]}>{durationLabel}</Text>
+                <View accessibilityRole="header">
+                <RollLabel height={16} align="flex-start" style={styles.weeklyLabel} text={picked ? dayName(picked) : t('7 günlük odak', '7-day focus')}
+                  textStyle={[styles.weeklyUnit, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]} />
+                </View>
+                <RollingText testID="weekly-focus-duration" height={28} still={!isActive} value={durationOf(picked ? picked.minutes : weeklyMinutes)}
+                  textStyle={[styles.weeklyValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numericBold }]} />
               </View>
               <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{dateRange}</Text>
             </View>
@@ -211,7 +238,8 @@ export function FocusInsightsCard({
                   <Text style={[styles.goalHint, { color: palette.inkMuted, marginBottom: 10, fontFamily: FONTS.ui }]}>
                     {t(`Günlük odak (dk) · Hedef ${dailyGoalMinutes} dk`, `Focus per day (min) · Goal ${dailyGoalMinutes} min`)}
                   </Text>
-                  <View style={styles.barsRow}>
+                  <GestureDetector gesture={gesture} touchAction="pan-y">
+                  <View testID="weekly-bars" collapsable={false} style={styles.barsRow} onLayout={(event) => measure(event.nativeEvent.layout.width)}>
                     {series.map((day, order) => {
                       const ratio =
                         day.minutes > 0 ? Math.max(0.1, day.minutes / maxMinutes) : 0;
@@ -224,14 +252,14 @@ export function FocusInsightsCard({
                         : palette.brand.primaryMuted;
 
                       return (
-                        <View
+                        <DayColumn
                           key={day.dateKey}
-                          accessible
-                          accessibilityLabel={t(
+                          order={order}
+                          scrub={scrub}
+                          label={t(
                             `${day.isToday ? 'Bugün' : day.shortLabel}: ${day.minutes} dakika`,
                             `${day.isToday ? 'Today' : day.shortLabel}: ${day.minutes} minutes`
                           )}
-                          style={styles.barCol}
                         >
                           <Text
                             numberOfLines={1}
@@ -275,10 +303,11 @@ export function FocusInsightsCard({
                           >
                             {day.shortLabel}
                           </Text>
-                        </View>
+                        </DayColumn>
                       );
                     })}
                   </View>
+                  </GestureDetector>
                 </View>
             {weeklyMinutes === 0 ? (
               <View style={[styles.emptyWell, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]}>
@@ -581,6 +610,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     lineHeight: 28,
   },
+  weeklyLabel: { minWidth: 172 },
   weeklyUnit: {
     fontSize: 12,
     fontWeight: '500',
