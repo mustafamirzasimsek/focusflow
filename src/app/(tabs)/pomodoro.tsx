@@ -4,6 +4,8 @@ import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { usePathname } from 'expo-router';
 import { Game2048Modal } from '@/components/games/Game2048Modal';
+import { GameKey } from '@/components/games/GameKey';
+import { useBreakGame } from '@/components/games/useBreakGame';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -35,7 +37,6 @@ import {
   SettingsPixelIcon,
   SkipPixelIcon,
   ThemeConsoleIcon,
-  TileMergeIcon,
 } from '@/components/icons/RetroIcons';
 import { ModuleBadge } from '@/components/icons/ModuleBadge';
 import { PlayPauseIcon } from '@/components/icons/PlayPauseIcon';
@@ -85,6 +86,7 @@ import {
   type PomodoroPhase,
   type PomodoroPreset,
 } from '@/types/todo';
+import { BREAK_TIPS, breakTip, type DialLine, dialLine } from '@/utils/dialLine';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
@@ -292,8 +294,7 @@ export default function PomodoroScreen({
     if (worked > 0 && !confirms('skip')) return;
     if (skipPhase() && worked > 0) windBack(elapsedDegrees, remainingSeconds);
   };
-  const [gameOpen, setGameOpen] = useState(false);
-  const closeGame = useCallback(() => setGameOpen(false), []);
+  const game = useBreakGame({ phase, isRunning, dialShown: instrumentMode === 'pomodoro' });
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
   const [customEditorOpen, setCustomEditorOpen] = useState(false);
   const [windingMinutes, setWindingMinutes] = useState<number | null>(null);
@@ -420,7 +421,7 @@ export default function PomodoroScreen({
   const quiet = useSharedValue(isRunning ? 1 : 0);
   useEffect(() => {
     const next = isRunning && instrumentMode === 'pomodoro' ? 1 : 0;
-    quiet.set(reducedMotion ? next : withTiming(next, { duration: next ? 900 : MOTION_DURATIONS.reveal, easing: MOTION_CURVES.move }));
+    quiet.set(reducedMotion ? next : withTiming(next, { duration: next ? MOTION_DURATIONS.quiet : MOTION_DURATIONS.reveal, easing: MOTION_CURVES.move }));
   }, [instrumentMode, isRunning, quiet, reducedMotion]);
   const quietStyle = useAnimatedStyle(() => ({ opacity: 1 - 0.36 * quiet.get() }));
 
@@ -657,6 +658,22 @@ export default function PomodoroScreen({
   };
 
   const askTone = skipConfirming ? palette.success : palette.danger;
+  // Kadranın ortasındaki tek satır. Hangi sözün önce geldiği `dialLine` içinde yazılıdır.
+  const line = dialLine({
+    question, ended, isRunning, phase: stage, elapsedSeconds: totalPhaseSeconds - remainingSeconds,
+    gameNote: game.note, started: hasActiveTimerProgress,
+  });
+  const tip = BREAK_TIPS[breakTip(dailyStats.completedSessions, stage)];
+  const lineTexts: Record<DialLine, string> = {
+    skip: worked < 100 ? t(`${worked} dk, mola mı?`, `${worked} min, break?`) : t('Mola mı?', 'Break?'),
+    reset: t('Sıfırlansın mı?', 'Reset?'),
+    done: t('Bitti', 'Done'),
+    gameLocked: t('Molada açılır', 'Opens on break'),
+    tip: t(tip.tr, tip.en),
+    active: t(currentTab.activeTr, currentTab.activeEn),
+    paused: t('Duraklatıldı', 'Paused'),
+    idle: t(currentTab.idleTr, currentTab.idleEn),
+  };
   const isCustomActive = customMinutes !== null || customEditorOpen;
 
   // Minimalist donanım üst çubuğu
@@ -683,18 +700,7 @@ export default function PomodoroScreen({
       </View>
 
       <View style={styles.headerActions}>
-        <BevelButton
-          accessibilityRole="button"
-          tourAnchor="2048"
-          accessibilityLabel={t('2048 mola oyununu aç', 'Open 2048 break game')}
-          backgroundColor={palette.surface}
-          pressedBackgroundColor={palette.surfaceInteractive}
-          onPress={() => setGameOpen(true)}
-          contentStyle={styles.iconBtn}
-        >
-          <TileMergeIcon size={18} color={palette.ink} accentColor={palette.brand.primary}
-            accentInk={palette.brand.onPrimary} />
-        </BevelButton>
+        <GameKey locked={game.locked} onPress={game.press} />
         <BevelButton
           ownSound
           accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
@@ -913,12 +919,10 @@ export default function PomodoroScreen({
             <RollLabel
               height={15}
               style={{ minWidth: Math.round(dialSize * 0.62) }}
-              text={skipConfirming ? (worked < 100 ? t(`${worked} dk, mola mı?`, `${worked} min, break?`) : t('Mola mı?', 'Break?'))
-                : question ? t('Sıfırlansın mı?', 'Reset?') : ended ? t('Bitti', 'Done') : isRunning
-                ? t(currentTab.activeTr, currentTab.activeEn)
-                : hasActiveTimerProgress ? t('Duraklatıldı', 'Paused') : t(currentTab.idleTr, currentTab.idleEn)}
+              text={lineTexts[line]}
               textStyle={[
                 styles.statusTag,
+                line === 'tip' || line === 'gameLocked' ? { letterSpacing: 0 } : null,
                 // Harf arası kapanır: en küçük kadranda da soru dilimlere değmez.
                 question ? { color: palette.isDark ? askTone : darken(askTone, 0.25), fontFamily: FONTS.monoSemiBold, letterSpacing: skipConfirming ? 0 : 0.5 }
                   : { color: isRunning ? phaseAccent : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
@@ -1209,7 +1213,8 @@ export default function PomodoroScreen({
       </BevelButton>
     </View>
       {/* Soru kadranın ortasında; ekran okuyucu tam cümleyi buradan duyar. */}
-      {question ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.spoken}>{skipConfirming ? skipQuestion : resetQuestion}</Text> : null}
+      {question ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.spoken}>{skipConfirming ? skipQuestion : resetQuestion}</Text>
+        : line === 'gameLocked' ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.spoken}>{t('2048 oyunu molada açılır.', 'The 2048 game opens on your break.')}</Text> : null}
     </Collapsible>
   );
 
@@ -1250,7 +1255,7 @@ export default function PomodoroScreen({
           ) : deck}
         </View>
 
-        <Game2048Modal visible={gameOpen} onClose={closeGame} />
+        <Game2048Modal visible={game.open} breakRunning={game.onBreak} onClose={game.close} />
 
         <TaskPickerModal
           visible={pickerSource === 'manual' || (pickerSource === 'countdown' && isFocusTabActive && !hasActiveTimerProgress)}
