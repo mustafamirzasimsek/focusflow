@@ -416,13 +416,13 @@ export default function PomodoroScreen({
     return () => cancelAnimation(dialBreath);
   }, [isRunning, reducedMotion, dialBreath]);
 
-  // Odak başlayınca seçenekler geri çekilir, kadran öne çıkar. Basılabilir kalırlar.
+  // Odak başlayınca seçenekler hafifçe geri çekilir, kadran öne çıkar. Basılabilir ve okunur kalırlar.
   const quiet = useSharedValue(isRunning ? 1 : 0);
   useEffect(() => {
     const next = isRunning && instrumentMode === 'pomodoro' ? 1 : 0;
     quiet.set(reducedMotion ? next : withTiming(next, { duration: next ? 900 : MOTION_DURATIONS.reveal, easing: MOTION_CURVES.move }));
   }, [instrumentMode, isRunning, quiet, reducedMotion]);
-  const quietStyle = useAnimatedStyle(() => ({ opacity: 1 - 0.36 * quiet.get() }));
+  const quietStyle = useAnimatedStyle(() => ({ opacity: 1 - 0.1 * quiet.get() }));
 
   useEffect(() => {
     if (!customEditorOpen) return;

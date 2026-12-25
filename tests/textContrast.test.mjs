@@ -37,6 +37,13 @@ const PAIRS = [
   { ink: 'text.success', on: ['successSoft'], opacity: 0.92 },
   { ink: 'text.warning', on: ['warningSoft'], opacity: 0.92 },
   { ink: 'display.ink', on: ['display'], opacity: 0.78 },
+  // The switches and lengths beside a running dial step back to 0.9 and stay readable
+  { ink: 'inkMuted', on: ['bgSecondary', 'surface'], opacity: 0.9 },
+  { ink: 'ink', on: ['surfaceElevated'], opacity: 0.9 },
+  { ink: 'text.primary', on: ['primarySoft'], opacity: 0.9, themes: 'light' },
+  { ink: 'brand.primaryMuted', on: ['primarySoft'], opacity: 0.9, themes: 'dark' },
+  { ink: 'text.success', on: ['successSoft'], opacity: 0.9 },
+  { ink: 'text.violet', on: ['violetSoft'], opacity: 0.9 },
   // Labels on filled buttons
   { ink: 'brand.onPrimary', on: ['primary', 'brand.primaryPressed', 'success', 'violet', 'danger'] },
   // Icons, dots, bars and rings
@@ -139,7 +146,7 @@ function worst(mode, finish, ink, surface, opacity = 1) {
 test('every text and background pair stays readable, in every theme and finish', () => {
   const low = [];
   for (const mode of THEME_MODES) for (const finish of finishes(mode)) for (const pair of PAIRS) {
-    if (pair.themes === 'dark' && !PALETTES[mode].isDark) continue;
+    if (pair.themes && pair.themes !== (PALETTES[mode].isDark ? 'dark' : 'light')) continue;
     for (const surface of pair.on) {
       const found = worst(mode, finish, pair.ink, surface, pair.opacity);
       if (found < (pair.limit ?? TEXT)) low.push(`${mode} ${finish}: ${pair.ink}${pair.opacity ? ` at ${pair.opacity}` : ''} on ${surface} is ${found.toFixed(2)}`);
@@ -159,4 +166,11 @@ test('words never use the fill of a status or accent colour; palette.text holds 
       .map((value) => `${file}: ${value}`);
   });
   assert.deepEqual(found, []);
+});
+
+test('the options beside a running dial fade no further than the table allows', () => {
+  const fade = Number(read('src/app/(tabs)/pomodoro.tsx').match(/quietStyle = useAnimatedStyle\(\(\) => \(\{ opacity: 1 - ([\d.]+) \* quiet/)[1]);
+  assert.ok(1 - fade >= 0.9, `${1 - fade}`);
+  const done = Number(read('src/components/todo/TodoItemCard.tsx').match(/DONE_OPACITY = ([\d.]+)/)[1]);
+  assert.ok(done >= 0.92, `${done}`);
 });
