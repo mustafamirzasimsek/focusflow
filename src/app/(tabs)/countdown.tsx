@@ -500,7 +500,7 @@ export default function CountdownScreen({
             <>
               <MotionReveal duration={180} travel={5} ultraRole="hero" style={[styles.hero, panel(p), material.card]}>
                 {/* Alttan seçilen sayaç yukarı çıkar, yerini bıraktığı kart aşağı iner; rakamlar yeni süreye döner. */}
-                <MotionReveal key={active.id} duration={420} travel={30} from={0.2} style={styles.heroCopy}>
+                <MotionReveal key={active.id} duration={420} travel={16} from={0.2} style={styles.heroCopy}>
                 <View style={styles.wrap}>
                   <View style={[styles.kindBadge, { backgroundColor: p.brand.primarySoft }]}>
                     <ChronoHourglassIcon size={15} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
