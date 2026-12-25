@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -20,6 +20,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import {
   type Coast, coastEase, coastFrom, DEGREES_PER_MINUTE, dialAngle, minuteAt, REWIND_MS, rewindFrom, seatedAngle, turnBetween, WIND_UP_MS, windUpEase,
 } from '@/utils/dialTurn';
+import { createKnobPlay } from '@/utils/knobPlay';
 
 const HIT = 48;
 /** Kol, dilimlerin ortasından geçen çemberde durur. */
@@ -35,8 +36,10 @@ const clock = () => {
 };
 
 export interface CrownHandle {
-  /** Süzülen kolu gösterdiği dakikada durdurur. */
+  /** Çevrilen ya da süzülen kolu gösterdiği dakikada durdurur ve o dakikayı kurar. */
   settle: () => void;
+  /** Başka bir süre ya da aşama seçildi: kolun yoldaki dakikası unutulur. */
+  drop: () => void;
 }
 
 /** Kol, geçen sürenin ucundan (derece) kurulu süreye geri döner. `id` değişince oynar. */
@@ -122,34 +125,53 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
     shown.set(next === 0 && absorbMs !== null ? withDelay(absorbMs, change) : change);
   }, [absorbMs, available, reducedMotion, shown]);
 
+  const [play] = useState(createKnobPlay);
+  const latest = useRef({ onTurn, onSet, minutes });
+  useEffect(() => { latest.current = { onTurn, onSet, minutes }; }, [minutes, onSet, onTurn]);
+  const park = useCallback((minute: number) => {
+    coasting.set(false);
+    unset.set(false);
+    current.set(minute);
+    cancelAnimation(turned);
+    turned.set(withTiming(minute * DEGREES_PER_MINUTE, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter }));
+  }, [coasting, current, turned, unset]);
+  const begin = useCallback(() => play.begin(), [play]);
+  const turn = useCallback((minute: number) => {
+    if (play.turn(minute)) latest.current.onTurn(minute);
+  }, [play]);
+  const finish = useCallback((minute: number) => {
+    // Parmak daha kalkmadan başka bir düğmeye basıldıysa kol kurulu süreye döner.
+    if (play.release()) latest.current.onSet(minute); else park(latest.current.minutes);
+  }, [park, play]);
+
   // Süzülürken geçilen her dakika sayılır ve duyulur.
   useAnimatedReaction(
     () => coasting.get() ? Math.max(min, Math.min(max, Math.round(turned.get() / DEGREES_PER_MINUTE))) : -1,
     (minute) => {
       if (minute < 0 || minute === current.get()) return;
       current.set(minute);
-      scheduleOnRN(onTurn, minute);
+      scheduleOnRN(turn, minute);
     },
-    [max, min, onTurn],
+    [max, min, turn],
   );
 
   useImperativeHandle(ref, () => ({
     settle: () => {
-      if (!coasting.get()) return;
-      coasting.set(false);
-      unset.set(false);
-      const minute = current.get();
-      cancelAnimation(turned);
-      turned.set(withTiming(minute * DEGREES_PER_MINUTE, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter }));
-      onSet(minute);
+      const minute = play.take();
+      if (minute === null) return;
+      park(minute);
+      latest.current.onSet(minute);
     },
-  }), [coasting, current, onSet, turned, unset]);
+    drop: () => { if (play.take() !== null) park(latest.current.minutes); },
+  }), [park, play]);
 
+  // Gesture Handler bu işlevleri parmak hareket ettikçe çağırır, çizim sırasında değil.
   const pan = useMemo(() => Gesture.Pan()
     .enabled(available)
     .minDistance(1)
     .hitSlop(4)
     .onBegin((event) => {
+      scheduleOnRN(begin);
       cancelAnimation(turned);
       coasting.set(false);
       stopped.set(false);
@@ -162,6 +184,7 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
       lastAngle.set(dialAngle(event.absoluteX - originX.get(), event.absoluteY - originY.get()));
       held.set(withSpring(1, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.System }));
     })
+    // eslint-disable-next-line react-hooks/refs
     .onUpdate((event) => {
       dragging.set(true);
       const angle = dialAngle(event.absoluteX - originX.get(), event.absoluteY - originY.get());
@@ -179,12 +202,13 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
       if (minute !== current.get()) {
         current.set(minute);
         unset.set(true);
-        scheduleOnRN(onTurn, minute);
+        scheduleOnRN(turn, minute);
       }
       const atEnd = Math.abs(past) > 3;
       if (atEnd && !stopped.get()) scheduleOnRN(onStop);
       stopped.set(atEnd);
     })
+    // eslint-disable-next-line react-hooks/refs
     .onFinalize((event, success) => {
       held.set(withSpring(0, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.System }));
       const moved = dragging.get();
@@ -197,7 +221,7 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
       if (coast === null) {
         turned.set(withSpring(current.get() * DEGREES_PER_MINUTE, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }));
         unset.set(false);
-        scheduleOnRN(onSet, current.get());
+        scheduleOnRN(finish, current.get());
         return;
       }
       unset.set(true);
@@ -209,9 +233,9 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
         if (!finished || !coasting.get()) return;
         coasting.set(false);
         unset.set(false);
-        scheduleOnRN(onSet, coast.target);
+        scheduleOnRN(finish, coast.target);
       }));
-    }), [available, coasting, current, dragging, held, lastAngle, max, min, movedAt, onSet, onStop, onTurn, originX, originY, raw, reducedMotion, size, stopped, turned, unset]);
+    }), [available, begin, coasting, current, dragging, finish, held, lastAngle, max, min, movedAt, onStop, originX, originY, raw, reducedMotion, size, stopped, turn, turned, unset]);
 
   const nudge = useCallback((step: number) => {
     const next = Math.max(min, Math.min(max, minutes + step));

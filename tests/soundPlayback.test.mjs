@@ -89,3 +89,16 @@ test('an alarm opens alone and is never cut; what the finger does is heard over 
   now = 3885;
   assert.ok(gate.request(0, 78)?.canPlay());
 });
+
+test('setting the clock back does not silence the app', (t) => {
+  const start = Date.now();
+  t.mock.method(Date, 'now', () => start);
+  const gate = createSoundPlaybackGate();
+  gate.request(1, 465).played();
+  gate.request(-1, 40);
+  Date.now.mock.mockImplementation(() => start - 3_600_000);
+  const real = performance.now();
+  t.mock.method(performance, 'now', () => real + 5_000);
+  assert.ok(gate.request(-1, 40), 'a key is heard');
+  assert.ok(gate.request(1, 465), 'the next alarm is heard');
+});

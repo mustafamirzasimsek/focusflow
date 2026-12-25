@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
 import { CompletionDial } from '@/components/pomodoro/CompletionDial';
 import { DialFlight, type DialSpot } from '@/components/pomodoro/DialFlight';
+import { useExitWhenHidden } from '@/components/pomodoro/useExitWhenHidden';
 import { MotionReveal, useDialogMotion } from '@/components/ui/MotionReveal';
 import { StampCheck } from '@/components/ui/StampCheck';
 import { TactilePressable } from '@/components/ui/TactilePressable';
@@ -149,17 +150,25 @@ function FocusCompleteContent({
     queued.current = null;
     leave(starting);
   }, [flight, leave]);
+  const seated = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const settle = useCallback((starting: boolean) => {
+    clearTimeout(seated.current);
+    queued.current = null;
+    finish(starting);
+    setFlight('done');
+    onLeave(false);
+  }, [finish, onLeave]);
   const home = useCallback(() => {
     if (typeof flight !== 'object' || flight.starting === undefined) return;
     const { starting } = flight;
     onDialSeat();
     // İki kadran bir an üst üste durur; aradan boş kare geçmez.
-    setTimeout(() => {
-      finish(starting);
-      setFlight('done');
-      onLeave(false);
-    }, 34);
-  }, [finish, flight, onDialSeat, onLeave]);
+    seated.current = setTimeout(() => settle(starting), 34);
+  }, [flight, onDialSeat, settle]);
+  useExitWhenHidden(
+    () => (typeof flight === 'object' && flight.starting !== undefined ? flight.starting : queued.current),
+    (starting) => { onDialSeat(); settle(starting); },
+  );
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={() => leave(false)}>
