@@ -54,6 +54,7 @@ import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { playSoundEffect, type SoundEffectKey } from '@/utils/soundEffects';
+import { useCanKeepScreenOn } from '@/utils/useKeepScreenOn';
 import type { MemoryStats } from '@/utils/todoHelpers';
 import { openPrivacyNotice } from '@/utils/legalLinks';
 import { getWebPomodoroNotifications, requestWebPomodoroNotifications } from '@/utils/webPomodoroAlert';
@@ -191,7 +192,7 @@ export function SettingsModal({
   onClose,
   onClearCompleted,
 }: SettingsModalProps) {
-  const { palette, settings, settingsLoaded, setThemeMode, toggleCrt, toggleHaptics, toggleSound, setMotionMode } = useAppTheme();
+  const { palette, settings, settingsLoaded, setThemeMode, toggleCrt, toggleHaptics, toggleSound, toggleTouchSounds, toggleKeepScreenOn, setMotionMode } = useAppTheme();
   const { lang, setLanguage, t } = useI18n();
   const material = useMaterial();
   const supportsGlass = useGlassSurface();
@@ -239,6 +240,7 @@ export function SettingsModal({
     onClose();
   };
 
+  const canKeepScreenOn = useCanKeepScreenOn();
   const toggleItems = [
     {
       id: 'crt',
@@ -260,6 +262,23 @@ export function SettingsModal({
       description: t('Görev ve süre bitişlerinde kısa sesler', 'Short sounds when tasks and timers finish'),
       enabled: settings.soundEnabled,
       onPress: toggleSound,
+    },
+    {
+      id: 'touchSounds',
+      title: t('Dokunuş sesleri', 'Touch sounds'),
+      description: t('Tuşların ve kadranın küçük sesleri', 'The small sounds of keys and the dial'),
+      enabled: settings.touchSoundsEnabled !== false,
+      disabled: !settings.soundEnabled,
+      onPress: toggleTouchSounds,
+    },
+    {
+      id: 'keepScreenOn',
+      title: t('Sayaç işlerken ekran açık kalsın', 'Keep screen on while timing'),
+      description: canKeepScreenOn ? t('Pil biraz daha çabuk biter.', 'Uses a little more battery.')
+        : t('Bu tarayıcı desteklemiyor.', 'This browser doesn’t support it.'),
+      enabled: canKeepScreenOn && settings.keepScreenOn === true,
+      disabled: !canKeepScreenOn,
+      onPress: toggleKeepScreenOn,
     },
   ];
 
@@ -748,8 +767,9 @@ export function SettingsModal({
                       <Pressable
                         {...OWN_SOUND}
                         accessibilityRole="switch"
-                        accessibilityState={{ checked: item.enabled }} aria-checked={item.enabled}
-                        accessibilityLabel={item.title}
+                        accessibilityState={{ checked: item.enabled, disabled: item.disabled }} aria-checked={item.enabled}
+                        accessibilityLabel={item.disabled ? `${item.title}. ${item.description}` : item.title}
+                        disabled={item.disabled}
                         onPress={item.onPress}
                         style={({ pressed }) => [
                           styles.toggleRow,
@@ -761,7 +781,7 @@ export function SettingsModal({
                           <Text
                             style={[
                               styles.toggleTitle,
-                              { color: palette.ink, fontFamily: FONTS.uiSemiBold },
+                              { color: item.disabled ? palette.inkMuted : palette.ink, fontFamily: FONTS.uiSemiBold },
                             ]}
                           >
                             {item.title}
@@ -776,7 +796,7 @@ export function SettingsModal({
                           </Text>
                         </View>
 
-                        <SwitchPlate on={item.enabled} />
+                        <View style={item.disabled && styles.restingSwitch}><SwitchPlate on={item.enabled} /></View>
                       </Pressable>
                     </React.Fragment>
                   ))}
@@ -1583,6 +1603,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+  restingSwitch: { opacity: 0.45 },
   toggleDesc: {
     fontSize: 11.5,
     lineHeight: 15,

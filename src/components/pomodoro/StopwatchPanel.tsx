@@ -33,6 +33,7 @@ import { moveEase, REWIND_MS } from '@/utils/dialTurn';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { followClock } from '@/utils/pomodoroHelpers';
+import { useKeepScreenOn } from '@/utils/useKeepScreenOn';
 import {
   elapsedMsToFocusMinutes,
   EMPTY_STOPWATCH,
@@ -123,6 +124,7 @@ export function StopwatchPanel({
   const touched = useRef(false);
   const { laps } = watch;
   const isRunning = watch.startedAt !== null;
+  useKeepScreenOn(isRunning && settings.keepScreenOn === true);
 
   /** The device keeps the start moment and the laps, so closing the app does not lose them. */
   const change = useCallback((next: StopwatchState, now: number) => {
