@@ -186,7 +186,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
     setRefreshing(true);
     void triggerSelectHaptic(settings.hapticsEnabled);
     try {
-      showToast(t('Liste güncel', 'Your list is up to date'));
+      showToast(t('Görevler bu cihazda', 'Tasks are on this device'));
     } finally {
       setRefreshing(false);
     }
