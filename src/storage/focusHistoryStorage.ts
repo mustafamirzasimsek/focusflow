@@ -71,28 +71,70 @@ export function getLast7DaysSeries(
   return series;
 }
 
+/** Serinin payı: herhangi 7 günde 2 güne kadar ara verilebilir, seri bozulmaz. */
+const STREAK_WINDOW_DAYS = 7;
+const STREAK_REST_DAYS = 2;
+
+export interface FocusStreak {
+  /** Yalnız odaklanılan günler; ara günler sayıyı ne artırır ne düşürür. */
+  days: number;
+  /** Serinin içinde kalan boş günler, yeniden eskiye. */
+  restKeys: string[];
+  /** Grafiğin gösterdiği son 7 günün (bugün dahil) kaçında odak var. */
+  activeLast7: number;
+}
+
+function hasFocus(entry: FocusHistoryEntry | undefined): boolean {
+  return Boolean(entry && (entry.minutes > 0 || entry.sessions > 0));
+}
+
 /**
- * Bugünden (veya bugün henüz odak yoksa dünden) geriye doğru kesintisiz odak seri gün sayısını hesaplar.
+ * Bugünden geriye yürür; bugün henüz odak yoksa dünden başlar, bugün de ara sayılmaz.
+ * Boş gün, içinde bulunduğu her 7 günlük pencerede en çok 2 boş gün kalıyorsa seriyi sürdürür.
  */
-export function computeStreakDays(history: FocusHistoryMap, todayKey: string): number {
-  const hasFocusOn = (key: string): boolean => {
-    const entry = history[key];
-    return Boolean(entry && (entry.minutes > 0 || entry.sessions > 0));
-  };
-
-  let cursorOffset = hasFocusOn(todayKey) ? 0 : -1;
-  let streak = 0;
-
-  for (let i = 0; i < MAX_HISTORY_DAYS; i += 1) {
-    const key = shiftDateKey(todayKey, cursorOffset);
-    if (!hasFocusOn(key)) {
-      break;
+export function computeStreak(history: FocusHistoryMap, todayKey: string): FocusStreak {
+  const start = hasFocus(history[todayKey]) ? 0 : 1;
+  const rests: { back: number; key: string }[] = [];
+  let days = 0;
+  let restsInside = 0;
+  for (let back = start; back < start + MAX_HISTORY_DAYS; back += 1) {
+    const key = shiftDateKey(todayKey, -back);
+    if (hasFocus(history[key])) {
+      days += 1;
+      // Ara gün ancak daha eski bir odak gününe bağlanınca serinin parçası olur.
+      restsInside = rests.length;
+      continue;
     }
-    streak += 1;
-    cursorOffset -= 1;
+    const earlier = rests[rests.length - STREAK_REST_DAYS];
+    if (earlier && back - earlier.back < STREAK_WINDOW_DAYS) break;
+    rests.push({ back, key });
   }
 
-  return streak;
+  let activeLast7 = 0;
+  for (let back = 0; back < 7; back += 1) {
+    if (hasFocus(history[shiftDateKey(todayKey, -back)])) activeLast7 += 1;
+  }
+  return { days, restKeys: rests.slice(0, restsInside).map(({ key }) => key), activeLast7 };
+}
+
+export function computeStreakDays(history: FocusHistoryMap, todayKey: string): number {
+  return computeStreak(history, todayKey).days;
+}
+
+/**
+ * Grafikte dinlenme olarak çizilen günler: ilk kayıttan sonra boş geçen her gün, bugün hariç.
+ * Serinin payını aşan günler ayrılmaz; işaret bir ceza değildir.
+ */
+export function getRestDayKeys(history: FocusHistoryMap, series: readonly DailyFocusPoint[]): string[] {
+  let firstKey: string | null = null;
+  for (const [key, entry] of Object.entries(history)) {
+    if (hasFocus(entry) && /^\d{4}-\d{2}-\d{2}$/.test(key) && (firstKey === null || key < firstKey)) firstKey = key;
+  }
+  if (firstKey === null) return [];
+  const first = firstKey;
+  return series
+    .filter(({ dateKey, isToday }) => !isToday && dateKey > first && !hasFocus(history[dateKey]))
+    .map(({ dateKey }) => dateKey);
 }
 
 /**
