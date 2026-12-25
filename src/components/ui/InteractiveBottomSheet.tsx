@@ -32,6 +32,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ClosePixelIcon } from '@/components/icons/RetroIcons';
+import { focusTitle } from '@/components/onboarding/dialogKeys';
 import { shieldTaps } from '@/components/ui/TapShield';
 import { useI18n } from '@/i18n/useI18n';
 import {
@@ -90,6 +91,9 @@ export function InteractiveBottomSheet({
   if (visible && !mounted) {
     setMounted(true);
   }
+
+  const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
+  useEffect(() => { if (mounted) focusTitle(titleRef.current); }, [mounted]);
 
   const initialOffscreenY = Math.max(Math.round(windowHeight * 0.62), DEFAULT_SHEET_HEIGHT);
   const translateY = useSharedValue(initialOffscreenY);
@@ -427,6 +431,7 @@ export function InteractiveBottomSheet({
         <Pressable
           accessible={false}
           focusable={false}
+          tabIndex={-1}
           aria-hidden
           importantForAccessibility="no-hide-descendants"
           onPress={requestClose}
@@ -496,6 +501,7 @@ export function InteractiveBottomSheet({
                         </View>
                       ) : null}
                       <Text
+                        ref={titleRef}
                         accessibilityRole="header"
                         style={[
                           styles.headerTitle,

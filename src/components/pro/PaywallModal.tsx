@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -26,6 +26,7 @@ import {
   TimerPixelIcon,
 } from '@/components/icons/RetroIcons';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
+import { focusTitle } from '@/components/onboarding/dialogKeys';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -281,6 +282,9 @@ function PaywallContent() {
   const [restoreNote, setRestoreNote] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
 
+  const rootRef = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => focusTitle(rootRef.current), []);
+
   const overlayOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
@@ -391,6 +395,10 @@ function PaywallContent() {
 
   return (
     <Animated.View
+      ref={rootRef}
+      role="dialog"
+      aria-modal
+      accessibilityLabel="Butino Pro"
       accessibilityViewIsModal
       style={[
         StyleSheet.absoluteFill,

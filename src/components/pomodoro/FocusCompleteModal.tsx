@@ -9,6 +9,7 @@ import { Collapsible } from '@/components/ui/Collapsible';
 import { FRAMED_FIELD } from '@/components/ui/framedField';
 import { CompletionDial } from '@/components/pomodoro/CompletionDial';
 import { DialFlight, type DialSpot } from '@/components/pomodoro/DialFlight';
+import { focusTitle } from '@/components/onboarding/dialogKeys';
 import { useExitWhenHidden } from '@/components/pomodoro/useExitWhenHidden';
 import { MotionReveal, useDialogMotion } from '@/components/ui/MotionReveal';
 import { RollLabel } from '@/components/ui/RollLabel';
@@ -183,6 +184,8 @@ function FocusCompleteContent({
   const [flies] = useState(dialOnScreen && !motion.reducedMotion);
   const [flight, setFlight] = useState<{ from: DialSpot; to: DialSpot; starting?: boolean } | 'waiting' | 'done'>(flies ? 'waiting' : 'done');
   const text = flies ? { title: 290, summary: 330, actions: 380 } : { title: 60, summary: 110, actions: 160 };
+  const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
+  useEffect(() => focusTitle(titleRef.current), []);
   const land = useCallback(() => { setFlight('done'); onReady(); }, [onReady]);
   useEffect(() => { if (!flies) onReady(); }, [flies, onReady]);
   const spot = useRef<DialSpot | null>(null);
@@ -332,7 +335,7 @@ function FocusCompleteContent({
   );
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={() => leave(false)}>
+    <Modal visible transparent animationType="none" onRequestClose={() => leave(false)} aria-label={t('Odak turu tamamlandı', 'Focus session complete')}>
       <View style={[styles.backdrop, stage.room === roomKey && { minHeight: stage.height }]}
         onLayout={Platform.OS === 'web' ? undefined : ({ nativeEvent: { layout } }) => {
           setStage((known) => known.room === roomKey && known.height >= layout.height ? known : { room: roomKey, height: layout.height });
@@ -351,7 +354,7 @@ function FocusCompleteContent({
               <View style={styles.header}>
                 <CompletionDial size={dialSize} held={flight !== 'done'} prompt={flies} onSeal={() => feel('seal', settings)} />
                 <MotionReveal delay={text.title} from={0} gone={homeward} duration={220} travel={6}>
-                  <Text accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
+                  <Text ref={titleRef} accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
                     {t('Odak turu tamamlandı', 'Focus session complete')}
                   </Text>
                 </MotionReveal>

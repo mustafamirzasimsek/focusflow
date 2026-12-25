@@ -236,7 +236,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
   const accessibleBoard = game.board.map((value) => value || t('boş', 'empty')).join(', ');
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={close}>
+    <Modal visible transparent animationType="none" onRequestClose={close} aria-label={t('2048 mola oyunu', '2048 break game')}>
       <GestureHandlerRootView accessibilityViewIsModal style={styles.overlay} pointerEvents={visible ? 'auto' : 'none'}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }, motion.scrim]} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>

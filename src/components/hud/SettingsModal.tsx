@@ -36,6 +36,7 @@ import { useAppData } from '@/context/AppDataContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { getThemeDisplay } from '@/i18n/core';
+import { focusTitle } from '@/components/onboarding/dialogKeys';
 import { shieldTaps } from '@/components/ui/TapShield';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -332,6 +333,8 @@ export function SettingsModal({
 
   const hasCompleted = stats.completedCount > 0;
   const motion = useDialogMotion(visible, 'settings');
+  const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
+  useEffect(() => { if (motion.mounted) focusTitle(titleRef.current); }, [motion.mounted]);
   const { mascot, openMascotPicker } = useMascot();
   const mascotName = useMascotName();
   const pendingReplay = useRef<'story' | 'tour' | 'mascot' | null>(null);
@@ -380,12 +383,14 @@ export function SettingsModal({
       animationType="none"
       statusBarTranslucent
       onRequestClose={handleClose}
+      aria-label={t('Ayarlar', 'Settings')}
     >
       <View style={styles.backdrop} pointerEvents={visible ? 'auto' : 'none'}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }, motion.scrim]} />
         <Pressable
           accessible={false}
           focusable={false}
+          tabIndex={-1}
           aria-hidden
           importantForAccessibility="no-hide-descendants"
           style={StyleSheet.absoluteFill}
@@ -417,6 +422,7 @@ export function SettingsModal({
               <View style={styles.headerLeft}>
                 <SettingsPixelIcon size={15} color={palette.inkMuted} />
                 <Text
+                  ref={titleRef}
                   accessibilityRole="header"
                   style={[styles.headerTitle, { color: palette.ink, fontFamily: FONTS.displayBold }]}
                 >

@@ -12,3 +12,15 @@ export function keepTabInside(root: HTMLElement | null, event: KeyboardEvent): v
     (event.shiftKey ? last ?? root : first ?? root).focus({ preventScroll: true });
   }
 }
+
+/**
+ * Pencere açılınca odağı başlığına alır: ekran okuyucu pencerenin adını söyler, Tab içeriden başlar.
+ * `Modal` kendi başına ilk bulduğu öğeye, yani görünmeyen arka plana odaklanır. Kapanınca odağı o geri verir.
+ * Telefonda bunu işletim sistemi yapar; orada hiçbir şey yapmaz.
+ */
+export function focusTitle(title: unknown): void {
+  if (typeof document === 'undefined' || !(title instanceof HTMLElement)) return;
+  title.setAttribute('tabindex', '-1');
+  title.style.outline = 'none';
+  title.focus({ preventScroll: true });
+}
