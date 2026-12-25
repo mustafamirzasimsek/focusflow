@@ -19,7 +19,7 @@ import { ThemeStudio } from './ThemeStudio';
 import { getGuidedTourSteps, getTourSpotlight, stableTourSpot, TOUR_PATHS, TOUR_ROUTES, type TourAnchorId, type TourSpot } from './guidedTour';
 
 export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
-  const { palette: activePalette, settings, settingsLoaded, setThemeMode, toggleThemeMode } = useAppTheme();
+  const { palette: activePalette, settings, settingsLoaded, setThemeMode } = useAppTheme();
   const { lang, t } = useI18n();
   const mascotName = useMascotName();
   const { isPro } = useSubscription();
@@ -207,10 +207,6 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
               </Text>
               {theme && <ThemeStudio modes={themeOptions} mode={checked} glass={glass} onMode={setChosen} onGlass={setFinishDraft} />}
             </MotionReveal>
-            {step?.target === 'theme' && <Pressable testID="tour-try-theme" accessibilityRole="button" onPress={toggleThemeMode}
-              style={[styles.tryTheme, { backgroundColor: palette.surfaceSecondary, borderColor: palette.borderSubtle }]}>
-              <Text style={[styles.link, { color: palette.ink }]}>{palette.isDark ? t('Açık görünüme geç', 'Try light colors') : t('Gece görünümünü dene', 'Try night colors')}</Text>
-            </Pressable>}
             <Pressable testID="tour-next" accessibilityRole="button" disabled={theme && !settingsLoaded}
               onPress={next} style={({ pressed }) => [styles.primary, { backgroundColor: palette.primary, opacity: pressed ? 0.82 : 1 }]}>
               <Text style={[styles.primaryText, { color: palette.primaryText }]}>{primary}</Text>
@@ -239,7 +235,6 @@ const styles = StyleSheet.create({
   cover: { position: 'absolute' },
   highlight: { position: 'absolute', borderWidth: 2, borderRadius: 12, shadowOpacity: 0.38, shadowRadius: 8, shadowOffset: { height: 1, width: 0 } },
   pin: { position: 'absolute', width: 27, height: 27, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  tryTheme: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderRadius: 12, justifyContent: 'center' },
   panel: { width: '100%', maxWidth: 474, flexShrink: 1, borderRadius: 26, borderWidth: 1, overflow: 'hidden', shadowOpacity: 0.21, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
   coachPanel: { maxWidth: 415, borderRadius: 20 },
   coachInner: { padding: 13, paddingBottom: 3 },
