@@ -517,7 +517,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     inlineFeedback = false
   ): Promise<boolean> => {
     if (!todosReady.current) {
-      if (!inlineFeedback) showToast(translateText(settings.language, 'Önce görev listesi okunmalı.', 'Read the task list before making changes.'));
+      if (!inlineFeedback) showToast(translateText(settings.language, 'Görevler henüz açılmadı. Birazdan tekrar dene.', 'Your tasks haven’t loaded yet. Try again in a moment.'));
       return false;
     }
     try {
@@ -649,7 +649,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       feel('restore', settings);
     }, true).then((saved) => {
       if (!saved && undoLog.count() === count) {
-        showToast(translateText(settings.language, 'Geri alma kaydedilemedi.', 'Undo could not be saved.'), true);
+        showToast(translateText(settings.language, 'Geri alınamadı. Tekrar dene.', 'Could not undo. Try again.'), true);
       }
     });
   }, [commitTodos, finishToast, settings, showToast, undoLog]);

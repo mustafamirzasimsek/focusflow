@@ -61,7 +61,11 @@ import { getSubtaskProgress } from '@/utils/todoHelpers';
 import { resolveTodoSwipe } from '@/utils/todoSwipe';
 
 /** Üstü çizili yazı ve onay işareti zaten "bitti" der; yazı okunur kalsın. */
-const DONE_OPACITY = 0.86;
+const DONE_OPACITY = 0.92;
+/** Görev metni: dokunuş altındaki düzenleme tuşuna geçer, ekran okuyucu metni zaten o tuşun adında duyar. */
+const SEEN_ONLY = {
+  pointerEvents: 'none', 'aria-hidden': true, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants',
+} as const;
 /** Damgadan ve çizgiden sonra kart zemine iner. */
 const SINK_MS = 160;
 const SOFT_SWIPE_LIMIT = 116;
@@ -105,8 +109,8 @@ export const TodoItemCard = memo(function TodoItemCard({
 
   const subtaskProgress = getSubtaskProgress(item);
   const subtasksComplete = subtaskProgress.total > 0 && subtaskProgress.done === subtaskProgress.total;
-  const subtaskInk = subtasksComplete ? palette.success
-    : subtasksExpanded ? palette.brand.primary : palette.inkMuted;
+  const subtaskInk = subtasksComplete ? palette.text.success
+    : subtasksExpanded ? palette.text.primary : palette.inkMuted;
   const scheduleBadgeLabel =
     item.schedule === 'tomorrow' || item.schedule === 'someday'
       ? getScheduleLabel(item.schedule, lang)
@@ -491,10 +495,10 @@ export const TodoItemCard = memo(function TodoItemCard({
               <Text
                 style={[
                   styles.railLabel,
-                  { color: palette.success, fontFamily: FONTS.uiBold },
+                  { color: palette.text.success, fontFamily: FONTS.uiBold },
                 ]}
               >
-                {railDone ? t('Geri Al', 'Undo') : t('Tamamla', 'Done')}
+                {railDone ? t('Geri al', 'Undo') : t('Tamamla', 'Done')}
               </Text>
             </Animated.View>
           </Animated.View>
@@ -516,7 +520,7 @@ export const TodoItemCard = memo(function TodoItemCard({
               <Text
                 style={[
                   styles.railLabel,
-                  { color: palette.danger, fontFamily: FONTS.uiBold },
+                  { color: palette.text.danger, fontFamily: FONTS.uiBold },
                 ]}
               >
                 {t('Sil', 'Delete')}
@@ -575,43 +579,49 @@ export const TodoItemCard = memo(function TodoItemCard({
                     {({ pressed }) => <StampCheck checked={item.completed} pressed={pressed} motionActive={motionActive} />}
                   </Pressable>
 
-                  {/* Görev metni (dokunarak düzenle) */}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t(`Görevi düzenle: ${item.title}`, `Edit task: ${item.title}`)}
-                    onPress={() => onEdit(item)}
-                    onPressIn={() => bodyPress.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn }))}
-                    onPressOut={() => bodyPress.set(withTiming(0, { duration: MOTION_DURATIONS.pressOut }))}
-                    style={styles.textPressable}
-                  >
-                    <Animated.View style={[styles.textBlock, bodyAnimStyle]}>
-                      <StrikeText done={item.completed} motionActive={motionActive} color={item.completed ? palette.inkMuted : palette.ink}
-                        style={[styles.title, { fontFamily: FONTS.uiSemiBold }]}>
-                        {item.title}
-                      </StrikeText>
+                  {/* Görev metni: düzenleme tuşu yazının altında bütün alanı kaplar, alt adım tuşu onun üstünde ayrı durur. */}
+                  <View style={styles.textArea}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t(`Görevi düzenle: ${item.title}`, `Edit task: ${item.title}`)}
+                      onPress={() => onEdit(item)}
+                      onPressIn={() => bodyPress.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn }))}
+                      onPressOut={() => bodyPress.set(withTiming(0, { duration: MOTION_DURATIONS.pressOut }))}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <Animated.View pointerEvents="box-none" style={[styles.textBlock, bodyAnimStyle]}>
+                      <View {...SEEN_ONLY} style={styles.textBlock}>
+                        <StrikeText done={item.completed} motionActive={motionActive} color={item.completed ? palette.inkMuted : palette.ink}
+                          style={[styles.title, { fontFamily: FONTS.uiSemiBold }]}>
+                          {item.title}
+                        </StrikeText>
 
-                      {item.note ? (
-                        <Text
-                          numberOfLines={2}
-                          style={[styles.note, { color: palette.inkMuted, fontFamily: FONTS.ui }]}
-                        >
-                          {item.note}
-                        </Text>
-                      ) : null}
+                        {item.note ? (
+                          <Text
+                            numberOfLines={2}
+                            style={[styles.note, { color: palette.inkMuted, fontFamily: FONTS.ui }]}
+                          >
+                            {item.note}
+                          </Text>
+                        ) : null}
+                      </View>
 
-                      <View style={styles.microMeta}>
-                        <View style={[styles.catDot, { backgroundColor: categoryColor }]} />
-                        <Text
-                          style={[
-                            styles.metaText,
-                            { color: palette.inkSubtle, fontFamily: FONTS.uiMedium },
-                          ]}
-                        >
-                          {getCategoryLabel(category.id, lang)}
-                        </Text>
+                      <View pointerEvents="box-none" style={styles.microMeta}>
+                        <View {...SEEN_ONLY} style={styles.metaCategory}>
+                          <View style={[styles.catDot, { backgroundColor: categoryColor }]} />
+                          <Text
+                            style={[
+                              styles.metaText,
+                              { color: item.completed ? palette.inkMuted : palette.inkSubtle, fontFamily: FONTS.uiMedium },
+                            ]}
+                          >
+                            {getCategoryLabel(category.id, lang)}
+                          </Text>
+                        </View>
 
                         {scheduleBadgeLabel ? (
                           <View
+                            {...SEEN_ONLY}
                             style={[
                               styles.schedulePill,
                               {
@@ -635,7 +645,7 @@ export const TodoItemCard = memo(function TodoItemCard({
                           <Pressable
                             {...PRESS_AT_ONCE}
                             accessibilityRole="button"
-                            accessibilityState={{ expanded: subtasksExpanded }}
+                            accessibilityState={{ expanded: subtasksExpanded }} aria-expanded={subtasksExpanded}
                             accessibilityLabel={t(
                               `Alt adımlar: ${subtaskProgress.done}/${subtaskProgress.total}`,
                               `Subtasks: ${subtaskProgress.done}/${subtaskProgress.total}`
@@ -666,6 +676,7 @@ export const TodoItemCard = memo(function TodoItemCard({
 
                         {typeof item.pomodoroCount === 'number' && item.pomodoroCount > 0 ? (
                           <View
+                            {...SEEN_ONLY}
                             style={[
                               styles.focusPill,
                               {
@@ -678,7 +689,7 @@ export const TodoItemCard = memo(function TodoItemCard({
                               style={[
                                 styles.focusPillText,
                                 NUMERIC_TEXT_STYLE,
-                                { color: palette.warning, fontFamily: FONTS.numeric },
+                                { color: palette.text.warning, fontFamily: FONTS.numeric },
                               ]}
                             >
                               {item.pomodoroCount}×
@@ -687,7 +698,7 @@ export const TodoItemCard = memo(function TodoItemCard({
                         ) : null}
                       </View>
                     </Animated.View>
-                  </Pressable>
+                  </View>
 
                   {/* Sakin sağ eylemler: Odaklan + Sil (aksan yalnızca birincil CTA'da) */}
                   <View style={styles.rightActions}>
@@ -699,8 +710,8 @@ export const TodoItemCard = memo(function TodoItemCard({
                         disabled={item.completed}
                         accessibilityRole="button"
                         accessibilityLabel={t(
-                          'Bu görevde Pomodoro başlat',
-                          'Start Pomodoro for this task'
+                          `Odak’a taşı: ${item.title}`,
+                          `Send to Focus: ${item.title}`
                         )}
                         onPress={() => onFocus(item, flightSource.current)}
                         sink={0.1}
@@ -855,7 +866,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minWidth: 0,
-    paddingRight: 3,
   },
   // Kutu 22 piksel görünür; dokunma alanı kartın sol kenarından metne kadar bütün yükseklik.
   checkboxHit: {
@@ -866,7 +876,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  textPressable: {
+  textArea: {
     flex: 1,
     minWidth: 0,
     paddingVertical: 13,
@@ -894,6 +904,7 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 2,
   },
+  metaCategory: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   schedulePill: {
     paddingHorizontal: 6,
     paddingVertical: 1.5,
@@ -901,13 +912,16 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   schedulePillText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
   },
+  // 22 piksel yer tutar; dokunma alanı üstteki yazıya değmeden daha çok aşağıya, kartın boş kenarına taşar.
   subtaskPillHit: {
-    minHeight: 36,
+    minHeight: MIN_TOUCH_TARGET,
     minWidth: MIN_TOUCH_TARGET,
-    marginVertical: -7,
+    marginTop: -9,
+    marginBottom: -13,
+    paddingBottom: 4,
     paddingHorizontal: 2,
     justifyContent: 'center',
   },
@@ -921,7 +935,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   subtaskPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
   subtasksDrawer: {
     borderTopWidth: 1,
@@ -947,7 +961,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   metaText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     letterSpacing: 0.1,
   },
@@ -958,7 +972,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   focusPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
   rightActions: {
     alignSelf: 'stretch',
@@ -983,7 +997,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   deleteHit: {
-    width: 38,
+    width: MIN_TOUCH_TARGET,
     minHeight: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',

@@ -20,7 +20,6 @@ import { timerStorage } from '@/storage/timerStorage';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
-import { darken } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
@@ -29,6 +28,7 @@ import {
 } from '@/theme/tokens';
 import { useMotionPreference } from '@/theme/motion';
 import { isUltraTheme } from '@/types/todo';
+import { DIAL_TEXT_MAX_SCALE } from '@/utils/dialSteps';
 import { moveEase, REWIND_MS } from '@/utils/dialTurn';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
@@ -74,7 +74,7 @@ const LapRow = React.memo(function LapRow({ id, splitMs, totalMs, divided, mark 
 }) {
   const { palette } = useAppTheme();
   const { t } = useI18n();
-  const tint = mark === 'fastest' ? palette.success : mark === 'slowest' ? palette.danger : palette.ink;
+  const tint = mark === 'fastest' ? palette.text.success : mark === 'slowest' ? palette.text.danger : palette.ink;
   return (
     <Collapsible open appear>
       <View style={[styles.lapRow, divided && { borderTopWidth: 1, borderTopColor: palette.divider }]}>
@@ -309,7 +309,7 @@ export function StopwatchPanel({
                   { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
                 ]}
               >
-                SERBEST KRONOMETRE
+                {t('KRONOMETRE', 'STOPWATCH')}
               </Text>
             </View>
             <ProBadge label="PRO" active size="sm" />
@@ -330,6 +330,7 @@ export function StopwatchPanel({
               />
               <View pointerEvents="none" style={styles.dialOverlay}>
                 <Text
+                  maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE}
                   style={[
                     styles.previewClock,
                     NUMERIC_TEXT_STYLE,
@@ -339,6 +340,7 @@ export function StopwatchPanel({
                   00:00.00
                 </Text>
                 <Text
+                  maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE}
                   style={[
                     styles.dialStatus,
                     { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
@@ -404,8 +406,8 @@ export function StopwatchPanel({
     : held
     ? t('Duraklatıldı', 'Paused')
     : t('Hazır', 'Ready');
-  const statusColor = resetConfirming ? (palette.isDark ? palette.danger : darken(palette.danger, 0.25))
-    : isRunning ? palette.brand.primary : palette.display.ink;
+  const statusColor = resetConfirming ? palette.text.danger
+    : isRunning ? palette.text.primary : palette.display.ink;
 
   return (
     <View style={styles.root}>
@@ -433,7 +435,7 @@ export function StopwatchPanel({
             <View pointerEvents="none" style={styles.dialOverlay}>
               <HeldInk held={held}>
                 {settings.crtEnabled && palette.display.texture === 'ghost' ? (
-                  <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={[
+                  <Text maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE} aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={[
                     styles.clockText, isLongFormat && styles.clockTextLong, NUMERIC_TEXT_STYLE, styles.ghostClock,
                     { color: palette.display.ink, fontFamily: FONTS.numericBold },
                   ]}>
@@ -442,6 +444,7 @@ export function StopwatchPanel({
                 ) : null}
                 <Text
                   accessibilityLiveRegion="none"
+                  maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE}
                   style={[
                     styles.clockText,
                     isLongFormat && styles.clockTextLong,
@@ -456,7 +459,7 @@ export function StopwatchPanel({
                   {formattedClock}
                 </Text>
               </HeldInk>
-              <RollLabel height={15} style={{ minWidth: 134 }} text={statusText}
+              <RollLabel height={15} maxScale={DIAL_TEXT_MAX_SCALE} style={{ minWidth: 134 }} text={statusText}
                 textStyle={[styles.dialStatus, { color: statusColor, fontFamily: FONTS.monoSemiBold }]} />
             </View>
           </View>
@@ -509,8 +512,8 @@ export function StopwatchPanel({
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={t(
-              `Odak süresine ${saveableMinutes} dakika kaydet`,
-              `Log ${saveableMinutes} minutes to focus time`
+              `Odak süresine ${saveableMinutes} dakika ekle`,
+              `Add ${saveableMinutes} minutes to focus time`
             )}
             ownSound onPress={handleSaveSession}
             backgroundColor={palette.successSoft}
@@ -523,12 +526,12 @@ export function StopwatchPanel({
               style={[
                 styles.saveSessionText,
                 NUMERIC_TEXT_STYLE,
-                { color: palette.success, fontFamily: FONTS.numericBold },
+                { color: palette.text.success, fontFamily: FONTS.numericBold },
               ]}
             >
               {t(
-                `Odak Süresine Kaydet · +${saveableMinutes} dk`,
-                `Log Focus Time · +${saveableMinutes} min`
+                `Odak süresine ekle · +${saveableMinutes} dk`,
+                `Add to focus time · +${saveableMinutes} min`
               )}
             </Text>
           </BevelButton>
@@ -577,7 +580,7 @@ export function StopwatchPanel({
           <Text
             style={[
               styles.taskBindAction,
-              { color: palette.brand.primary, fontFamily: FONTS.uiBold },
+              { color: palette.text.primary, fontFamily: FONTS.uiBold },
             ]}
           >
             {focusedTodoTitle ? t('Değiştir', 'Change') : t('Seç', 'Select')}
@@ -654,9 +657,9 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   lockedEyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
   },
   lockedDialWell: {
     alignItems: 'center',
@@ -720,8 +723,8 @@ const styles = StyleSheet.create({
   },
   ghostClock: { position: 'absolute', left: 0, top: 0, opacity: 0.1 },
   dialStatus: {
-    fontSize: 11,
-    letterSpacing: 1,
+    fontSize: 12,
+    letterSpacing: 0.8,
   },
   spoken: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0.01 },
   controlsRow: {
@@ -757,7 +760,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   saveSessionContent: {
-    height: 40,
+    height: 42,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -784,9 +787,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   taskBindLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
   },
   taskBindTitle: {
     fontSize: 13,
@@ -807,8 +810,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   lapsColHead: {
-    fontSize: 11,
-    letterSpacing: 0.7,
+    fontSize: 12,
+    letterSpacing: 0.4,
   },
   lapRow: {
     flexDirection: 'row',
@@ -835,8 +838,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   lapExtremeTag: {
-    fontSize: 11,
-    letterSpacing: 0.4,
+    fontSize: 12,
+    letterSpacing: 0,
   },
   lapSplitText: {
     fontSize: 12.5,

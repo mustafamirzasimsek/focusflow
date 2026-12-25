@@ -151,7 +151,7 @@ function TimerFace({ targetMs, compact, stacked, active }: {
           );
         })}
       </View>
-      {values.ended && <Text testID="countdown-ended" accessibilityLiveRegion="polite" style={[styles.note, { color: p.success }]}>
+      {values.ended && <Text testID="countdown-ended" accessibilityLiveRegion="polite" style={[styles.note, { color: p.text.success }]}>
         {t('Hedef zamana ulaşıldı.', 'Target time reached.')}
       </Text>}
     </>
@@ -172,7 +172,7 @@ function Action({ label, onPress, primary, disabled, icon, busy, pendingWidth, t
       {icon === 'add' && <PlusPixelIcon size={15} color={color} />}
       {icon === 'edit' && <EditPixelIcon size={15} color={color} />}
       {icon === 'delete' && <TrashPixelIcon size={15} color={color} />}
-      <Text style={[styles.actionText, { color }]}>{label}</Text>
+      <Text style={[styles.actionText, { color: icon === 'delete' ? p.text.danger : color }]}>{label}</Text>
     </BevelButton>
   );
 }
@@ -385,7 +385,7 @@ export default function CountdownScreen({
       ? t('Saati 1–12 arasında gir.', 'Enter an hour from 1 to 12.')
       : t('Saati 0–23 arasında gir.', 'Enter an hour from 0 to 23.')
     : error === 'minute' ? t('Dakikayı 0–59 arasında gir.', 'Enter a minute from 0 to 59.')
-    : error === 'date' ? t('Bu tarih ve saat cihazının saat diliminde geçerli değil.', 'This date and time are not valid in your device’s time zone.')
+    : error === 'date' ? t('Bu tarih ve saat takvimde yok. Başka bir saat seç.', 'That date and time doesn’t exist. Pick another time.')
     : error === 'past' ? t('Gelecekte bir tarih ve saat seç.', 'Choose a date and time in the future.')
     : error === 'storage' ? t('Değişiklik kaydedilemedi. Tekrar dene.', 'The change could not be saved. Please try again.') : null;
   const toggleChip = (label: string, chosen: boolean, onPress: () => void) => (
@@ -408,7 +408,7 @@ export default function CountdownScreen({
             placeholder={key === 'hour' ? '09' : '00'} placeholderTextColor={p.inkMuted}
             style={[styles.input, styles.timeInput, NUMERIC_TEXT_STYLE, { color: p.ink, fontFamily: FONTS.numericBold, ...panel(p) },
               error === key && { borderColor: p.danger }]} />
-          {error === key && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
+          {error === key && <Text accessibilityRole="alert" style={[styles.note, { color: p.text.danger }]}>{showError}</Text>}
         </View>
       ))}
     </View>
@@ -428,7 +428,7 @@ export default function CountdownScreen({
           <View style={[styles.headerMain, reflowHeader && styles.headerMainStacked]}>
             <ModuleBadge kind="countdown" palette={p} />
             <View style={styles.titleCopy}>
-              <Text style={[styles.kicker, { color: p.inkMuted }]}>{t('ZAMAN MODÜLÜ', 'TIME MODULE')}</Text>
+              <Text style={[styles.kicker, { color: p.inkMuted }]}>{t('TARİHLERİN', 'YOUR DATES')}</Text>
               <Text accessibilityRole="header" style={[styles.title, reflowHeader && styles.titleCompact, { color: p.ink }]}>
                 {t('Geri Sayım', 'Countdowns')}
               </Text>
@@ -445,7 +445,7 @@ export default function CountdownScreen({
 
         {!loaded ? <Text style={[styles.note, { color: p.inkMuted }]}>{t('Geri sayımlar açılıyor…', 'Loading countdowns…')}</Text>
           : loadError ? <View style={styles.state}>
-            <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{t('Kayıtlar açılamadı. Var olan verilerine dokunulmadı.', 'Could not open countdowns. Your existing data was not changed.')}</Text>
+            <Text accessibilityRole="alert" style={[styles.note, { color: p.text.danger }]}>{t('Kayıtlar açılamadı. Var olan verilerine dokunulmadı.', 'Could not open countdowns. Your existing data was not changed.')}</Text>
             <Action label={t('Tekrar dene', 'Try again')} primary onPress={() => setAttempt({ startOver: false })} />
             <Text style={[styles.note, { color: p.inkMuted }]}>{t('Tekrar denemek işe yaramazsa boş bir listeyle başlayabilirsin. Eski kayıt cihazda ayrıca saklanır.', 'If trying again does not help, you can start with an empty list. The old record is kept on this device.')}</Text>
             <Action label={t('Boş listeyle başla', 'Start with an empty list')} onPress={() => setAttempt({ startOver: true })} />
@@ -460,7 +460,7 @@ export default function CountdownScreen({
                 </Text>
               )}
               {draftWriteError && (
-                <Text accessibilityRole="status" style={[styles.note, { color: p.danger }]}>
+                <Text accessibilityRole="status" style={[styles.note, { color: p.text.danger }]}>
                   {t('Taslak cihaza yazılamadı. Sayfayı kapatma.', 'Could not save the draft on this device. Keep this page open.')}
                 </Text>
               )}
@@ -470,7 +470,7 @@ export default function CountdownScreen({
                 placeholder={t('Örn. Matematik finali', 'E.g. Maths final')} placeholderTextColor={p.inkMuted}
                 onChangeText={(title) => { setError(null); setDraft((old) => old && ({ ...old, title })); }}
                 style={[styles.input, panel(p), material.well, { backgroundColor: p.bgSecondary, color: p.ink, fontFamily: FONTS.ui }]} />
-              {error === 'title' && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
+              {error === 'title' && <Text accessibilityRole="alert" style={[styles.note, { color: p.text.danger }]}>{showError}</Text>}
               <Text style={[styles.fieldLabel, { color: p.inkMuted }]}>{t('Etkinlik türü', 'Event type')}</Text>
               <View style={[styles.wrap, styles.kinds]}>
                 {COUNTDOWN_KINDS.map((kind) => {
@@ -485,7 +485,7 @@ export default function CountdownScreen({
                 invalid={error === 'date' || error === 'past'}
                 errorHint={error === 'date' || error === 'past' ? showError ?? undefined : undefined}
                 onSelect={(date) => { setError(null); setDraft((old) => old && ({ ...old, clock: { ...old.clock, ...date } })); }} />
-              {(error === 'date' || error === 'past') && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
+              {(error === 'date' || error === 'past') && <Text accessibilityRole="alert" style={[styles.note, { color: p.text.danger }]}>{showError}</Text>}
               <View style={[styles.timeHeader, reflowTime && styles.timeHeaderStacked]}>
                 <Text style={[styles.fieldLabel, { color: p.ink }]}>{t('Hedef saat', 'Target time')}</Text>
                 <View style={styles.wrap}>
@@ -504,7 +504,7 @@ export default function CountdownScreen({
                 <View style={styles.wrap}>
                   <View style={[styles.kindBadge, { backgroundColor: p.brand.primarySoft }]}>
                     <ChronoHourglassIcon size={15} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
-                    <Text style={[styles.kicker, { color: p.brand.primary }]}>{t(...kindNames[active.kind]).toLocaleUpperCase(lang === 'tr' ? 'tr-TR' : 'en-GB')}</Text>
+                    <Text style={[styles.kicker, { color: p.text.primary }]}>{t(...kindNames[active.kind]).toLocaleUpperCase(lang === 'tr' ? 'tr-TR' : 'en-GB')}</Text>
                   </View>
                   <Text style={[styles.small, { color: p.inkMuted }]}>{fmt(active.targetMs)}</Text>
                 </View>
@@ -539,7 +539,7 @@ export default function CountdownScreen({
                       <CheckPixelIcon size={14} color={p.success} />
                     </View>
                   </SuccessSignal>}
-                  <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.note, { color: p.success }]}>
+                  <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.note, { color: p.text.success }]}>
                     {shownFeedback === 'saved' ? t('Geri sayım kaydedildi.', 'Countdown saved.') : t('Geri sayım silindi.', 'Countdown deleted.')}
                   </Text>
                 </Collapsible>
@@ -555,7 +555,7 @@ export default function CountdownScreen({
                         void persist((saved) => saved.filter((it) => it.id !== deleteId), () => { setDeleteId(null); setSelectedId(null); setFeedback('deleted'); });
                       }} />
                   </View>
-                  {showError && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
+                  {showError && <Text accessibilityRole="alert" style={[styles.note, { color: p.text.danger }]}>{showError}</Text>}
                 </View>
                 </Collapsible>
                 </View>
@@ -592,7 +592,7 @@ export default function CountdownScreen({
               </View>
               <Text style={[styles.eventTitle, { color: p.ink, textAlign: 'center' }]}>{t('Sırada ne var?', 'What’s coming up?')}</Text>
               <Text style={[styles.note, { color: p.inkMuted, textAlign: 'center', maxWidth: 300 }]}>{t('Bir ad ve hedef zaman seç. Kalan gün, saat ve dakikayı gör.', 'Give it a name and pick a time. See the days, hours, and minutes left.')}</Text>
-              {feedback === 'deleted' && <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.note, { color: p.success }]}>
+              {feedback === 'deleted' && <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.note, { color: p.text.success }]}>
                 {t('Geri sayım silindi.', 'Countdown deleted.')}
               </Text>}
               <Action tourAnchor="countdown-add" label={t('İlk geri sayımı ekle', 'Add your first countdown')} icon="add" primary placement="center" onPress={openNew} />
@@ -603,7 +603,7 @@ export default function CountdownScreen({
       {draft && loaded && !loadError ? (
         <View style={[styles.deck, { borderTopColor: p.borderSubtle, backgroundColor: settings.liquidGlass || ultra ? 'transparent' : p.bg },
           liquidWeb && { paddingBottom: 10 + LIQUID_DOCK_CLEARANCE }]}>
-          {error === 'storage' && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
+          {error === 'storage' && <Text accessibilityRole="alert" style={[styles.note, { color: p.text.danger }]}>{showError}</Text>}
           <View style={styles.deckRow}>
             <Action label={t('Vazgeç', 'Cancel')} placement="fill" onPress={cancel} disabled={saving} />
             <Action label={saving ? t('Kaydediliyor…', 'Saving…') : t('Kaydet', 'Save')} placement="fill" primary ownSound busy={saving} onPress={save} disabled={saving} />
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: FONTS.displayBold, fontSize: 27, lineHeight: 32 },
   titleCompact: { fontSize: 23, lineHeight: 28 },
   formTitle: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 20, lineHeight: 25 },
-  kicker: { fontFamily: FONTS.monoSemiBold, fontSize: 11, letterSpacing: 0.8 },
+  kicker: { fontFamily: FONTS.monoSemiBold, fontSize: 12, letterSpacing: 0.6 },
   small: { fontFamily: FONTS.ui, fontSize: 13, lineHeight: 18 },
   note: { fontFamily: FONTS.ui, fontSize: 14, lineHeight: 20 },
   eventTitle: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 26, lineHeight: 31 },

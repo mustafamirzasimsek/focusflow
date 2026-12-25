@@ -12,7 +12,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export interface SelectChipProps extends Omit<PressableProps, 'style' | 'children'> {
   label: string;
   selected: boolean;
-  /** Seçiliyken yazı ve nokta rengi. */
+  /** Seçiliyken yazı rengi; palette.text tonlarından biri. */
   accent?: string;
   accentSoft?: string;
   accentBorder?: string;
@@ -79,7 +79,7 @@ export function SelectChip({
     }));
   }, [on, reducedMotion, selected]);
 
-  const ink = accent ?? (palette.isDark ? palette.brand.primaryMuted : palette.brand.primary);
+  const ink = accent ?? (palette.isDark ? palette.brand.primaryMuted : palette.text.primary);
   const soft = accentSoft ?? palette.brand.primarySoft;
   const edge = accentBorder ?? palette.brand.primaryBorder;
   const restBg = restBackground ?? palette.surface;
@@ -106,10 +106,15 @@ export function SelectChip({
     transform: [{ scale: reducedMotion ? 1 : 1 + 0.34 * on.get() }],
   }), [reducedMotion]);
 
+  // Web, accessibilityState'i taşımaz. Radyo "işaretli", düğme "basılı" der; bölüm açan çip yalnız açık mı kapalı mı söyler.
+  const radio = rest.accessibilityRole === 'radio';
+  const opensMore = rest['aria-expanded'] !== undefined;
   return (
     <AnimatedPressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={radio ? { checked: selected } : { selected }}
+      aria-checked={radio ? selected : undefined}
+      aria-pressed={radio || opensMore ? undefined : selected}
       {...rest}
       ref={ref}
       disabled={disabled}

@@ -46,7 +46,7 @@ import { DialClock } from '@/components/pomodoro/DialClock';
 import { type CrownHandle, DialCrown } from '@/components/pomodoro/DialCrown';
 import type { DialSpot } from '@/components/pomodoro/DialFlight';
 import { FocusDial, lapArrivalMs } from '@/components/pomodoro/FocusDial';
-import { fitDial, windedSegments } from '@/utils/dialSteps';
+import { DIAL_TEXT_MAX_SCALE, fitDial, windedSegments } from '@/utils/dialSteps';
 import { WIND_UP_MS } from '@/utils/dialTurn';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
@@ -417,13 +417,13 @@ export default function PomodoroScreen({
     return () => cancelAnimation(dialBreath);
   }, [isRunning, reducedMotion, dialBreath]);
 
-  // Odak başlayınca seçenekler geri çekilir, kadran öne çıkar. Basılabilir kalırlar.
+  // Odak başlayınca seçenekler hafifçe geri çekilir, kadran öne çıkar. Basılabilir ve okunur kalırlar.
   const quiet = useSharedValue(isRunning ? 1 : 0);
   useEffect(() => {
     const next = isRunning && instrumentMode === 'pomodoro' ? 1 : 0;
     quiet.set(reducedMotion ? next : withTiming(next, { duration: next ? MOTION_DURATIONS.quiet : MOTION_DURATIONS.reveal, easing: MOTION_CURVES.move }));
   }, [instrumentMode, isRunning, quiet, reducedMotion]);
-  const quietStyle = useAnimatedStyle(() => ({ opacity: 1 - 0.36 * quiet.get() }));
+  const quietStyle = useAnimatedStyle(() => ({ opacity: 1 - 0.1 * quiet.get() }));
 
   useEffect(() => {
     if (!customEditorOpen) return;
@@ -492,7 +492,7 @@ export default function PomodoroScreen({
 
   const phaseBorder = stage === 'odak' ? palette.brand.primaryBorder : phaseAccent;
   // Koyu temada seçili yazı bir ton açılır; renkli zeminin üstünde de okunur.
-  const phaseInk = stage === 'odak' && palette.isDark ? palette.brand.primaryMuted : phaseAccent;
+  const phaseInk = stage !== 'odak' ? palette.text[stage === 'kisa_mola' ? 'success' : 'violet'] : palette.isDark ? palette.brand.primaryMuted : palette.text.primary;
 
   const elapsedRatio = ended ? 1
     : totalPhaseSeconds > 0
@@ -693,7 +693,7 @@ export default function PomodoroScreen({
             ]}
           >
             {instrumentMode === 'stopwatch'
-              ? t('SERBEST KRONOMETRE', 'FREE STOPWATCH')
+              ? t('KRONOMETRE', 'STOPWATCH')
               : t('ODAK ZAMANLAYICI', 'FOCUS TIMER')}
           </Text>
         </View>
@@ -712,7 +712,7 @@ export default function PomodoroScreen({
           <ThemeConsoleIcon size={17} color={palette.ink} />
         </BevelButton>
         <BevelButton
-          accessibilityLabel={t('Sistem ayarları', 'Settings')}
+          accessibilityLabel={t('Ayarlar', 'Settings')}
           backgroundColor={palette.surface}
           pressedBackgroundColor={palette.surfaceInteractive}
           onPress={openSettings}
@@ -806,7 +806,7 @@ export default function PomodoroScreen({
 
           <TactilePressable
             accessibilityRole="button"
-            accessibilityLabel={focusedTodo.completed ? t('Görevi açık olarak işaretle', 'Mark linked task incomplete') : t('Odaklanılan görevi tamamla', 'Complete linked task')}
+            accessibilityLabel={focusedTodo.completed ? t('Görevi yeniden aç', 'Reopen the task') : t('Odak görevini tamamla', 'Complete the focus task')}
             {...OWN_SOUND}
             onPress={() => toggleTodo(focusedTodo.id)}
             sink={0.08}
@@ -818,7 +818,7 @@ export default function PomodoroScreen({
       ) : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('Odaklanılacak görev bağla', 'Link a focus task')}
+          accessibilityLabel={t('Görev bağla', 'Link task')}
           onPress={openManualPicker}
           style={styles.emptyFocusHit}
         >
@@ -894,8 +894,8 @@ export default function PomodoroScreen({
               isRunning
                 ? t(`Kalan süre ${formattedTime}`, `Time remaining ${formattedTime}`)
                 : t(
-                    `Süre ${formattedTime}, özel dakika belirlemek için dokunun`,
-                    `Duration ${formattedTime}, tap to set custom minutes`
+                    `Süre ${formattedTime}. Başka bir dakika yazmak için dokun.`,
+                    `Duration ${formattedTime}. Tap to type your own minutes.`
                   )
             }
             style={({ pressed }) => [
@@ -917,7 +917,7 @@ export default function PomodoroScreen({
               style={[styles.clockDigits, NUMERIC_TEXT_STYLE, material.digits, { color: display.ink, fontFamily: FONTS.numericBold }]}
             />
             <RollLabel
-              height={15}
+              height={15} maxScale={DIAL_TEXT_MAX_SCALE}
               style={{ minWidth: Math.round(dialSize * 0.62) }}
               text={lineTexts[line]}
               textStyle={[
@@ -925,7 +925,7 @@ export default function PomodoroScreen({
                 line === 'tip' || line === 'gameLocked' ? { letterSpacing: 0 } : null,
                 // Harf arası kapanır: en küçük kadranda da soru dilimlere değmez.
                 question ? { color: palette.isDark ? askTone : darken(askTone, 0.25), fontFamily: FONTS.monoSemiBold, letterSpacing: skipConfirming ? 0 : 0.5 }
-                  : { color: isRunning ? phaseAccent : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
+                  : { color: isRunning ? phaseInk : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
               ]}
             />
             </Animated.View>
@@ -1065,12 +1065,12 @@ export default function PomodoroScreen({
               style={[
                 styles.customErrorText,
                 NUMERIC_TEXT_STYLE,
-                { color: palette.danger, fontFamily: FONTS.numeric },
+                { color: palette.text.danger, fontFamily: FONTS.numeric },
               ]}
             >
               {t(
-                `${MIN_CUSTOM_MINUTES}–${MAX_CUSTOM_MINUTES} dk arası bir sayı girin`,
-                `Enter a number between ${MIN_CUSTOM_MINUTES}–${MAX_CUSTOM_MINUTES} min`
+                `${MIN_CUSTOM_MINUTES} ile ${MAX_CUSTOM_MINUTES} arasında bir sayı yaz.`,
+                `Type a number from ${MIN_CUSTOM_MINUTES} to ${MAX_CUSTOM_MINUTES}.`
               )}
             </Text>
           ) : null}
@@ -1132,8 +1132,8 @@ export default function PomodoroScreen({
     <TactilePressable
       accessibilityRole="button"
       accessibilityLabel={t(
-        'Aklına gelen fikri hızlıca görev olarak yakala',
-        'Quickly capture a thought as a task'
+        'Aklına gelen fikri yakala',
+        'Capture an idea'
       )}
       onPress={() => {
         void triggerSelectHaptic(settings.hapticsEnabled);
@@ -1150,7 +1150,7 @@ export default function PomodoroScreen({
           { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
         ]}
       >
-        {t('+ Aklına gelen fikri yakala', '+ Quick capture an idea')}
+        {t('+ Aklına gelen fikri yakala', '+ Capture an idea')}
       </Text>
     </TactilePressable>
     </Animated.View>
@@ -1337,9 +1337,9 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   subtitleTag: {
-    fontSize: 11,
-    letterSpacing: 0.9,
-    lineHeight: 14,
+    fontSize: 12,
+    letterSpacing: 0.4,
+    lineHeight: 15,
   },
   headerActions: {
     flexShrink: 0,
@@ -1468,7 +1468,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   customErrorText: {
-    fontSize: 11,
+    fontSize: 13,
     textAlign: 'center',
   },
   chassisDivider: {
@@ -1527,7 +1527,7 @@ const styles = StyleSheet.create({
     borderRadius: 1.5,
   },
   focusCopy: { flex: 1, minWidth: 0, gap: 2, paddingVertical: 4 },
-  focusEyebrow: { fontSize: 11, letterSpacing: 0.4 },
+  focusEyebrow: { fontSize: 12, letterSpacing: 0.2 },
   linkedTitle: {
     fontSize: 13.5,
     fontWeight: '600',

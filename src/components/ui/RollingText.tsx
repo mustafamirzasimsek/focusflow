@@ -4,11 +4,12 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } 
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { rollDirection, toRollingSlots } from '@/utils/rollingText';
 
-function Glyph({ char, direction, lineHeight, height, style, still, ghost }: {
+function Glyph({ char, direction, lineHeight, height, maxScale, style, still, ghost }: {
   char: string;
   direction: 1 | -1;
   lineHeight: number;
   height: number;
+  maxScale: number | undefined;
   style: StyleProp<TextStyle>;
   still: boolean;
   ghost: boolean;
@@ -41,13 +42,13 @@ function Glyph({ char, direction, lineHeight, height, style, still, ghost }: {
 
   return (
     <Animated.View aria-hidden style={[{ height }, frame]}>
-      {ghost && /\d/.test(char) ? <Text style={[style, styles.ghost, { lineHeight }]}>8</Text> : null}
+      {ghost && /\d/.test(char) ? <Text maxFontSizeMultiplier={maxScale} style={[style, styles.ghost, { lineHeight }]}>8</Text> : null}
       <Animated.View style={incoming}>
-        <Text style={[style, { lineHeight }]}>{char}</Text>
+        <Text maxFontSizeMultiplier={maxScale} style={[style, { lineHeight }]}>{char}</Text>
       </Animated.View>
       {previous !== '' && !still ? (
         <Animated.View style={[styles.outgoing, outgoing]}>
-          <Text style={[style, { lineHeight }]}>{previous}</Text>
+          <Text maxFontSizeMultiplier={maxScale} style={[style, { lineHeight }]}>{previous}</Text>
         </Animated.View>
       ) : null}
     </Animated.View>
@@ -58,9 +59,11 @@ function Glyph({ char, direction, lineHeight, height, style, still, ghost }: {
  * Mekanik sayaç: yalnızca değişen basamak döner. Eş genişlikli rakam yazı tipiyle kullanılır.
  * Ekran okuyucu tek bir metin duyar.
  */
-export function RollingText({ value, height, textStyle, style, still = false, silent = false, ghost = false, testID }: {
+export function RollingText({ value, height, maxScale, textStyle, style, still = false, silent = false, ghost = false, testID }: {
   value: string;
   height: number;
+  /** Sabit boyutlu bir kabın içindeyse yazının büyüyebileceği sınır. */
+  maxScale?: number;
   textStyle?: StyleProp<TextStyle>;
   style?: StyleProp<ViewStyle>;
   /** Sürekli akan sayaçta dönüşü kapatır; rakam anında değişir. */
@@ -81,7 +84,7 @@ export function RollingText({ value, height, textStyle, style, still = false, si
       testID={testID} style={[styles.row, style]}>
       {toRollingSlots(value).map((slot) => (
         <Glyph key={slot.key} char={slot.char} direction={track.direction}
-          lineHeight={height} height={height * fontScale} style={textStyle}
+          lineHeight={height} height={height * Math.min(fontScale, maxScale ?? fontScale)} maxScale={maxScale} style={textStyle}
           still={still || reducedMotion} ghost={ghost} />
       ))}
     </View>

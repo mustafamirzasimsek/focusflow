@@ -9,6 +9,7 @@ import { Collapsible } from '@/components/ui/Collapsible';
 import { FRAMED_FIELD } from '@/components/ui/framedField';
 import { CompletionDial } from '@/components/pomodoro/CompletionDial';
 import { DialFlight, type DialSpot } from '@/components/pomodoro/DialFlight';
+import { focusTitle } from '@/components/onboarding/dialogKeys';
 import { useExitWhenHidden } from '@/components/pomodoro/useExitWhenHidden';
 import { MotionReveal, useDialogMotion } from '@/components/ui/MotionReveal';
 import { RollLabel } from '@/components/ui/RollLabel';
@@ -23,7 +24,6 @@ import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
 import { MOTION_CURVES, MOTION_DURATIONS } from '@/theme/motion';
-import { darken } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { FONTS, insetRadius, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
@@ -184,6 +184,8 @@ function FocusCompleteContent({
   const [flies] = useState(dialOnScreen && !motion.reducedMotion);
   const [flight, setFlight] = useState<{ from: DialSpot; to: DialSpot; starting?: boolean } | 'waiting' | 'done'>(flies ? 'waiting' : 'done');
   const text = flies ? { title: 290, summary: 330, actions: 380 } : { title: 60, summary: 110, actions: 160 };
+  const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
+  useEffect(() => focusTitle(titleRef.current), []);
   const land = useCallback(() => { setFlight('done'); onReady(); }, [onReady]);
   useEffect(() => { if (!flies) onReady(); }, [flies, onReady]);
   const spot = useRef<DialSpot | null>(null);
@@ -333,7 +335,7 @@ function FocusCompleteContent({
   );
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={() => leave(false)}>
+    <Modal visible transparent animationType="none" onRequestClose={() => leave(false)} aria-label={t('Odak turu tamamlandı', 'Focus session complete')}>
       <View style={[styles.backdrop, stage.room === roomKey && { minHeight: stage.height }]}
         onLayout={Platform.OS === 'web' ? undefined : ({ nativeEvent: { layout } }) => {
           setStage((known) => known.room === roomKey && known.height >= layout.height ? known : { room: roomKey, height: layout.height });
@@ -341,7 +343,7 @@ function FocusCompleteContent({
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim }, motion.scrim]} />
         <Pressable accessibilityRole="button" focusable={false} tabIndex={-1} aria-hidden accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          accessibilityLabel={t('Kapanış penceresini kapat', 'Close completion modal')}
+          accessibilityLabel={t('Pencereyi kapat', 'Close window')}
           onPress={() => leave(false)} style={StyleSheet.absoluteFill} />
 
         <Animated.View onLayout={prepareFlight} style={[styles.dialogWrap, lifted]}>
@@ -352,7 +354,7 @@ function FocusCompleteContent({
               <View style={styles.header}>
                 <CompletionDial size={dialSize} held={flight !== 'done'} prompt={flies} onSeal={() => feel('seal', settings)} />
                 <MotionReveal delay={text.title} from={0} gone={homeward} duration={220} travel={6}>
-                  <Text accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
+                  <Text ref={titleRef} accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
                     {t('Odak turu tamamlandı', 'Focus session complete')}
                   </Text>
                 </MotionReveal>
@@ -374,7 +376,7 @@ function FocusCompleteContent({
                         accessibilityLabel={taken > 0
                           ? t(`${offered} dakika eklendi. Geri almak için dokun.`, `${offered} minutes added. Tap to take them back.`)
                           : t(`Süre dolduktan sonraki ${offered} dakikayı ekle`, `Add the ${offered} minutes after the time was up`)}
-                        accent={p.isDark ? p.success : darken(p.success, 0.25)} accentSoft={p.successSoft} accentBorder={p.success}
+                        accent={p.text.success} accentSoft={p.successSoft} accentBorder={p.success}
                         style={styles.extraChip} textStyle={NUMERIC_TEXT_STYLE} />
                     </MotionReveal>
                   ) : null}
@@ -414,7 +416,7 @@ function FocusCompleteContent({
                       <TactilePressable accessibilityRole="button"
                         accessibilityLabel={completed ? t('Görev tamamlandı', 'Task completed')
                           : saving ? t('Kaydediliyor…', 'Saving…') : t('Görevi tamamla', 'Complete task')}
-                        accessibilityState={{ busy: saving, disabled: saving || completed }} accessibilityLiveRegion="polite"
+                        accessibilityState={{ busy: saving, disabled: saving || completed }} aria-busy={saving} accessibilityLiveRegion="polite"
                         {...OWN_SOUND} disabled={saving || completed} onPress={() => void completeTask()} sink={0.08}
                         style={styles.stampHit}>
                         {/* Kayıt sürerken kutu basılı kalır; işaret, kayıt tamamlanınca iner. */}
@@ -423,7 +425,7 @@ function FocusCompleteContent({
                     </View>
                     {taskStatus === 'error' ? (
                       <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
-                        style={[styles.taskError, { color: p.danger, fontFamily: FONTS.ui }]}>
+                        style={[styles.taskError, { color: p.text.danger, fontFamily: FONTS.ui }]}>
                         {t('Görev kaydedilemedi. Tekrar dene.', 'Could not save the task. Try again.')}
                       </Text>
                     ) : null}
@@ -440,7 +442,7 @@ function FocusCompleteContent({
                   <Text style={{ color: p.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 15 }}>{breakLabel}</Text>
                 </BevelButton>
                 <Pressable accessibilityRole="button" onPress={() => leave(false)} style={({ pressed }) => [styles.dismiss, { opacity: pressed ? 0.7 : 1 }]}>
-                  <Text style={{ color: p.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }}>{t('Şimdilik kapat', 'Dismiss for now')}</Text>
+                  <Text style={{ color: p.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }}>{t('Şimdilik kapat', 'Close for now')}</Text>
                 </Pressable>
               </MotionReveal>
             </ScrollView>

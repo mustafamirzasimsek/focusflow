@@ -264,7 +264,7 @@ export function SaveToast({
   if (!displayedToast) return null;
 
   const toastShadow = THEME_SHADOWS[palette.mode].floating;
-  const button = displayedToast.action ?? (displayedToast.canUndo && onUndo ? { label: t('Geri Al', 'Undo'), run: onUndo, undo: true } : null);
+  const button = displayedToast.action ?? (displayedToast.canUndo && onUndo ? { label: t('Geri al', 'Undo'), run: onUndo, undo: true } : null);
   const { right, bottom, stacked } = getToastLayout(width, fontScale, hasFab, button !== null, deck);
   const handleButton = () => {
     if (!button) return;
@@ -332,7 +332,7 @@ export function SaveToast({
                 <Text
                   style={[
                     styles.undoText,
-                    { color: palette.brand.primary, fontFamily: FONTS.uiBold },
+                    { color: palette.text.primary, fontFamily: FONTS.uiBold },
                   ]}
                 >
                   {button.label}

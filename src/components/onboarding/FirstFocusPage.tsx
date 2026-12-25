@@ -243,7 +243,7 @@ export function FirstFocusPage() {
                         style={[styles.input, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]} />
                     </View>
                     {unsaved ? (
-                      <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.problem, { color: palette.danger, fontFamily: FONTS.uiMedium }]}>
+                      <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.problem, { color: palette.text.danger, fontFamily: FONTS.uiMedium }]}>
                         {t('Görev kaydedilemedi. Tekrar dene.', 'Your task could not be saved. Try again.')}
                       </Text>
                     ) : null}
@@ -270,7 +270,7 @@ export function FirstFocusPage() {
                     <BevelButton testID="first-focus-start" ownSound={ready} blendKey={ready ? 'ready' : 'empty'}
                       accessibilityLabel={t(...startLabel(preset))}
                       accessibilityHint={ready ? undefined : t('Önce işini yaz', 'Write your task first')}
-                      accessibilityState={{ busy: leaving }}
+                      accessibilityState={{ busy: leaving }} aria-busy={leaving}
                       onPress={() => void begin()}
                       backgroundColor={ready ? palette.brand.primary : palette.surfaceSecondary}
                       pressedBackgroundColor={ready ? palette.brand.primaryPressed : palette.surfaceInteractive}
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, fontWeight: '600',
     borderRadius: insetRadius('md', 1), outlineWidth: 0, outlineColor: 'transparent',
   },
-  problem: { fontSize: 12.5, fontWeight: '500', marginTop: 6 },
+  problem: { fontSize: 13, fontWeight: '500', marginTop: 6 },
   durations: { flexDirection: 'row', gap: SPACING.sm },
   duration: { flex: 1 },
   durationText: { fontSize: 14 },

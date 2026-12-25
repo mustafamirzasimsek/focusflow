@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   timeText: {
-    fontSize: 11,
+    fontSize: 12,
   },
   divider: {
     height: 1,

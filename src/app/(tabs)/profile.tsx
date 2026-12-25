@@ -219,14 +219,14 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
       ? t('Eşitleniyor', 'Syncing')
       : syncStatus === 'error'
       ? t('Hata', 'Error')
-      : t('Yerel', 'Local');
+      : t('Cihazda', 'On device');
 
   const recordedMinutes = sumRecentFocusMinutes(focusHistory, new Date());
   const statRows: [StatCardSpec, StatCardSpec][] = [
     [
       {
         id: 'active',
-        label: t('Aktif Görev', 'Active Tasks'),
+        label: t('Aktif görev', 'Active tasks'),
         numberText: String(stats.activeCount),
         dotColor: palette.brand.primary,
         accessibilityLabel: t(
@@ -248,7 +248,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
     [
       {
         id: 'today',
-        label: t('Bugün Odak', 'Focus Today'),
+        label: t('Bugünkü odak', 'Focus today'),
         numberText: String(dailyStats.completedSessions),
         unitText: t('tur', 'done'),
         dotColor: palette.warning,
@@ -259,7 +259,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
       },
       {
         id: 'total',
-        label: t('Son 14 Gün', 'Last 14 Days'),
+        label: t('Son 14 gün', 'Last 14 days'),
         numberText: String(recordedMinutes),
         unitText: t('dk', 'min'),
         dotColor: palette.violet,
@@ -536,7 +536,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
             </BevelButton>
 
             <BevelButton
-              accessibilityLabel={t('Sistem ayarları', 'Settings')}
+              accessibilityLabel={t('Ayarlar', 'Settings')}
               backgroundColor={palette.surface}
               pressedBackgroundColor={palette.surfaceInteractive}
               onPress={openSettings}
@@ -675,7 +675,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' },
                       ]}
                     >
-                      {displayName || t('Butino Kullanıcısı', 'Butino User')}
+                      {displayName || t('Butino kullanıcısı', 'Butino user')}
                     </Text>
                     <Text
                       numberOfLines={stackIdentity ? 2 : 1}
@@ -742,7 +742,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         <Pressable
                           key={item.id}
                           accessibilityRole="radio"
-                          accessibilityState={{ selected }}
+                          accessibilityState={{ checked: selected }} aria-checked={selected}
                           accessibilityLabel={t(`${badgeLabel} rozetini seç`, `Select ${badgeLabel} badge`)}
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
@@ -767,7 +767,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                             style={[
                               styles.avatarLabel,
                               {
-                                color: selected ? palette.brand.primary : palette.inkMuted,
+                                color: selected ? palette.text.primary : palette.inkMuted,
                                 fontFamily: selected ? FONTS.uiBold : FONTS.uiSemiBold,
                                 fontWeight: selected ? '700' : '600',
                               },
@@ -816,7 +816,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         onBlur={() =>
                           setFocusedField((prev) => (prev === 'displayName' ? null : prev))
                         }
-                        placeholder={t('Adınız', 'Your name')}
+                        placeholder={t('Adın', 'Your name')}
                         placeholderTextColor={palette.inkSubtle}
                         maxLength={40}
                         style={[
@@ -835,7 +835,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                       ]}
                     >
-                      {t('Etiket', 'Handle')}
+                      {t('Kullanıcı adı', 'Username')}
                     </Text>
                     <View
                       style={[
@@ -851,7 +851,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                       ]}
                     >
                       <TextInput
-                        accessibilityLabel={t('Kullanıcı etiketi', 'Username')}
+                        accessibilityLabel={t('Kullanıcı adı', 'Username')}
                         value={username}
                         onChangeText={(val) => {
                           setDraftUsername(val.replace(/\s+/g, '').toLowerCase());
@@ -886,7 +886,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                           { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                         ]}
                       >
-                        {t('Günlük Hedef', 'Daily Goal')}
+                        {t('Günlük hedef', 'Daily goal')}
                       </Text>
                       {goalReached ? (
                         <View
@@ -901,7 +901,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                           <Text
                             style={[
                               styles.goalDoneTagText,
-                              { color: palette.success, fontFamily: FONTS.monoSemiBold },
+                              { color: palette.text.success, fontFamily: FONTS.monoSemiBold },
                             ]}
                           >
                             {t('TAMAM', 'DONE')}
@@ -958,7 +958,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                             styles.goalValueCurrent,
                             NUMERIC_TEXT_STYLE,
                             {
-                              color: goalReached ? palette.success : palette.ink,
+                              color: goalReached ? palette.text.success : palette.ink,
                               fontFamily: FONTS.numericBold,
                             },
                           ]}
@@ -1074,7 +1074,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                       style={[
                         styles.errorText,
                         NUMERIC_TEXT_STYLE,
-                        { color: palette.danger, fontFamily: FONTS.monoMedium },
+                        { color: palette.text.danger, fontFamily: FONTS.monoMedium },
                       ]}
                     >
                       {profileError}
@@ -1086,7 +1086,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   <BevelButton
                     accessibilityRole="button"
                     accessibilityLabel={t('Profil değişikliklerini kaydet', 'Save profile changes')}
-                    accessibilityState={{ disabled: saving, busy: saving }}
+                    accessibilityState={{ disabled: saving, busy: saving }} aria-busy={saving}
                     disabled={saving}
                     onPress={() => void handleSaveProfile()}
                     backgroundColor={palette.brand.primary}
@@ -1100,7 +1100,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700' },
                       ]}
                     >
-                      {saving ? t('Kaydediliyor...', 'Saving...') : t('Değişiklikleri Kaydet', 'Save Changes')}
+                      {saving ? t('Kaydediliyor…', 'Saving…') : t('Değişiklikleri kaydet', 'Save changes')}
                     </Text>
                   </BevelButton>
                 ) : null}
@@ -1123,10 +1123,10 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   <Text
                     style={[
                       styles.footerBtnText,
-                      { color: palette.danger, fontFamily: FONTS.uiBold, fontWeight: '700' },
+                      { color: palette.text.danger, fontFamily: FONTS.uiBold, fontWeight: '700' },
                     ]}
                   >
-                    {t('Çıkış Yap', 'Sign Out')}
+                    {t('Çıkış yap', 'Sign out')}
                   </Text>
                 </BevelButton>
               </View>
@@ -1167,8 +1167,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   mastheadEyebrow: {
-    fontSize: 11,
-    letterSpacing: 1.3,
+    fontSize: 12,
+    letterSpacing: 1.1,
   },
   mastheadTitle: {
     fontSize: 27,
@@ -1200,8 +1200,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   proEyebrowHint: {
-    fontSize: 11,
-    letterSpacing: 0.9,
+    fontSize: 12,
+    letterSpacing: 0.6,
   },
   proTitle: {
     fontSize: 16.5,
@@ -1231,7 +1231,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   managePlanText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   headerActions: {
@@ -1292,7 +1292,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   userEmail: {
-    fontSize: 11,
+    fontSize: 12,
   },
   syncBadge: {
     flexDirection: 'row',
@@ -1309,8 +1309,8 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   syncText: {
-    fontSize: 11,
-    letterSpacing: 0.4,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   blockSection: {
     gap: 8,
@@ -1322,11 +1322,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   sectionEyebrow: {
-    fontSize: 11,
-    letterSpacing: 1.1,
+    fontSize: 12,
+    letterSpacing: 0.9,
   },
   sectionMeta: {
-    fontSize: 11,
+    fontSize: 12,
   },
   avatarGrid: {
     flexDirection: 'row',
@@ -1343,7 +1343,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
   },
   avatarLabel: {
-    fontSize: 11,
+    fontSize: 12,
   },
   inputsRow: {
     flexDirection: 'row',
@@ -1354,7 +1354,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 11.5,
+    fontSize: 12,
     letterSpacing: 0.2,
   },
   inputFrame: {
@@ -1394,8 +1394,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   goalDoneTagText: {
-    fontSize: 11,
-    letterSpacing: 0.6,
+    fontSize: 12,
+    letterSpacing: 0.4,
   },
   goalControls: {
     flexDirection: 'row',
@@ -1462,8 +1462,8 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   errorText: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
   },
   saveBtnContent: {
     minHeight: 44,
@@ -1500,7 +1500,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     letterSpacing: 0.1,
   },
   statDot: {

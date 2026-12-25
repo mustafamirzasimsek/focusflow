@@ -173,8 +173,8 @@ export function RestoreBackup({ onAdded }: { onAdded: () => void }) {
         </View>
         {WEB ? (
           <View style={[styles.badge, { backgroundColor: palette.brand.primarySoft, borderColor: palette.brand.primaryBorder }]}>
-            <Text style={[styles.badgeText, { color: palette.brand.primary, fontFamily: FONTS.monoSemiBold }]}>
-              {t('İÇE AKTAR', 'IMPORT')}
+            <Text style={[styles.badgeText, { color: palette.text.primary, fontFamily: FONTS.monoSemiBold }]}>
+              {t('DOSYA SEÇ', 'PICK FILE')}
             </Text>
           </View>
         ) : <DisclosureGlyph open={pasteOpen} color={palette.inkMuted} />}
@@ -240,7 +240,7 @@ export function RestoreBackup({ onAdded }: { onAdded: () => void }) {
 
       <View accessibilityLiveRegion="polite">
         <Collapsible open={notice !== null}>
-          <Text style={[styles.note, styles.notice, { color: palette.danger, fontFamily: FONTS.ui }]}>{lastNotice}</Text>
+          <Text style={[styles.note, styles.notice, { color: palette.text.danger, fontFamily: FONTS.ui }]}>{lastNotice}</Text>
         </Collapsible>
       </View>
 
@@ -301,9 +301,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   note: { fontSize: 12, lineHeight: 17 },
   badge: { paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontSize: 10, letterSpacing: 0.3 },
+  badgeText: { fontSize: 12, letterSpacing: 0.3 },
   body: { paddingHorizontal: 13, paddingTop: 2, paddingBottom: 13, gap: SPACING.md },
-  notice: { paddingHorizontal: 13, paddingBottom: 13 },
+  notice: { fontSize: 13, lineHeight: 18, paddingHorizontal: 13, paddingBottom: 13 },
   lines: { gap: 3 },
   field: {
     minHeight: 88, maxHeight: 132, borderWidth: 1, borderRadius: RADIUS.sm, paddingHorizontal: 11, paddingVertical: 9,

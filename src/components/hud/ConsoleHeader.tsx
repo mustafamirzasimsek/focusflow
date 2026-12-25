@@ -309,14 +309,14 @@ export function ConsoleHeader({
                       style={[
                         styles.pulseText,
                         {
-                          color: allCompleted ? palette.success : palette.inkSubtle,
+                          color: allCompleted ? palette.text.success : palette.inkSubtle,
                           fontFamily: FONTS.uiMedium,
                         },
                       ]}
                     >
                       {allCompleted
-                        ? t('Tümü tamamlandı', 'All completed')
-                        : t('Gün temiz', 'Clear day')}
+                        ? t('Tümü tamam', 'All done')
+                        : t('Görev yok', 'No tasks')}
                     </Text>
                   )}
                 </View>
@@ -327,6 +327,7 @@ export function ConsoleHeader({
               <BevelButton
                 tourAnchor="search"
                 accessibilityLabel={t('Ara ve sırala', 'Search and sort')}
+                accessibilityState={{ expanded: searchOpen }} aria-expanded={searchOpen}
                 active={searchOpen}
                 backgroundColor={searchOpen ? palette.brand.primarySoft : palette.surfaceSecondary}
                 pressedBackgroundColor={
@@ -355,7 +356,7 @@ export function ConsoleHeader({
               </BevelButton>
               <BevelButton
                 tourAnchor="settings"
-                accessibilityLabel={t('Sistem ayarları', 'Settings')}
+                accessibilityLabel={t('Ayarlar', 'Settings')}
                 backgroundColor={palette.surfaceSecondary}
                 pressedBackgroundColor={palette.surfaceInteractive}
                 onPress={onOpenSettings}
@@ -397,13 +398,13 @@ export function ConsoleHeader({
             <View style={styles.ratioWrap}>
               <RollingText value={`${stats.completedCount}/${stats.totalCount}`} height={17} still={!isActive}
                 textStyle={[styles.ratioText, NUMERIC_TEXT_STYLE, {
-                  color: allCompleted ? palette.success : palette.ink, fontFamily: FONTS.numeric,
+                  color: allCompleted ? palette.text.success : palette.ink, fontFamily: FONTS.numeric,
                 }]} />
               <Text
                 style={[
                   styles.ratioSuffix,
                   {
-                    color: allCompleted ? palette.success : palette.inkMuted,
+                    color: allCompleted ? palette.text.success : palette.inkMuted,
                     fontFamily: FONTS.uiMedium,
                   },
                 ]}
@@ -487,18 +488,18 @@ const styles = StyleSheet.create({
   },
   pulseText: {
     flexShrink: 1,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     lineHeight: 15,
   },
   pulseSep: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     lineHeight: 15,
   },
   pulseCount: {
     flexShrink: 1,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 15,
   },
   title: {
@@ -556,7 +557,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   ratioSuffix: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
   },
 });

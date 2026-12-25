@@ -147,7 +147,7 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
             editable={!busy} value={password} onChangeText={setPassword} style={[fieldStyle, styles.passwordField]} />
           <Pressable accessibilityRole="button" accessibilityLabel={visibilityLabel} disabled={busy}
             onPress={() => setShowPassword((visible) => !visible)} style={styles.visibilityButton}>
-            <Text style={{ color: palette.brand.primary }}>{showPassword ? t('Gizle', 'Hide') : t('Göster', 'Show')}</Text>
+            <Text style={{ color: palette.text.primary }}>{showPassword ? t('Gizle', 'Hide') : t('Göster', 'Show')}</Text>
           </Pressable>
         </View>
         {needsPasswordConfirmation ? <TextInput accessibilityLabel={confirmLabel} placeholder={confirmLabel}
@@ -156,7 +156,7 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
           value={passwordConfirmation} onChangeText={setPasswordConfirmation} style={fieldStyle} /> : null}
       </> : null}
       {notice ? <MotionReveal key={notice} duration={155} travel={3} style={[styles.notice, { borderColor: failed ? palette.danger : palette.borderSubtle, backgroundColor: failed ? palette.dangerSoft : palette.bgSecondary }]}>
-        <Text accessibilityRole={failed ? 'alert' : 'status'} accessibilityLiveRegion="polite" style={[styles.detail, { color: failed ? palette.danger : palette.ink }]}>{notice}</Text>
+        <Text accessibilityRole={failed ? 'alert' : 'status'} accessibilityLiveRegion="polite" style={[styles.detail, { color: failed ? palette.text.danger : palette.ink }]}>{notice}</Text>
       </MotionReveal> : null}
       {!recovery && mode === 'register' ? (
         <Pressable
@@ -165,7 +165,7 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
           onPress={openPrivacyNotice}
           style={styles.privacyLink}
         >
-          <Text style={[styles.detail, { color: palette.brand.primary, textDecorationLine: 'underline' }]}>
+          <Text style={[styles.detail, { color: palette.text.primary, textDecorationLine: 'underline' }]}>
             {t('Hesap verilerin nasıl işlenir? Aydınlatma Metni', 'How is your account data used? Privacy Notice')}
           </Text>
         </Pressable>
@@ -182,15 +182,15 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
         void signOut().then((ok) => {
           if (!ok) warn(t('Çıkış yapılamadı. Tekrar dene.', 'Could not sign out. Please try again.'));
         });
-      }} disabled={busy}>
-        <Text style={{ color: palette.brand.primary }}>{t('Vazgeç ve çıkış yap', 'Cancel and sign out')}</Text>
+      }} disabled={busy} style={styles.secondaryButton}>
+        <Text style={{ color: palette.text.primary }}>{t('Vazgeç ve çıkış yap', 'Cancel and sign out')}</Text>
       </Pressable> : <>
         <View style={styles.secondaryActions}>
           {(mode !== 'login' || NEW_ACCOUNT_REGISTRATION_ENABLED) ? <Pressable accessibilityRole="button" onPress={() => changeMode(mode === 'login' ? 'register' : 'login')} disabled={busy} style={styles.secondaryButton}>
-            <Text style={{ color: palette.brand.primary }}>{mode === 'login' ? t('Yeni hesap aç', 'Create an account') : t('Girişe dön', 'Back to sign in')}</Text>
+            <Text style={{ color: palette.text.primary }}>{mode === 'login' ? t('Yeni hesap aç', 'Create an account') : t('Girişe dön', 'Back to sign in')}</Text>
           </Pressable> : null}
           {mode === 'login' ? <Pressable accessibilityRole="button" onPress={() => changeMode('reset')} disabled={busy} style={styles.secondaryButton}>
-            <Text style={{ color: palette.brand.primary }}>{t('Şifremi unuttum', 'Forgot password')}</Text>
+            <Text style={{ color: palette.text.primary }}>{t('Şifremi unuttum', 'Forgot password')}</Text>
           </Pressable> : null}
         </View>
         <View style={[styles.privacyFooter, { borderColor: palette.borderSubtle }]}>
@@ -199,7 +199,7 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
               'Your tasks and focus history stay in this browser.')}
           </Text>
           {mode !== 'register' ? <Pressable accessibilityRole="link" onPress={openPrivacyNotice} style={styles.privacyLink}>
-            <Text style={[styles.detail, { color: palette.brand.primary, textDecorationLine: 'underline' }]}>
+            <Text style={[styles.detail, { color: palette.text.primary, textDecorationLine: 'underline' }]}>
               {t('Aydınlatma Metni', 'Privacy Notice')}
             </Text>
           </Pressable> : null}
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   intro: { gap: 5, paddingBottom: 4 },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   statusPixel: { width: 6, height: 6, borderRadius: 1 },
-  eyebrowText: { fontSize: 10, fontWeight: '700', letterSpacing: 1.3 },
+  eyebrowText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.9 },
   heading: { fontSize: 23, lineHeight: 29, fontWeight: '700' },
   detail: { fontSize: 13, lineHeight: 19 },
   field: { minHeight: 46, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 },

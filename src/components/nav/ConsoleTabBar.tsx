@@ -303,7 +303,7 @@ function ConsoleTabItem({
                 styles.badgeText,
                 NUMERIC_TEXT_STYLE,
                 {
-                  color: isFocused ? palette.brand.primary : palette.inkMuted,
+                  color: isFocused ? palette.text.primary : palette.inkMuted,
                   fontFamily: FONTS.numericBold,
                 },
               ]}
@@ -333,7 +333,7 @@ function ConsoleTabItem({
                 styles.badgeText,
                 NUMERIC_TEXT_STYLE,
                 {
-                  color: isRunning ? palette.warning : palette.brand.primary,
+                  color: isRunning ? palette.text.warning : palette.text.primary,
                   fontFamily: FONTS.numericBold,
                 },
               ]}
@@ -588,9 +588,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   badgeText: {
-    fontSize: 11,
-    lineHeight: 13,
-    letterSpacing: 0.2,
+    fontSize: 12,
+    lineHeight: 14,
+    letterSpacing: 0,
   },
   statusLed: {
     width: 6,

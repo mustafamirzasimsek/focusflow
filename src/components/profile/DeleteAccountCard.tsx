@@ -54,7 +54,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
         }}
         style={styles.openBtn}
       >
-        <Text style={[styles.openText, { color: palette.danger, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>
+        <Text style={[styles.openText, { color: palette.text.danger, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>
           {t('Hesabı sil', 'Delete account')}
         </Text>
       </Pressable>
@@ -76,7 +76,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
         <Text
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          style={[styles.detail, { color: palette.danger, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}
+          style={[styles.detail, { color: palette.text.danger, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}
         >
           {error}
         </Text>
@@ -106,7 +106,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted?: () => void }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Hesabı kalıcı olarak sil', 'Permanently delete account')}
-          accessibilityState={{ disabled: busy, busy }}
+          accessibilityState={{ disabled: busy, busy }} aria-busy={busy}
           disabled={busy}
           onPress={confirm}
           style={({ pressed }) => [
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   detail: {
-    fontSize: 12.5,
+    fontSize: 13,
     lineHeight: 18,
   },
   actions: {

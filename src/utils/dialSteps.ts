@@ -22,6 +22,12 @@ export function windedSegments(minutes: number): number {
   return Math.max(1, Math.round((inTurn / 60) * DIAL_SEGMENTS));
 }
 
+/**
+ * Kadranın içindeki bütün yazıların büyüyebileceği sınır. Kadranın boyu sabittir: sistem yazısı ne kadar
+ * büyük olursa olsun rakamlar dilimlere değmez.
+ */
+export const DIAL_TEXT_MAX_SCALE = 1.05;
+
 const DIAL_MAX = 224;
 const DIAL_MIN = 156;
 

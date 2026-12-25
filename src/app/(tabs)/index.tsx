@@ -186,7 +186,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
     setRefreshing(true);
     void triggerSelectHaptic(settings.hapticsEnabled);
     try {
-      showToast(t('Görevler bu cihazda', 'Tasks are on this device'));
+      showToast(t('Liste güncel', 'Your list is up to date'));
     } finally {
       setRefreshing(false);
     }
@@ -292,7 +292,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
                   <EmptyStateCard
                     variant="empty"
                     isActive={isActive}
-                    actionLabel={t('İlk Görevi Ekle', 'Add First Task')}
+                    actionLabel={t('İlk görevi ekle', 'Add first task')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       setEditingTodo(null);
@@ -303,7 +303,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
                   <EmptyStateCard
                     variant="search_empty"
                     isActive={isActive}
-                    actionLabel={t('Filtreyi Sıfırla', 'Reset Filters')}
+                    actionLabel={t('Filtreleri temizle', 'Clear filters')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       setQuery('');
@@ -317,7 +317,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
                   <EmptyStateCard
                     variant="all_done"
                     isActive={isActive}
-                    actionLabel={t('Yeni Görev Ekle', 'Add New Task')}
+                    actionLabel={t('Yeni görev ekle', 'Add new task')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       setEditingTodo(null);

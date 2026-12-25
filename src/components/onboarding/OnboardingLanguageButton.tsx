@@ -33,5 +33,5 @@ const styles = StyleSheet.create({
     minHeight: 44, minWidth: 50, paddingHorizontal: 7, flexDirection: 'row',
     alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderRadius: 11,
   },
-  code: { fontFamily: FONTS.monoSemiBold, fontSize: 11 },
+  code: { fontFamily: FONTS.monoSemiBold, fontSize: 12 },
 });

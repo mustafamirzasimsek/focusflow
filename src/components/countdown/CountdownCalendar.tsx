@@ -119,7 +119,7 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
         sink={0.012} backgroundColor={p.bgSecondary} pressedBackgroundColor={p.surfacePressed}
         style={[styles.summary, { borderColor: invalid ? p.danger : p.borderSubtle }]}>
         <Text style={[styles.summaryText, { color: p.ink }]}>{full.format(selectedDate)}</Text>
-        <Text style={[styles.toggle, { color: p.brand.primary }]}>{open ? t('Kapat', 'Close') : t('Değiştir', 'Change')}</Text>
+        <Text style={[styles.toggle, { color: p.text.primary }]}>{open ? t('Kapat', 'Close') : t('Değiştir', 'Change')}</Text>
         <DisclosureGlyph open={open} color={p.brand.primary} />
       </TactilePressable>
       <Collapsible open={open} style={styles.boardGap}><View testID="countdown-calendar" style={[styles.board, { backgroundColor: p.surface, borderColor: p.borderSubtle }]}>
@@ -192,7 +192,7 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
         <View style={[styles.shortcuts, { borderTopColor: p.divider }]}>
           {([0, 1] as const).map((days) => <TactilePressable key={days} accessibilityRole="button" disabled={disabled}
             onPress={() => chooseDate(dateShortcut(Date.now(), days))} backgroundColor={p.surface} pressedBackgroundColor={p.surfacePressed} style={styles.shortcut}>
-            <Text style={[styles.link, { color: p.brand.primary }]}>{days === 0 ? t('Bugün', 'Today') : t('Yarın', 'Tomorrow')}</Text>
+            <Text style={[styles.link, { color: p.text.primary }]}>{days === 0 ? t('Bugün', 'Today') : t('Yarın', 'Tomorrow')}</Text>
           </TactilePressable>)}
         </View>
       </View></Collapsible>
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   arrow: { width: 44, height: 44, borderWidth: 1, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontSize: 25, lineHeight: 29 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  week: { flex: 1, textAlign: 'center', paddingVertical: 7, fontFamily: FONTS.monoSemiBold, fontSize: 11 },
+  week: { flex: 1, textAlign: 'center', paddingVertical: 7, fontFamily: FONTS.monoSemiBold, fontSize: 12 },
   day: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   dayText: { fontSize: 14, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
   range: { textAlign: 'center', fontSize: 12, paddingVertical: 7, fontFamily: FONTS.mono },
