@@ -54,6 +54,10 @@ export async function preparePublicOffline(dir, mode) {
     scope + name,
     digest(await readFile(join(dir, name))),
   ]));
+  // The launch picture's own file stands beside the page and is named after what it holds.
+  const launchFiles = new Set(htmlFiles.flatMap(([, content]) =>
+    [...content.matchAll(/<script\b[^>]*\bsrc="\/focusflow\/(butino-launch-[0-9a-f]+\.js)"/g)].map(([, name]) => name)));
+  for (const name of launchFiles) entries.push([scope + name, digest(await readFile(join(dir, name)))]);
   const takeOver = 'butino-take-over:' + digest(JSON.stringify(entries)).slice(0, 24);
   // A file of its own, since the page's security policy runs no inline script.
   const installSource = `(() => {
