@@ -27,6 +27,8 @@ const HOST = '[data-testid="todo-list"]';
 /** Tamamlanan görev yerinden ayrılmadan önce damgası görünsün. */
 export const COMPLETE_HOLD_MS = 270;
 const MAX_STAGGERED_ROWS = 8;
+const FILTER_TRAVEL = 150;
+const FILTER_RISE = 34;
 const WAVE_ROWS = 10;
 const WAVE_MS = 460;
 const RETURN = springCss(MOTION_SPRINGS.cardHome);
@@ -87,6 +89,12 @@ export class ListMotion extends React.Component<ListMotionProps> {
     for (const { id, fromY } of plan.moved) {
       const row = rows.get(id);
       row?.getAnimations?.().forEach((animation) => animation.cancel());
+      // Süzgeçte listenin altından gelen satır bütün yolu kat etmez; yoksa ekran bir an boş kalır.
+      if (filtered && Math.abs(fromY) > FILTER_TRAVEL) {
+        row?.animate?.([{ opacity: 0, transform: `translateY(${Math.sign(fromY) * FILTER_RISE}px)` }, { opacity: 1, transform: 'none' }],
+          { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
+        continue;
+      }
       row?.animate?.([{ transform: `translateY(${fromY}px)` }, { transform: 'none' }],
         { duration: MOTION_DURATIONS.reorder, delay, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
     }
@@ -105,7 +113,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
     this.fadeOut(snapshot.ghosts, filtered ? MOTION_DURATIONS.instant : 120);
   }
 
-  /** Son açık görev de bitti: listeden yukarıdan aşağı tek bir dalga geçer. */
+  /** Son açık görev de bitti: satırlar yukarıdan aşağı, sırayla basılan tuşlar gibi bir kez içe göçer. */
   private celebrate(before: readonly TodoItem[]) {
     const { items, enabled } = this.props;
     if (Platform.OS !== 'web' || !enabled || before === items || items.length < 2) return;
@@ -114,7 +122,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
     items.slice(0, WAVE_ROWS).forEach((item, order) => {
       rows.get(item.id)?.animate?.([
         { transform: 'none', easing: MOTION_CURVES_CSS.enter },
-        { transform: 'translateY(-7px) scale(1.012)', offset: 0.38, easing: MOTION_CURVES_CSS.move },
+        { transform: 'scale(0.965)', offset: 0.32, easing: MOTION_CURVES_CSS.move },
         { transform: 'none' },
       ], { duration: WAVE_MS, delay: COMPLETE_HOLD_MS + MOTION_DURATIONS.reorder - 60 + order * 52, composite: 'add' });
     });
