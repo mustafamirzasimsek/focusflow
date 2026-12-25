@@ -50,7 +50,12 @@ const PERMISSION = `window.__permission='default';if('Notification' in window)Ob
 
 export default ({ scene, KEYS, day, task, running, sleep }) => {
   const START = 'Sayacı başlat', PAUSE = 'Sayacı duraklat', RESUME = 'Sayaca devam et', SKIP = 'Sonraki aşamaya geç', RESET = 'Sayacı sıfırla', SURE = 'Sıfırlamayı onayla', CLOSE = 'Şimdilik kapat';
-  const play = (name, options, run) => scene(name, { ...options, before: LOOK + (options.before ?? '') }, run);
+  /** The settings window scrolls inside itself: a row that is under its edge is on the page but cannot be pressed. It is brought to the middle first. */
+  const uncover = (label, exact) => `(()=>{const L=${JSON.stringify(label)},hit=(s)=>${exact ? 's===L' : 's.startsWith(L)'};const e=[...document.querySelectorAll('[role=dialog] [aria-label]')].find(e=>hit(e.getAttribute('aria-label'))&&!e.closest('[inert],[aria-hidden=true]'));if(!e)return false;const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(!r.width||t&&(e===t||e.contains(t)))return false;e.scrollIntoView({block:'center'});return true})()`;
+  const play = (name, options, run) => scene(name, { ...options, before: LOOK + (options.before ?? '') }, (p) => {
+    const tap = p.tap; p.tap = async (label, how = {}) => { if (await p.js(uncover(label, how.exact))) await sleep(160); return tap(label, how); };
+    return run(p);
+  });
   const see = (p, where = '') => p.js(`__seen(${JSON.stringify(where)})`);
   const timer = (p) => p.read(KEYS.timer, true);
   const find = (p, label, exact = false) => p.find(label, 0, exact).catch(() => null);
