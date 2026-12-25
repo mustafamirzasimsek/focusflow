@@ -69,14 +69,6 @@
           ],
           "enableRemoteNotifications": false
         }
-      ],
-      [
-        "expo-widgets",
-        {
-          "widgets": [],
-          "enablePushNotifications": false,
-          "frequentUpdates": false
-        }
       ]
     ]
   }

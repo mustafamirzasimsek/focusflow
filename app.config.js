@@ -19,7 +19,18 @@ module.exports = ({ config }) => {
   };
   const iosBundleIdentifier = nativeAppId('BUTINO_IOS_BUNDLE_ID', process.env.BUTINO_IOS_BUNDLE_ID, config.ios?.bundleIdentifier);
   const androidPackage = nativeAppId('BUTINO_ANDROID_PACKAGE', process.env.BUTINO_ANDROID_PACKAGE, config.android?.package);
-  if (iosBundleIdentifier) config = { ...config, ios: { ...config.ios, bundleIdentifier: iosBundleIdentifier } };
+  if (iosBundleIdentifier) {
+    config = {
+      ...config,
+      ios: { ...config.ios, bundleIdentifier: iosBundleIdentifier },
+      // The Lock Screen countdown lives in an extension whose own identifier comes from the app's.
+      // Without one the plugin fails, and Expo reads the plugins for a web export too.
+      plugins: [
+        ...(config.plugins ?? []),
+        ['expo-widgets', { widgets: [], enablePushNotifications: false, frequentUpdates: false }],
+      ],
+    };
+  }
   if (androidPackage) config = { ...config, android: { ...config.android, package: androidPackage } };
   const isGitHubPages = process.env.GITHUB_PAGES === 'true';
 
