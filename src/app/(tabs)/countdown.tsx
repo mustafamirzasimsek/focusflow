@@ -9,6 +9,7 @@ import { AppState, Platform, ScrollView, StyleSheet, Text, TextInput, View, useW
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckPixelIcon, ChronoHourglassIcon, ClosePixelIcon, EditPixelIcon, PlusPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
 import { CountdownCalendar, type DateSummaryRef } from '@/components/countdown/CountdownCalendar';
+import { attempt } from '@/utils/attempt';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { useCountdownAlerts } from '@/components/countdown/useCountdownAlerts';
@@ -199,7 +200,7 @@ export default function CountdownScreen({
   const [events, setEvents] = useState<CountdownEvent[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [attempt, setAttempt] = useState({ startOver: false });
+  const [opening, setOpening] = useState({ startOver: false });
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<'saved' | 'deleted' | null>(null);
   const titleField = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -232,7 +233,7 @@ export default function CountdownScreen({
   useEffect(() => {
     let alive = true;
     void Promise.all([
-      countdownList.open(attempt),
+      countdownList.open(opening),
       AsyncStorage.getItem(COUNTDOWN_EDITOR_KEY).then((raw) => ({ raw, ok: true }), () => ({ raw: null, ok: false })),
     ]).then(([stored, editor]) => {
       const decoded = stored ?? [];
@@ -250,7 +251,7 @@ export default function CountdownScreen({
       if (alive) { setLoaded(true); setLoadError(true); }
     });
     return () => { alive = false; };
-  }, [attempt]);
+  }, [opening]);
   useEffect(() => {
     if (Platform.OS !== 'web' || !loaded || loadError) return;
     const follow = (event: StorageEvent) => {
@@ -312,18 +313,16 @@ export default function CountdownScreen({
     if (busy.current) return;
     busy.current = true;
     setSaving(true);
-    try {
+    await attempt(async () => {
       await writer({ draft: null, is12h, period });
       setDraft(null);
       setDraftRestored(false);
       setError(null);
       setDraftWriteError(false);
-    } catch {
-      setError('storage');
-    } finally {
+    }, () => {
       busy.current = false;
       setSaving(false);
-    }
+    }, () => setError('storage'));
   };
   const changeFormat = (use12h: boolean) => {
     if (use12h === is12h || !draft) return;
@@ -339,7 +338,7 @@ export default function CountdownScreen({
     busy.current = true;
     setSaving(true);
     setError(null);
-    try {
+    await attempt(async () => {
       if (pending && draft) await writer({ draft, is12h, period, pending });
       // Another tab may have saved since this one opened the list.
       const elsewhere = await countdownList.changed();
@@ -353,12 +352,10 @@ export default function CountdownScreen({
         // If clearing fails, the pending item matches the newly saved event on next launch.
         await writer({ draft: null, is12h, period }).catch(() => {});
       }
-    } catch {
-      setError('storage');
-    } finally {
+    }, () => {
       busy.current = false;
       setSaving(false);
-    }
+    }, () => setError('storage'));
   };
   const save = () => {
     if (!draft) return;
@@ -448,9 +445,9 @@ export default function CountdownScreen({
         {!loaded ? <Text style={[styles.note, { color: p.inkMuted }]}>{t('Geri sayımlar açılıyor…', 'Loading countdowns…')}</Text>
           : loadError ? <View style={styles.state}>
             <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{t('Kayıtlar açılamadı. Var olan verilerine dokunulmadı.', 'Could not open countdowns. Your existing data was not changed.')}</Text>
-            <Action label={t('Tekrar dene', 'Try again')} primary onPress={() => setAttempt({ startOver: false })} />
+            <Action label={t('Tekrar dene', 'Try again')} primary onPress={() => setOpening({ startOver: false })} />
             <Text style={[styles.note, { color: p.inkMuted }]}>{t('Tekrar denemek işe yaramazsa boş bir listeyle başlayabilirsin. Eski kayıt cihazda ayrıca saklanır.', 'If trying again does not help, you can start with an empty list. The old record is kept on this device.')}</Text>
-            <Action label={t('Boş listeyle başla', 'Start with an empty list')} onPress={() => setAttempt({ startOver: true })} />
+            <Action label={t('Boş listeyle başla', 'Start with an empty list')} onPress={() => setOpening({ startOver: true })} />
           </View> : draft ? (
             <MotionReveal key={draft.id ?? 'new'} duration={180} travel={5} ultraRole="card" style={[styles.form, panel(p), material.card]}>
               <Text accessibilityRole="header" style={[styles.formTitle, { color: p.ink }]}>

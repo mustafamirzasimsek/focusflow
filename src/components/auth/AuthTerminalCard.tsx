@@ -1,3 +1,4 @@
+import { attempt } from '@/utils/attempt';
 import { NEW_ACCOUNT_REGISTRATION_ENABLED, REGISTRATION_PAUSED_TITLE, REGISTRATION_PAUSED_DETAIL } from '@/utils/registrationPolicy';
 import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '@/utils/passwordPolicy';
 import React, { type ComponentRef, useEffect, useRef, useState } from 'react';
@@ -94,7 +95,7 @@ export function AuthTerminalCard() {
     }
 
     setSubmitting(true);
-    try {
+    await attempt(async () => {
       if (mode === 'login') {
         const res = await signIn(trimmedEmail, password);
         if (!res.ok) {
@@ -121,9 +122,7 @@ export function AuthTerminalCard() {
           showToast(t('Hesap oluşturuldu', 'Account created'));
         }
       }
-    } finally {
-      setSubmitting(false);
-    }
+    }, () => setSubmitting(false));
   };
 
   return (

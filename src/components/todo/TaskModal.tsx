@@ -39,6 +39,7 @@ import {
   type TodoSubtask,
 } from '@/types/todo';
 import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
+import { attempt } from '@/utils/attempt';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
 export interface TaskPayload {
@@ -244,7 +245,7 @@ function TaskForm({
     let saved = false;
     let fromY: number | null = null;
     readFlightRect(titleInputRef.current as unknown as FlightNode | null, (rect) => { fromY = rect?.y ?? null; });
-    try {
+    await attempt(async () => {
       saved = await onSave({
         title: trimmed,
         note: note.trim() ? note.trim() : undefined,
@@ -253,16 +254,13 @@ function TaskForm({
         schedule,
         subtasks: finalSubtasks.length > 0 ? finalSubtasks : undefined,
       }, fromY);
-    } catch {
-      saved = false;
-    } finally {
+    }, () => {
       writing.current = false;
-      if (active.current) {
-        setSaving(false);
-        if (saved) onClose();
-        else setError('storage');
-      }
-    }
+      if (!active.current) return;
+      setSaving(false);
+      if (saved) onClose();
+      else setError('storage');
+    }, () => { saved = false; });
   };
 
   const titleBorderColor = error === 'title'

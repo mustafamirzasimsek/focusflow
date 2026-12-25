@@ -49,6 +49,7 @@ import {
 } from '@/theme/tokens';
 import { SHOW_SUBSCRIPTIONS, type SubscriptionTier } from '@/types/subscription';
 import { isProThemeMode, THEME_MODES, type ThemeMode } from '@/types/todo';
+import { attempt } from '@/utils/attempt';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
@@ -303,7 +304,7 @@ export function SettingsModal({
       return;
     }
 
-    try {
+    await attempt(async () => {
       // Throws while the task list is unreadable; that must end in the failure toast, not a crash.
       const json = await exportBackupJson();
       if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined') {
@@ -323,9 +324,7 @@ export function SettingsModal({
         });
       }
       showToast(t('Yedek oluşturuldu', 'Backup exported'));
-    } catch {
-      showToast(t('Yedek oluşturulamadı', 'Backup export failed'));
-    }
+    }, () => undefined, () => showToast(t('Yedek oluşturulamadı', 'Backup export failed')));
   };
 
   const hasCompleted = stats.completedCount > 0;

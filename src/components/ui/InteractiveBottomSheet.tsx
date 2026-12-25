@@ -45,6 +45,7 @@ import { sceneDepth } from '@/theme/sceneDepth';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, MIN_TOUCH_TARGET, RADIUS, SHEET_RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
+import { useStableCallback } from '@/utils/useStableCallback';
 
 const UPWARD_RUBBER_BAND = 0.25;
 const MAX_UPWARD_PULL = -40;
@@ -123,12 +124,7 @@ export function InteractiveBottomSheet({
     [isDismissing, lifecycleToken, passedThreshold]
   );
 
-  const finishGestureDismiss = useCallback(
-    (token: number) => {
-      finishCloseIfCurrent(token, true);
-    },
-    [finishCloseIfCurrent]
-  );
+  const finishGestureDismiss = useStableCallback((token: number) => finishCloseIfCurrent(token, true));
 
   const animateClosed = useCallback(
     (notifyParent: boolean) => {
@@ -278,8 +274,6 @@ export function InteractiveBottomSheet({
             passedThreshold.set(0);
           }
         })
-        // Gesture Handler invokes this after the drag, never during rendering.
-        // eslint-disable-next-line react-hooks/refs
         .onEnd((event) => {
           'worklet';
           if (isDismissing.get() === 1) return;

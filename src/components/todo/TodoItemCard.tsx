@@ -59,6 +59,7 @@ import { CATEGORY_MAP, PRIORITY_MAP, type TodoItem } from '@/types/todo';
 import { triggerImpactHaptic, triggerSelectHaptic } from '@/utils/haptics';
 import { getSubtaskProgress } from '@/utils/todoHelpers';
 import { resolveTodoSwipe } from '@/utils/todoSwipe';
+import { useStableCallback } from '@/utils/useStableCallback';
 
 /** Üstü çizili yazı ve onay işareti zaten "bitti" der; yazı okunur kalsın. */
 const DONE_OPACITY = 0.86;
@@ -186,7 +187,7 @@ export const TodoItemCard = memo(function TodoItemCard({
 
   // Kart kayarken satır ekrandan kalkarsa (süzgeç değişti gibi) silme yine de yapılır, bir kez.
   const pendingDelete = useRef<(() => void) | null>(null);
-  const commitSwipeDelete = useCallback(() => {
+  const commitSwipeDelete = useStableCallback(() => {
     pendingDelete.current = null;
     void onDelete(item.id).then((deleted) => {
       if (deleted) return;
@@ -194,7 +195,7 @@ export const TodoItemCard = memo(function TodoItemCard({
       settleDirection.set(0);
       translateX.set(reducedMotion ? 0 : withSpring(0, MOTION_SPRINGS.cardReturn));
     });
-  }, [isCommittingDelete, item.id, onDelete, reducedMotion, settleDirection, translateX]);
+  });
   useEffect(() => () => { pendingDelete.current?.(); }, []);
 
   // Düğmeyle silme, kaydırarak silmeyle aynı yoldan çıkar: kart sola kayar, altından "Sil" görünür.

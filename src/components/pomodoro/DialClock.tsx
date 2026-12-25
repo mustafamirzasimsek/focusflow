@@ -50,7 +50,7 @@ export function DialClock({ seconds, rewind, held, still, ghost, format, compact
     let frame = 0;
     let started: number | undefined;
     const tick = (now: number) => {
-      started ??= now;
+      if (started === undefined) started = now;
       const time = (now - started) / REWIND_MS;
       setRun((state) => ({ ...state, shown: time >= 1 ? null : Math.round(from + (to - from) * moveEase(time)) }));
       if (time < 1) frame = requestAnimationFrame(tick);

@@ -86,6 +86,7 @@ import {
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
+import { useStableCallback } from '@/utils/useStableCallback';
 import { createWinding } from '@/utils/winding';
 import {
   clampCustomMinutes,
@@ -286,7 +287,7 @@ export default function PomodoroScreen({
     dialAnchor(node);
   }, [dialAnchor]);
   const dialSeat = useSharedValue(1);
-  const findDial = useCallback((found: (spot: DialSpot | null) => void) => {
+  const findDial = useStableCallback((found: (spot: DialSpot | null) => void) => {
     if (!isFocusTabActive || instrumentMode !== 'pomodoro' || !dialNode.current) { found(null); return; }
     dialNode.current.measureInWindow((x, y, width, height) => {
       // Pencere açıkken ekran biraz geri çekilidir; kadranın, ekran yerine dönünce duracağı yer aranır.
@@ -299,7 +300,7 @@ export default function PomodoroScreen({
       const seen = width > 0 && spot.x > 0 && spot.x < windowWidth && spot.y > 0 && spot.y < windowHeight;
       found(seen ? spot : null);
     });
-  }, [dialSize, instrumentMode, isFocusTabActive, windowHeight, windowWidth]);
+  });
   // Kadran yoldayken yuvadaki rakamlar da görünmez; dönen dilimler yazının üstünden geçmez.
   const digitsIn = useSharedValue(1);
   const digitsStyle = useAnimatedStyle(() => ({ opacity: digitsIn.get() }));
@@ -582,7 +583,7 @@ export default function PomodoroScreen({
     turnedAt.current = now;
     if (inFive === 0) feel('detent', settings, minutes % 15 === 0 ? 1 : 0);
     else feel('tick', fast ? { ...settings, soundEnabled: false } : settings, inFive - 1);
-  }, [settings]);
+  }, [settings, winding]);
   const handleTurnStop = useCallback(() => feel('stop', settings), [settings]);
 
   const handleTurnEnd = (minutes: number) => {

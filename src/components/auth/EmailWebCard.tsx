@@ -1,3 +1,4 @@
+import { attempt } from '@/utils/attempt';
 import { NEW_ACCOUNT_REGISTRATION_ENABLED, REGISTRATION_PAUSED_TITLE, REGISTRATION_PAUSED_DETAIL } from '@/utils/registrationPolicy';
 import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '@/utils/passwordPolicy';
 import { useState } from 'react';
@@ -65,7 +66,7 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
       return;
     }
     setBusy(true);
-    try {
+    await attempt(async () => {
       if (recovery) {
         const res = await finishPasswordReset(password);
         if (res.passwordWasUpdated) {
@@ -95,11 +96,7 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
         if (!res.ok) warn(res.error ?? t('Giriş yapılamadı.', 'Could not sign in.'));
         else setPassword('');
       }
-    } catch {
-      warn(t('Bağlantıyı kontrol et ve tekrar dene.', 'Check your connection and try again.'));
-    } finally {
-      setBusy(false);
-    }
+    }, () => setBusy(false), () => warn(t('Bağlantıyı kontrol et ve tekrar dene.', 'Check your connection and try again.')));
   };
   const fieldStyle = [styles.field, { color: palette.ink, backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }];
   const emailLabel = t('E-posta adresi', 'Email address');
