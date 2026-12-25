@@ -499,7 +499,8 @@ export default function CountdownScreen({
           ) : active ? (
             <>
               <MotionReveal duration={180} travel={5} ultraRole="hero" style={[styles.hero, panel(p), material.card]}>
-                <MotionReveal key={active.id} duration={200} travel={6} style={styles.heroCopy}>
+                {/* Alttan seçilen sayaç yukarı çıkar, yerini bıraktığı kart aşağı iner; rakamlar yeni süreye döner. */}
+                <MotionReveal key={active.id} duration={420} travel={30} from={0.2} style={styles.heroCopy}>
                 <View style={styles.wrap}>
                   <View style={[styles.kindBadge, { backgroundColor: p.brand.primarySoft }]}>
                     <ChronoHourglassIcon size={15} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
@@ -562,7 +563,7 @@ export default function CountdownScreen({
               {ordered.length > 1 && <View style={styles.state}>
                 <Text style={[styles.kicker, { color: p.inkMuted }]}>{t('DİĞER GERİ SAYIMLAR', 'OTHER COUNTDOWNS')}</Text>
                 {ordered.filter((item) => item.id !== active.id).map((item) => (
-                  <MotionReveal key={item.id} duration={200} travel={6}>
+                  <MotionReveal key={item.id} duration={420} travel={-20} from={0.2}>
                   <TactilePressable {...ultraSurface(p.mode, 'row')} accessibilityRole="button" accessibilityLabel={item.title}
                     accessibilityHint={`${fmt(item.targetMs)} · ${item.targetMs <= sortTime ? t('Bitti', 'Ended') : t(...kindNames[item.kind])}`}
                     disabled={saving} onPress={() => {
