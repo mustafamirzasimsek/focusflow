@@ -27,6 +27,8 @@ const HOST = '[data-testid="todo-list"]';
 /** Tamamlanan görev yerinden ayrılmadan önce damgası görünsün. */
 export const COMPLETE_HOLD_MS = 270;
 const MAX_STAGGERED_ROWS = 8;
+const WAVE_ROWS = 10;
+const WAVE_MS = 460;
 const RETURN = springCss(MOTION_SPRINGS.cardHome);
 
 function readRows(): Map<string, HTMLElement> {
@@ -69,6 +71,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
   }
 
   componentDidUpdate(previous: ListMotionProps, _state: unknown, snapshot: Snapshot | null) {
+    this.celebrate(previous.items);
     if (!snapshot) return;
     const rows = readRows();
     const nextTops = new Map<string, number>();
@@ -100,6 +103,21 @@ export class ListMotion extends React.Component<ListMotionProps> {
       ], { duration: MOTION_DURATIONS.reveal, delay: 40 + delay + order * 26, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
     });
     this.fadeOut(snapshot.ghosts, filtered ? MOTION_DURATIONS.instant : 120);
+  }
+
+  /** Son açık görev de bitti: listeden yukarıdan aşağı tek bir dalga geçer. */
+  private celebrate(before: readonly TodoItem[]) {
+    const { items, enabled } = this.props;
+    if (Platform.OS !== 'web' || !enabled || before === items || items.length < 2) return;
+    if (!items.every((item) => item.completed) || items.length !== before.length || before.every((item) => item.completed)) return;
+    const rows = readRows();
+    items.slice(0, WAVE_ROWS).forEach((item, order) => {
+      rows.get(item.id)?.animate?.([
+        { transform: 'none', easing: MOTION_CURVES_CSS.enter },
+        { transform: 'translateY(-7px) scale(1.012)', offset: 0.38, easing: MOTION_CURVES_CSS.move },
+        { transform: 'none' },
+      ], { duration: WAVE_MS, delay: COMPLETE_HOLD_MS + MOTION_DURATIONS.reorder - 60 + order * 52, composite: 'add' });
+    });
   }
 
   /** Geri alınan görev gittiği yerden, yeni görev yazıldığı kutudan gelir. */

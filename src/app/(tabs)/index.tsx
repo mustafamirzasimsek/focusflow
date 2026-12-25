@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedScrollHandler,
+  useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -22,7 +23,7 @@ import { BevelButton } from '@/components/ui/BevelBox';
 import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
 import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
-import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
@@ -32,6 +33,17 @@ import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { filterTodos, sortTodos } from '@/utils/todoHelpers';
 
+
+/** Ekle tuşunun artısı: pencere açılırken çarpıya döner, pencere inerken geri gelir. */
+function PlusTurn({ open, color }: { open: boolean; color: string }) {
+  const { reducedMotion } = useMotionPreference();
+  const turn = useSharedValue(0);
+  useEffect(() => {
+    turn.set(withTiming(open && !reducedMotion ? 1 : 0, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.glide }));
+  }, [open, reducedMotion, turn]);
+  const spin = useAnimatedStyle(() => ({ transform: [{ rotateZ: `${135 * turn.get()}deg` }] }));
+  return <Animated.View style={spin}><PlusPixelIcon size={22} color={color} /></Animated.View>;
+}
 
 export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff }: {
   /** Odak ekranına uçan görev. */
@@ -343,7 +355,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
               style={material.float}
               contentStyle={styles.fabContent}
             >
-              <PlusPixelIcon size={22} color={palette.brand.onPrimary} />
+              <PlusTurn open={taskModalOpen && !editingTodo} color={palette.brand.onPrimary} />
             </BevelButton>
           </View> : null}
 

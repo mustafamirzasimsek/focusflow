@@ -11,6 +11,8 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import {
@@ -25,7 +27,7 @@ import { BevelButton } from '@/components/ui/BevelBox';
 import { RollingText } from '@/components/ui/RollingText';
 import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
-import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING } from '@/theme/tokens';
 import { getGreetingTr, type MemoryStats } from '@/utils/todoHelpers';
@@ -79,6 +81,35 @@ function DayProgressFill({ ratio, color, sheen, motionActive }: {
       <Animated.View pointerEvents="none" style={[styles.progressGlint, { backgroundColor: sheen }, glintStyle]} />
     </View>
   );
+}
+
+/** Biten görev maskotu yerinde hoplatır; son görev bitince iki kez hoplar. Boşta kıpırdamaz. */
+function MascotHop({ done, all, still, children }: { done: number; all: boolean; still: boolean; children: React.ReactNode }) {
+  const hop = useSharedValue(0);
+  const before = useRef(done);
+  useEffect(() => {
+    const finished = done > before.current;
+    before.current = done;
+    if (!finished || still) return;
+    const rise = (height: number) => withSequence(
+      withTiming(-0.35, { duration: 80, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }),
+      withTiming(height, { duration: 170, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }),
+      withTiming(0, { duration: 150, easing: MOTION_CURVES.exit, reduceMotion: ReduceMotion.Never }),
+      withTiming(-0.22, { duration: 60, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }),
+      withSpring(0, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }),
+    );
+    hop.set(all ? withSequence(withDelay(120, rise(1.25)), rise(0.8)) : withDelay(60, rise(1)));
+  }, [all, done, hop, still]);
+  const pose = useAnimatedStyle(() => {
+    const height = Math.max(0, hop.get());
+    const squash = Math.max(0, -hop.get());
+    return { transform: [
+      { translateY: -7 * height + 3 * squash },
+      { scaleX: 1 + 0.16 * squash - 0.04 * height }, { scaleY: 1 - 0.2 * squash + 0.05 * height },
+      { rotateZ: `${4 * height}deg` },
+    ] };
+  });
+  return <Animated.View pointerEvents="none" aria-hidden style={pose}>{children}</Animated.View>;
 }
 
 /**
@@ -247,9 +278,9 @@ export function ConsoleHeader({
                     borderColor: palette.borderSubtle },
                 ]}
               >
-                <View pointerEvents="none" aria-hidden>
+                <MascotHop done={stats.completedCount} all={allCompleted} still={!isActive || reducedMotion}>
                   <MascotAvatar id={mascotId} size={40} still={!isActive || reducedMotion} />
-                </View>
+                </MascotHop>
               </Pressable>
               {/* Dar sütunda ad düğmelerin altına girmez; maskot yeter. */}
               {narrow && width < 740 ? null : <View style={styles.brandTextWrap}>

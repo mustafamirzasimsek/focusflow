@@ -83,6 +83,7 @@ import {
 } from '@/utils/todoHelpers';
 import { createTodoWriteQueue, createUndoLog } from '@/utils/todoWriteQueue';
 import { generateUuid } from '@/utils/uuid';
+import { TOAST_MS } from '@/utils/toastLayout';
 
 interface TaskPayload {
   title: string;
@@ -441,14 +442,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setToast({ id: Date.now(), message: pending });
-    toastTimerRef.current = setTimeout(advanceToast, 3200);
+    toastTimerRef.current = setTimeout(advanceToast, TOAST_MS);
   }, [undoLog]);
 
   const showToast = useCallback((message: string, canUndo = false) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     if (!canUndo) undoLog.clear(); // Its button is gone from the screen.
     setToast({ id: Date.now(), message, canUndo });
-    toastTimerRef.current = setTimeout(finishToast, 3200);
+    toastTimerRef.current = setTimeout(finishToast, TOAST_MS);
   }, [finishToast, undoLog]);
 
   const showPassiveToast = useCallback((message: string) => {

@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { rollDirection, toRollingSlots } from '@/utils/rollingText';
 
-function Glyph({ char, direction, lineHeight, height, style, still, ghost }: {
+/** Basamaklar bir arada değil, birler basamağından başlayarak art arda döner. */
+const CARRY_MS = 26;
+
+function Glyph({ char, order, direction, lineHeight, height, style, still, ghost }: {
   char: string;
+  /** Sağdan kaçıncı basamak. */
+  order: number;
   direction: 1 | -1;
   lineHeight: number;
   height: number;
@@ -20,10 +25,10 @@ function Glyph({ char, direction, lineHeight, height, style, still, ghost }: {
   // Tamamlanan son dönüş. Yeni karakter geldiği anda ilerleme kendiliğinden sıfırdan başlar.
   const settled = useSharedValue(turn);
   useEffect(() => {
-    settled.set(still ? turn : withTiming(turn, {
+    settled.set(still ? turn : withDelay(Math.min(4, order) * CARRY_MS, withTiming(turn, {
       duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
-    }));
-  }, [settled, still, turn]);
+    })));
+  }, [order, settled, still, turn]);
 
   const incoming = useAnimatedStyle(() => {
     const left = still ? 0 : Math.max(0, Math.min(1, turn - settled.get()));
@@ -80,7 +85,7 @@ export function RollingText({ value, height, textStyle, style, still = false, si
     <View {...(silent ? { importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true } : { accessible: true, accessibilityLabel: value, ...(Platform.OS === 'web' ? { role: 'img' as const } : {}) })}
       testID={testID} style={[styles.row, style]}>
       {toRollingSlots(value).map((slot) => (
-        <Glyph key={slot.key} char={slot.char} direction={track.direction}
+        <Glyph key={slot.key} char={slot.char} order={slot.key} direction={track.direction}
           lineHeight={height} height={height * fontScale} style={textStyle}
           still={still || reducedMotion} ghost={ghost} />
       ))}

@@ -1,3 +1,6 @@
+/** Bildirimin, yanında "Geri al" varken de ekranda kaldığı süre. */
+export const TOAST_MS = 3200;
+
 /**
  * At narrow widths actionable notices sit above the add button, not beside it.
  * `deck`: height of pinned controls at the bottom of the screen; a notice never covers Start.

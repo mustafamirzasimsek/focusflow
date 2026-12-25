@@ -21,7 +21,7 @@ import {
   useMotionPreference,
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { getToastLayout } from '@/utils/toastLayout';
+import { getToastLayout, TOAST_MS } from '@/utils/toastLayout';
 import { playNativeUiTap } from '@/utils/soundEffects';
 import { FONTS, MIN_TOUCH_TARGET, RADIUS, THEME_SHADOWS } from '@/theme/tokens';
 
@@ -42,6 +42,14 @@ export interface SaveToastProps {
 
 const TOAST_DISMISS_DISTANCE = Math.round(GESTURE_THRESHOLDS.swipeDistance * 0.5);
 const TOAST_DISMISS_TRAVEL = 112;
+
+/** Geri almak için kalan süre. Tarayıcıda da yerelde de betikten ayrı çizilir. */
+const TIME_LEFT = {
+  animationName: { from: { transform: [{ scaleX: 1 }] }, to: { transform: [{ scaleX: 0 }] } },
+  animationDuration: TOAST_MS,
+  animationTimingFunction: 'linear',
+  animationFillMode: 'forwards',
+} as const;
 
 export function SaveToast({
   toast,
@@ -278,6 +286,11 @@ export function SaveToast({
               style={[styles.dragPip, { backgroundColor: palette.inkSubtle }]}
             />
 
+            {hasUndo && !reducedMotion ? (
+              <Animated.View key={displayedToast.id} testID="undo-time" pointerEvents="none" aria-hidden
+                style={[styles.timeLeft, { backgroundColor: palette.brand.primary }, TIME_LEFT]} />
+            ) : null}
+
             <View style={[styles.left, stacked && styles.leftStacked]}>
               <MemoryCardIcon size={16} color={palette.brand.primary} />
               <Text
@@ -358,6 +371,7 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     opacity: 0.4,
   },
+  timeLeft: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, opacity: 0.6, transformOrigin: 'left' },
   left: {
     flexDirection: 'row',
     alignItems: 'center',
