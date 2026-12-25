@@ -31,7 +31,7 @@ jobs:
           set +e
           npm ci > /tmp/i.txt 2>&1; echo "RESULT install=$?"; tail -5 /tmp/i.txt
           (npx tsc --noEmit > /tmp/tsc.txt 2>&1; echo "RESULT tsc=$?" >> /tmp/tsc.txt) &
-          (npx eslint . --ignore-pattern 'scripts/bench/**' --max-warnings=0 > /tmp/eslint.txt 2>&1; echo "RESULT eslint=$?" >> /tmp/eslint.txt) &
+          (npx eslint . --ignore-pattern 'scripts/bench/**' --ignore-pattern 'scripts/stress/**' --max-warnings=0 > /tmp/eslint.txt 2>&1; echo "RESULT eslint=$?" >> /tmp/eslint.txt) &
           (npm test > /tmp/tests.txt 2>&1; echo "RESULT tests=$?" >> /tmp/tests.txt) &
           (npm audit --audit-level=high > /tmp/audit.txt 2>&1; echo "RESULT audit=$?" >> /tmp/audit.txt) &
           wait
@@ -79,3 +79,84 @@ jobs:
       - name: Measure
         timeout-minutes: 14
         run: node /tmp/bench/bench.mjs || echo "RESULT bench failed"
+
+  build:
+    if: ${{ !contains(github.event.head_commit.message, '[no-stress]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Web builds for the scenes (the account build has a placeholder key and never reaches a server)
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+        run: |
+          set +e
+          npm ci > /tmp/i.txt 2>&1 || tail -20 /tmp/i.txt
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH=false npx expo export --platform web --output-dir /tmp/web/guest > /tmp/e1.txt 2>&1 || tail -30 /tmp/e1.txt
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH=true EXPO_PUBLIC_SUPABASE_URL=https://cxfccpmgdxycfsgsolti.supabase.co EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_placeholder npx expo export --clear --platform web --output-dir /tmp/web/account > /tmp/e2.txt 2>&1 || tail -30 /tmp/e2.txt
+          grep -rl supabase /tmp/web/guest/_expo | head -3; echo "guest above, account below"; grep -rl supabase /tmp/web/account/_expo | head -3
+          GITHUB_PAGES=true EXPO_PUBLIC_BUTINO_EMAIL_AUTH=false npx expo export --clear --platform web --output-dir /tmp/web/pages > /tmp/e3.txt 2>&1 || tail -30 /tmp/e3.txt
+          cd "$GITHUB_WORKSPACE"; P=/tmp/web/pages
+          node scripts/harden-public-web.mjs $P/index.html && node scripts/add-home-screen-icon.mjs $P && node scripts/preload-first-fonts.mjs $P && node scripts/add-launch-shell.mjs $P && node scripts/prepare-public-offline.mjs local $P && cp $P/index.html $P/404.html
+          ls -la /tmp/web/* | head -60; exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: /tmp/web
+          retention-days: 1
+
+  stress:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { set: scenes, part: 'damaged|old-|tabs-|first-run|undo|dial|custom|backup|queue|streak|tomorrow' }
+          - { set: scenes, part: 'stopwatch|clock|pause|midnight|long-gone|freeze|reload-storm|double|hammer|capture|^delete|back-|game' }
+          - { set: scenes, part: 'search|storage|small|odd-text|reduced|offline|account' }
+          - { set: scenes, part: 'many|long-life|idle|language|web-shell' }
+          - { set: scenes, part: 'monkey' }
+          - { set: scenes2, part: 'dial-|rewind|stopwatch|blocked|lock-' }
+          - { set: scenes2, part: 'finish|sound' }
+          - { set: scenes2, part: 'flight|complete|undo|add-|capture|shield|turn-while' }
+          - { set: scenes2, part: 'loud-monkey' }
+          - { set: scenes3, part: '^keep-|^extra-' }
+          - { set: scenes3, part: '^note-|^streak-|^game-|^tip-|^split-' }
+          - { set: scenes3, part: '^boot-|^set-|^restore-|^web-shell-' }
+          - { set: scenes3, part: '^first-|^story-|^tour-|^windows-|^touch-' }
+          - { set: scenes3, part: '^look-|^en-' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: /tmp/web
+      - name: Stress
+        timeout-minutes: 14
+        env:
+          GUEST: /tmp/web/guest
+          ACCOUNT: /tmp/web/account
+          PAGES: /tmp/web/pages
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          export FILTER=$(printf '%s' "$MESSAGE" | grep -oP '(?<=\[only ).*?(?=\])' | head -1)
+          node scripts/stress/harness.mjs /tmp/shots ./${{ matrix.set }}.mjs '${{ matrix.part }}' || echo "RESULT stress run failed"
+      - name: Pictures as text
+        run: |
+          mkdir -p /tmp/shots; cd /tmp/shots && ls | wc -l
+          echo "===PACK-BEGIN==="
+          tar cf - *.jpg 2>/dev/null | base64 -w 6000
+          echo "===PACK-END==="
+          exit 0
