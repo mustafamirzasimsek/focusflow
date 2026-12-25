@@ -3,13 +3,15 @@ import { MOTION_CURVES_CSS, MOTION_DURATIONS } from '@/theme/motion';
 
 /*
  * Düzenlenen görevin başlığı satırdan kalkar, açılan pencerede yazı kutusuna oturur; pencere kapanınca satırına
- * döner. Aynı yazı iki yerde birden görünmez. Hareketi tarayıcı çizer, pencere kurulurken takılmaz.
+ * döner. Yolda küçük bir etiket gibi durur: arkası doludur, üstünden geçtiği yazıyla karışmaz. Hareketi tarayıcı çizer, pencere kurulurken takılmaz.
  * Yerel uygulamada ve uygun olmayan durumda (iki satırlık başlık, ekran dışındaki satır) pencere eskisi gibi açılır.
  */
 
 interface Place { x: number; middle: number; size: number }
 
-let lifted: { id: string; words: HTMLElement; from: Place; look: Partial<CSSStyleDeclaration>; height: number } | null = null;
+interface Look { text: Partial<CSSStyleDeclaration>; /** Etiketin dolgusu: kalktığı ve oturduğu yüzeyin rengi. */ plate: string }
+
+let lifted: { id: string; words: HTMLElement; from: Place; look: Look; height: number } | null = null;
 let flying: { ghost: HTMLElement; end: () => void } | null = null;
 
 /** Satırda başlığı taşıyan en içteki kutu. */
@@ -20,6 +22,19 @@ function wordsOf(id: string, title: string): HTMLElement | null {
   }
   return null;
 }
+
+/** Yazının altındaki ilk dolu yüzey. Cam yarı saydamdır; etiket onun rengini dolu taşır. */
+function plateUnder(node: HTMLElement): string {
+  for (let box: HTMLElement | null = node; box; box = box.parentElement) {
+    const parts = getComputedStyle(box).backgroundColor.match(/[\d.]+/g);
+    if (parts && Number(parts[3] ?? 1) > 0.5) return `rgb(${parts.slice(0, 3).join(', ')})`;
+  }
+  return getComputedStyle(document.body).backgroundColor;
+}
+
+/** Etiketin yazının dışına taşan payı. */
+const PAD_X = 9;
+const PAD_Y = 5;
 
 /** Arkadaki ekran pencere açıkken biraz küçüktür; satırın asıl yeri buna göre bulunur. */
 function placeInRow(words: HTMLElement): Place | null {
@@ -46,14 +61,24 @@ function placeInField(field: HTMLElement): Place {
   return { x: x + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth), middle: y + field.offsetHeight / 2, size: parseFloat(style.fontSize) };
 }
 
-function fly(title: string, look: Partial<CSSStyleDeclaration>, height: number, from: Place, to: Place, landed: () => void) {
+function fly(title: string, look: Look, height: number, from: Place, to: Place, landing: string, landed: () => void) {
   flying?.end();
   const ghost = document.createElement('span');
   ghost.textContent = title;
   ghost.setAttribute('aria-hidden', 'true');
-  Object.assign(ghost.style, look, {
+  Object.assign(ghost.style, look.text, {
     position: 'fixed', left: '0', top: '0', zIndex: '10001', whiteSpace: 'pre', pointerEvents: 'none',
     lineHeight: `${height}px`, transformOrigin: '0 50%', willChange: 'transform',
+  });
+  // İki plaka: kalktığı kartın rengi, yolun sonunda oturduğu yüzeyin rengine döner.
+  const plates = [look.plate, landing].map((color) => {
+    const plate = document.createElement('span');
+    Object.assign(plate.style, {
+      position: 'absolute', zIndex: '-1', left: `-${PAD_X}px`, right: `-${PAD_X}px`, top: `-${PAD_Y}px`, bottom: `-${PAD_Y}px`,
+      borderRadius: '8px', background: color,
+    });
+    ghost.appendChild(plate);
+    return plate;
   });
   const at = (place: Place) => `translate(${place.x}px, ${place.middle - height / 2}px) scale(${place.size / from.size})`;
   document.body.appendChild(ghost);
@@ -64,8 +89,11 @@ function fly(title: string, look: Partial<CSSStyleDeclaration>, height: number, 
     ghost.remove();
   };
   flying = { ghost, end };
-  const flight = ghost.animate([{ transform: at(from) }, { transform: at(to) }],
-    { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES_CSS.glide, fill: 'both' });
+  const timing = { duration: MOTION_DURATIONS.reorder, fill: 'both' as const };
+  const lift = '0 8px 18px rgba(12, 16, 24, 0.22)';
+  plates[0].animate([{ boxShadow: '0 0 0 rgba(12, 16, 24, 0)' }, { boxShadow: lift, offset: 0.25 }, { boxShadow: lift, offset: 0.55 }, { boxShadow: '0 0 0 rgba(12, 16, 24, 0)' }], timing);
+  plates[1].animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 0.75 }, { opacity: 1 }], timing);
+  const flight = ghost.animate([{ transform: at(from) }, { transform: at(to) }], { ...timing, easing: MOTION_CURVES_CSS.glide });
   flight.onfinish = flight.oncancel = end;
 }
 
@@ -79,7 +107,8 @@ export function liftTitle(id: string, title: string): void {
   const from = words && placeInRow(words);
   if (!words || !from) return;
   const { fontFamily, fontWeight, letterSpacing, color } = getComputedStyle(words);
-  lifted = { id, words, from, height: words.getClientRects()[0].height, look: { fontFamily, fontWeight, letterSpacing, color, fontSize: `${from.size}px` } };
+  lifted = { id, words, from, height: words.getClientRects()[0].height, 
+    look: { text: { fontFamily, fontWeight, letterSpacing, color, fontSize: `${from.size}px` }, plate: plateUnder(words) } };
 }
 
 /** Pencere kuruldu: başlık yazı kutusuna gider. */
@@ -92,7 +121,7 @@ export function seatTitle(field: unknown): void {
   if (words.getBoundingClientRect().width * (to.size / from.size) > field.clientWidth) { lifted = null; return; }
   words.style.visibility = 'hidden';
   veil(field, true);
-  fly(title, look, height, from, to, () => veil(field, false));
+  fly(title, look, height, from, to, plateUnder(field), () => veil(field, false));
 }
 
 /** Pencere çekilmeye başladı: başlık satırına döner. Kaydedilen yeni başlık da aynı yoldan gider. */
@@ -109,7 +138,8 @@ export function returnTitle(field: unknown, title: string): void {
   const from = { x: box.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth), middle: box.top + box.height / 2, size: parseFloat(style.fontSize) };
   words.style.visibility = 'hidden';
   veil(field, true);
-  fly(words.textContent ?? title, { ...look, fontSize: `${from.size}px` }, height * (from.size / to.size), from, to, () => { words.style.visibility = ''; });
+  fly(words.textContent ?? title, { text: { ...look.text, fontSize: `${from.size}px` }, plate: plateUnder(field) }, height * (from.size / to.size), from, to,
+    plateUnder(words), () => { words.style.visibility = ''; });
 }
 
 /** Pencere parmakla indirildi: satır yeniden görünür. Satırına dönmekte olan başlığa dokunmaz. */
