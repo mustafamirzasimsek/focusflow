@@ -315,8 +315,8 @@ export function ConsoleHeader({
                       ]}
                     >
                       {allCompleted
-                        ? t('Tümü tamamlandı', 'All completed')
-                        : t('Gün temiz', 'Clear day')}
+                        ? t('Tümü tamam', 'All done')
+                        : t('Görev yok', 'No tasks')}
                     </Text>
                   )}
                 </View>
@@ -356,7 +356,7 @@ export function ConsoleHeader({
               </BevelButton>
               <BevelButton
                 tourAnchor="settings"
-                accessibilityLabel={t('Sistem ayarları', 'Settings')}
+                accessibilityLabel={t('Ayarlar', 'Settings')}
                 backgroundColor={palette.surfaceSecondary}
                 pressedBackgroundColor={palette.surfaceInteractive}
                 onPress={onOpenSettings}

@@ -219,14 +219,14 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
       ? t('Eşitleniyor', 'Syncing')
       : syncStatus === 'error'
       ? t('Hata', 'Error')
-      : t('Yerel', 'Local');
+      : t('Cihazda', 'On device');
 
   const recordedMinutes = sumRecentFocusMinutes(focusHistory, new Date());
   const statRows: [StatCardSpec, StatCardSpec][] = [
     [
       {
         id: 'active',
-        label: t('Aktif Görev', 'Active Tasks'),
+        label: t('Aktif görev', 'Active tasks'),
         numberText: String(stats.activeCount),
         dotColor: palette.brand.primary,
         accessibilityLabel: t(
@@ -248,7 +248,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
     [
       {
         id: 'today',
-        label: t('Bugün Odak', 'Focus Today'),
+        label: t('Bugünkü odak', 'Focus today'),
         numberText: String(dailyStats.completedSessions),
         unitText: t('tur', 'done'),
         dotColor: palette.warning,
@@ -259,7 +259,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
       },
       {
         id: 'total',
-        label: t('Son 14 Gün', 'Last 14 Days'),
+        label: t('Son 14 gün', 'Last 14 days'),
         numberText: String(recordedMinutes),
         unitText: t('dk', 'min'),
         dotColor: palette.violet,
@@ -536,7 +536,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
             </BevelButton>
 
             <BevelButton
-              accessibilityLabel={t('Sistem ayarları', 'Settings')}
+              accessibilityLabel={t('Ayarlar', 'Settings')}
               backgroundColor={palette.surface}
               pressedBackgroundColor={palette.surfaceInteractive}
               onPress={openSettings}
@@ -675,7 +675,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' },
                       ]}
                     >
-                      {displayName || t('Butino Kullanıcısı', 'Butino User')}
+                      {displayName || t('Butino kullanıcısı', 'Butino user')}
                     </Text>
                     <Text
                       numberOfLines={stackIdentity ? 2 : 1}
@@ -816,7 +816,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         onBlur={() =>
                           setFocusedField((prev) => (prev === 'displayName' ? null : prev))
                         }
-                        placeholder={t('Adınız', 'Your name')}
+                        placeholder={t('Adın', 'Your name')}
                         placeholderTextColor={palette.inkSubtle}
                         maxLength={40}
                         style={[
@@ -835,7 +835,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                       ]}
                     >
-                      {t('Etiket', 'Handle')}
+                      {t('Kullanıcı adı', 'Username')}
                     </Text>
                     <View
                       style={[
@@ -851,7 +851,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                       ]}
                     >
                       <TextInput
-                        accessibilityLabel={t('Kullanıcı etiketi', 'Username')}
+                        accessibilityLabel={t('Kullanıcı adı', 'Username')}
                         value={username}
                         onChangeText={(val) => {
                           setDraftUsername(val.replace(/\s+/g, '').toLowerCase());
@@ -886,7 +886,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                           { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                         ]}
                       >
-                        {t('Günlük Hedef', 'Daily Goal')}
+                        {t('Günlük hedef', 'Daily goal')}
                       </Text>
                       {goalReached ? (
                         <View
@@ -1100,7 +1100,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700' },
                       ]}
                     >
-                      {saving ? t('Kaydediliyor...', 'Saving...') : t('Değişiklikleri Kaydet', 'Save Changes')}
+                      {saving ? t('Kaydediliyor…', 'Saving…') : t('Değişiklikleri kaydet', 'Save changes')}
                     </Text>
                   </BevelButton>
                 ) : null}
@@ -1126,7 +1126,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                       { color: palette.text.danger, fontFamily: FONTS.uiBold, fontWeight: '700' },
                     ]}
                   >
-                    {t('Çıkış Yap', 'Sign Out')}
+                    {t('Çıkış yap', 'Sign out')}
                   </Text>
                 </BevelButton>
               </View>

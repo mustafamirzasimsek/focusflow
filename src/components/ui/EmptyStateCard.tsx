@@ -37,49 +37,46 @@ const VARIANT_CONTENT: Record<
   tr: {
     all_done: {
       scene: 'breaks',
-      eyebrow: 'ZİHNİN TEMİZ',
-      title: 'Bugünkü tüm görevler tamamlandı.',
-      description:
-        'Zihnin temiz. Kısa bir mola verebilir ya da yarın için sakin bir adım ekleyebilirsin.',
+      eyebrow: 'HEPSİ TAMAM',
+      title: 'Açık görevin kalmadı.',
+      description: 'İstersen biraz dinlen ya da yarın için bir görev ekle.',
       mascotLabel: 'Buti maskotu dinlenerek günün tamamlanmasını kutluyor',
     },
     empty: {
       scene: 'welcome',
-      eyebrow: 'SADE BAŞLANGIÇ',
-      title: 'İlk görevini ekleyerek gününü sadeleştir.',
-      description: 'Önemli adımlarını tek bir yerde topla, gerisini zihninden bırak.',
+      eyebrow: 'BAŞLANGIÇ',
+      title: 'İlk görevini ekle.',
+      description: 'Yapacağın işi yaz. Bitince kutusuna dokun.',
       mascotLabel: 'Buti maskotu ilk görevini eklemen için seni karşılıyor',
     },
     search_empty: {
       scene: 'tasks',
       eyebrow: 'SONUÇ YOK',
-      title: 'Bu aramayla eşleşen görev yok.',
-      description:
-        'Farklı bir kelime deneyebilir ya da filtreleri temizleyerek tüm listeyi görebilirsin.',
+      title: 'Buna uyan görev yok.',
+      description: 'Başka bir kelime dene ya da filtreleri temizle.',
       mascotLabel: 'Buti maskotu arama sonucunun boş olduğunu gösteriyor',
     },
   },
   en: {
     all_done: {
       scene: 'breaks',
-      eyebrow: 'CLEAR MIND',
-      title: "All of today's tasks are done.",
-      description:
-        'Your mind is clear. Take a short break or calmly plan one step for tomorrow.',
+      eyebrow: 'ALL DONE',
+      title: 'No open tasks left.',
+      description: 'Take a rest, or add a task for tomorrow.',
       mascotLabel: 'Buti mascot relaxing to celebrate completing your day',
     },
     empty: {
       scene: 'welcome',
-      eyebrow: 'CLEAN START',
-      title: 'Simplify your day by adding your first task.',
-      description: 'Capture your key steps in one place and clear your headspace.',
+      eyebrow: 'START HERE',
+      title: 'Add your first task.',
+      description: 'Write down what you need to do. Tap its box when it’s done.',
       mascotLabel: 'Buti mascot welcoming you to add your first task',
     },
     search_empty: {
       scene: 'tasks',
       eyebrow: 'NO MATCHES',
-      title: 'No tasks match this filter.',
-      description: 'Try a different keyword or reset your filters to view the full list.',
+      title: 'No tasks match.',
+      description: 'Try another word or clear the filters.',
       mascotLabel: 'Buti mascot showing there are no matching tasks',
     },
   },
@@ -101,8 +98,6 @@ export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel
   return (
     <View>
       <View
-        accessible
-        accessibilityLabel={`${content.title} ${content.description}`}
         style={[
           styles.card,
           material.card,
@@ -127,7 +122,8 @@ export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel
           <MascotAvatar id={mascotId} scene={content.scene} size={86} pose={pose} />
         </View>
 
-        <View style={styles.copyStack}>
+        {/* Yazılar tek durakta okunur. Kart bütün olsaydı ekran okuyucu altındaki düğmeye ulaşamazdı. */}
+        <View accessible style={styles.copyStack}>
           <Text
             style={[
               styles.eyebrow,

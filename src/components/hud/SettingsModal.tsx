@@ -243,22 +243,22 @@ export function SettingsModal({
   const toggleItems = [
     {
       id: 'crt',
-      title: t('Ekran Dokusu', 'Screen Texture'),
-      description: t('Her temanın sayaç ekranına kendi ince dokusu', 'A fine texture of its own on each theme’s timer'),
+      title: t('Ekran dokusu', 'Screen texture'),
+      description: t('Sayaç ekranında temaya özel ince doku', 'A fine texture on the timer, different in each theme'),
       enabled: settings.crtEnabled,
       onPress: toggleCrt,
     },
     {
       id: 'haptics',
-      title: t('Titreşim', 'Haptics'),
-      description: t('Dokunsal tuş geri bildirimi', 'Tactile hardware feedback'),
+      title: t('Titreşim', 'Vibration'),
+      description: t('Dokununca hafif titreşim', 'A light buzz when you tap'),
       enabled: settings.hapticsEnabled,
       onPress: toggleHaptics,
     },
     {
       id: 'sound',
-      title: t('Ses Efektleri', 'Sound Effects'),
-      description: t('Görev ve süre bitişlerinde kısa sesler', 'Short sounds when tasks and timers finish'),
+      title: t('Ses efektleri', 'Sound effects'),
+      description: t('Tuşlarda, görevlerde ve süre bitince kısa sesler', 'Short sounds for keys, tasks and timers'),
       enabled: settings.soundEnabled,
       onPress: toggleSound,
     },
@@ -321,13 +321,13 @@ export function SettingsModal({
         URL.revokeObjectURL(url);
       } else {
         await Share.share({
-          title: t('Butino Veri Yedeği', 'Butino Data Backup'),
+          title: t('Butino yedeği', 'Butino backup'),
           message: json,
         });
       }
-      showToast(t('Yedek oluşturuldu', 'Backup exported'));
+      showToast(t('Yedek oluşturuldu', 'Backup created'));
     } catch {
-      showToast(t('Yedek oluşturulamadı', 'Backup export failed'));
+      showToast(t('Yedek oluşturulamadı. Tekrar dene.', 'Could not create the backup. Try again.'));
     }
   };
 
@@ -614,8 +614,8 @@ export function SettingsModal({
                       {t('Demo arayüz', 'Demo interface')}
                     </Text>
                     <Text style={[styles.toggleDesc, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                      {t('Deneysel optik cam. Kararsız çalışabilir ve performansı düşürebilir; kapatınca ya da sayfayı yenileyince normal arayüz geri gelir.',
-                        'Experimental optical glass. It may be unstable and slow things down; switch it off or reload to return to the normal interface.')}
+                      {t('Deneme aşamasında bir cam görünüm. Takılabilir ya da yavaşlatabilir. Kapatınca veya sayfayı yenileyince normal görünüm gelir.',
+                        'A glass look we are still trying out. It may stutter or slow things down. Switch it off or reload to go back.')}
                     </Text>
                     <Pressable
                       testID="optical-demo-toggle"
@@ -657,7 +657,7 @@ export function SettingsModal({
                           { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                         ]}
                       >
-                        {t('Uygulama Dili', 'App Language')}
+                        {t('Uygulama dili', 'App language')}
                       </Text>
                       <Text
                         style={[
@@ -665,7 +665,7 @@ export function SettingsModal({
                           { color: palette.inkMuted, fontFamily: FONTS.ui },
                         ]}
                       >
-                        {t('Türkçe veya English anında geçiş', 'Switch between English and Turkish')}
+                        {t('Türkçe ya da English. Hemen değişir.', 'English or Türkçe. Changes right away.')}
                       </Text>
                     </View>
 
@@ -821,7 +821,7 @@ export function SettingsModal({
                 >
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={t('Verileri JSON olarak yedekle', 'Export data as JSON')}
+                    accessibilityLabel={t('Verilerini yedekle', 'Back up your data')}
                     onPress={() => void handleExportBackup()}
                     style={({ pressed }) => [
                       styles.toggleRow,
@@ -835,7 +835,7 @@ export function SettingsModal({
                           { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                         ]}
                       >
-                        {t('Verileri Yedekle (JSON)', 'Backup Data (JSON)')}
+                        {t('Verilerini yedekle', 'Back up your data')}
                       </Text>
                       <Text
                         style={[
@@ -844,8 +844,8 @@ export function SettingsModal({
                         ]}
                       >
                         {t(
-                          'Görevler, geri sayımlar, odak geçmişi ve oturum günlüğü',
-                          'Tasks, countdowns, focus history, and session log'
+                          'Görevlerin, geri sayımların ve odak geçmişin tek dosyada',
+                          'Your tasks, countdowns and focus history in one file'
                         )}
                       </Text>
                     </View>
@@ -866,7 +866,7 @@ export function SettingsModal({
                             { color: palette.text.primary, fontFamily: FONTS.monoSemiBold },
                           ]}
                         >
-                          {t('DIŞA AKTAR', 'EXPORT')}
+                          {t('JSON', 'JSON')}
                         </Text>
                       </View>
                     ) : (
@@ -921,7 +921,7 @@ export function SettingsModal({
                   >
                     {clearFailed ? (
                       <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: palette.text.danger, fontFamily: FONTS.ui }}>
-                        {t('Temizleme kaydedilemedi. Görevler değişmedi.', 'Could not save this change. Tasks were not modified.')}
+                        {t('Görevler temizlenemedi. Hiçbir şey silinmedi.', 'Could not clear the tasks. Nothing was deleted.')}
                       </Text>
                     ) : null}
                     <Text
@@ -941,7 +941,7 @@ export function SettingsModal({
                     <View style={[styles.confirmClearActions, stackSettings && styles.stackedRow]}>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={t('Temizlemeyi iptal et', 'Cancel clear')}
+                        accessibilityLabel={t('Vazgeç', 'Cancel')}
                         onPress={() => {
                           void triggerSelectHaptic(settings.hapticsEnabled);
                           setConfirmClearOpen(false);
@@ -1042,7 +1042,7 @@ export function SettingsModal({
                         { color: palette.text.danger, fontFamily: FONTS.uiBold },
                       ]}
                     >
-                      {t('Tamamlananları Temizle', 'Clear Completed')}
+                      {t('Tamamlananları temizle', 'Clear completed')}
                     </Text>
                     <View
                       style={[

@@ -382,7 +382,7 @@ function PaywallContent() {
     {
       id: 'analytics',
       title: '7 Günlük Aktivite & Seri',
-      desc: 'Haftalık odak ritmi ve kesintisiz seri takibi',
+      desc: 'Haftalık odak ritmi ve haftada iki gün dinlenmeye yer açan seri',
       icon: <MemoryCardIcon size={15} color={palette.brand.primary} />,
     },
     {

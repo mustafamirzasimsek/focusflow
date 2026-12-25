@@ -174,7 +174,7 @@ export function RestoreBackup({ onAdded }: { onAdded: () => void }) {
         {WEB ? (
           <View style={[styles.badge, { backgroundColor: palette.brand.primarySoft, borderColor: palette.brand.primaryBorder }]}>
             <Text style={[styles.badgeText, { color: palette.text.primary, fontFamily: FONTS.monoSemiBold }]}>
-              {t('İÇE AKTAR', 'IMPORT')}
+              {t('DOSYA SEÇ', 'PICK FILE')}
             </Text>
           </View>
         ) : <DisclosureGlyph open={pasteOpen} color={palette.inkMuted} />}

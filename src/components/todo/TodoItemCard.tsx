@@ -498,7 +498,7 @@ export const TodoItemCard = memo(function TodoItemCard({
                   { color: palette.text.success, fontFamily: FONTS.uiBold },
                 ]}
               >
-                {railDone ? t('Geri Al', 'Undo') : t('Tamamla', 'Done')}
+                {railDone ? t('Geri al', 'Undo') : t('Tamamla', 'Done')}
               </Text>
             </Animated.View>
           </Animated.View>
@@ -710,8 +710,8 @@ export const TodoItemCard = memo(function TodoItemCard({
                         disabled={item.completed}
                         accessibilityRole="button"
                         accessibilityLabel={t(
-                          'Bu görevde Pomodoro başlat',
-                          'Start Pomodoro for this task'
+                          `Odak’a taşı: ${item.title}`,
+                          `Send to Focus: ${item.title}`
                         )}
                         onPress={() => onFocus(item, flightSource.current)}
                         sink={0.1}

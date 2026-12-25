@@ -158,7 +158,7 @@ export function AuthTerminalCard() {
           <Pressable
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === 'login' }} aria-selected={mode === 'login'}
-            accessibilityLabel={t('Giriş Yap sekmesi', 'Sign In tab')}
+            accessibilityLabel={t('Giriş yap', 'Sign in')}
             onPress={() => switchMode('login')}
             style={styles.tabItem}
           >
@@ -172,14 +172,14 @@ export function AuthTerminalCard() {
                 },
               ]}
             >
-              {t('Giriş Yap', 'Sign In')}
+              {t('Giriş yap', 'Sign in')}
             </Text>
           </Pressable>
 
           <Pressable
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === 'register' }} aria-selected={mode === 'register'}
-            accessibilityLabel={t('Kayıt Ol sekmesi', 'Sign Up tab')}
+            accessibilityLabel={t('Kayıt ol', 'Sign up')}
             onPress={() => switchMode('register')}
             style={styles.tabItem}
           >
@@ -193,7 +193,7 @@ export function AuthTerminalCard() {
                 },
               ]}
             >
-              {t('Kayıt Ol', 'Sign Up')}
+              {t('Kayıt ol', 'Sign up')}
             </Text>
           </Pressable>
         </View>
@@ -232,8 +232,8 @@ export function AuthTerminalCard() {
             <View style={styles.cardHeaderText}>
               <Text style={[styles.cardTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
                 {mode === 'login'
-                  ? t('Hesabına Giriş Yap', 'Sign In to Your Account')
-                  : t('Yeni Hesap Oluştur', 'Create a New Account')}
+                  ? t('Hesabına giriş yap', 'Sign in to your account')
+                  : t('Yeni hesap oluştur', 'Create a new account')}
               </Text>
               <Text style={[styles.cardSubtitle, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
                 {mode === 'login'
@@ -490,7 +490,7 @@ export function AuthTerminalCard() {
                   { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
                 ]}
               >
-                {mode === 'login' ? t('Giriş Yap', 'Sign In') : t('Hesap Oluştur', 'Create Account')}
+                {mode === 'login' ? t('Giriş yap', 'Sign in') : t('Hesap oluştur', 'Create account')}
               </Text>
             )}
           </BevelButton>

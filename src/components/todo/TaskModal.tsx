@@ -330,7 +330,7 @@ function TaskForm({
             returnKeyType="done"
             onSubmitEditing={handleSubmit}
             accessibilityLabel={t('Görev başlığı', 'Task title')}
-            accessibilityHint={error === 'title' ? t('Bir görev başlığı yaz.', 'Please enter a task title.') : undefined}
+            accessibilityHint={error === 'title' ? t('Göreve bir başlık yaz.', 'Give the task a title.') : undefined}
             aria-invalid={error === 'title'}
             style={[
               styles.input,
@@ -341,7 +341,7 @@ function TaskForm({
         </View>
         {error === 'title' ? (
           <Text accessibilityRole="alert" style={[styles.errorText, { color: palette.text.danger, fontFamily: FONTS.uiMedium }]}>
-            {t('Bir görev başlığı yaz.', 'Please enter a task title.')}
+            {t('Göreve bir başlık yaz.', 'Give the task a title.')}
           </Text>
         ) : null}
       </View>
@@ -482,9 +482,9 @@ function TaskForm({
 
       <View style={styles.fieldGroup}>
         <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
-          {t('Zaman', 'Schedule')}
+          {t('Ne zaman', 'When')}
         </Text>
-        <View accessibilityRole="radiogroup" accessibilityLabel={t('Zaman', 'Schedule')} style={[styles.priorityRow, stackOptions && styles.optionColumn]}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t('Ne zaman', 'When')} style={[styles.priorityRow, stackOptions && styles.optionColumn]}>
           {SCHEDULE_LIST.map((item) => {
             const selected = schedule === item.id;
             const schedLabel = getScheduleLabel(item.id, lang);
@@ -495,7 +495,7 @@ function TaskForm({
                 accessibilityState={{ checked: selected, disabled: saving }}
                 aria-checked={selected}
                 disabled={saving}
-                accessibilityLabel={t(`Zaman: ${schedLabel}`, `Schedule: ${schedLabel}`)}
+                accessibilityLabel={t(`Ne zaman: ${schedLabel}`, `When: ${schedLabel}`)}
                 onPress={() => {
                   void triggerSelectHaptic(settings.hapticsEnabled);
                   setSchedule(item.id);
@@ -513,7 +513,7 @@ function TaskForm({
       <View style={styles.fieldGroup}>
         <View style={styles.subtaskHeaderRow}>
           <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
-            {t('Alt Adımlar', 'Subtasks')}
+            {t('Alt adımlar', 'Subtasks')}
           </Text>
           {keptSubtasks.length > 0 ? (
             <Text
@@ -616,7 +616,7 @@ function TaskForm({
               onBlur={() =>
                 setFocusedField((prev) => (prev === 'subtask' ? null : prev))
               }
-              placeholder={t('Alt adım ekle...', 'Add a subtask...')}
+              placeholder={t('Alt adım ekle', 'Add a subtask')}
               placeholderTextColor={palette.inkSubtle}
               maxLength={80}
               returnKeyType="done"
@@ -730,7 +730,7 @@ export function TaskModal({ visible, editingTodo, onClose, onSave }: TaskModalPr
     }
   }
 
-  const modalTitle = sessionTodo ? t('Görevi Düzenle', 'Edit Task') : t('Yeni Görev', 'New Task');
+  const modalTitle = sessionTodo ? t('Görevi düzenle', 'Edit task') : t('Yeni görev', 'New task');
 
   return (
     <InteractiveBottomSheet

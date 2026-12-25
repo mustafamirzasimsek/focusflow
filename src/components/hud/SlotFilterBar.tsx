@@ -117,7 +117,7 @@ export function SlotFilterBar({
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
               accessibilityLabel={t('Görevlerde ara', 'Search tasks')}
-              placeholder={t('Ara...', 'Search...')}
+              placeholder={t('Ara…', 'Search…')}
               placeholderTextColor={palette.inkSubtle}
               autoFocus={searchOpen}
               style={[styles.searchInput, { color: palette.ink, fontFamily: FONTS.mono }]}

@@ -307,7 +307,7 @@ export function StopwatchPanel({
                   { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
                 ]}
               >
-                SERBEST KRONOMETRE
+                {t('KRONOMETRE', 'STOPWATCH')}
               </Text>
             </View>
             <ProBadge label="PRO" active size="sm" />
@@ -510,8 +510,8 @@ export function StopwatchPanel({
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={t(
-              `Odak süresine ${saveableMinutes} dakika kaydet`,
-              `Log ${saveableMinutes} minutes to focus time`
+              `Odak süresine ${saveableMinutes} dakika ekle`,
+              `Add ${saveableMinutes} minutes to focus time`
             )}
             ownSound onPress={handleSaveSession}
             backgroundColor={palette.successSoft}
@@ -528,8 +528,8 @@ export function StopwatchPanel({
               ]}
             >
               {t(
-                `Odak Süresine Kaydet · +${saveableMinutes} dk`,
-                `Log Focus Time · +${saveableMinutes} min`
+                `Odak süresine ekle · +${saveableMinutes} dk`,
+                `Add to focus time · +${saveableMinutes} min`
               )}
             </Text>
           </BevelButton>

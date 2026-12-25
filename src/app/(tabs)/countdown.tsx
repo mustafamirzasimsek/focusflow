@@ -385,7 +385,7 @@ export default function CountdownScreen({
       ? t('Saati 1–12 arasında gir.', 'Enter an hour from 1 to 12.')
       : t('Saati 0–23 arasında gir.', 'Enter an hour from 0 to 23.')
     : error === 'minute' ? t('Dakikayı 0–59 arasında gir.', 'Enter a minute from 0 to 59.')
-    : error === 'date' ? t('Bu tarih ve saat cihazının saat diliminde geçerli değil.', 'This date and time are not valid in your device’s time zone.')
+    : error === 'date' ? t('Bu tarih ve saat takvimde yok. Başka bir saat seç.', 'That date and time doesn’t exist. Pick another time.')
     : error === 'past' ? t('Gelecekte bir tarih ve saat seç.', 'Choose a date and time in the future.')
     : error === 'storage' ? t('Değişiklik kaydedilemedi. Tekrar dene.', 'The change could not be saved. Please try again.') : null;
   const toggleChip = (label: string, chosen: boolean, onPress: () => void) => (
@@ -428,7 +428,7 @@ export default function CountdownScreen({
           <View style={[styles.headerMain, reflowHeader && styles.headerMainStacked]}>
             <ModuleBadge kind="countdown" palette={p} />
             <View style={styles.titleCopy}>
-              <Text style={[styles.kicker, { color: p.inkMuted }]}>{t('ZAMAN MODÜLÜ', 'TIME MODULE')}</Text>
+              <Text style={[styles.kicker, { color: p.inkMuted }]}>{t('TARİHLERİN', 'YOUR DATES')}</Text>
               <Text accessibilityRole="header" style={[styles.title, reflowHeader && styles.titleCompact, { color: p.ink }]}>
                 {t('Geri Sayım', 'Countdowns')}
               </Text>

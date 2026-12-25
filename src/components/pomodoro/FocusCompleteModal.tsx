@@ -343,7 +343,7 @@ function FocusCompleteContent({
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim }, motion.scrim]} />
         <Pressable accessibilityRole="button" focusable={false} tabIndex={-1} aria-hidden accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          accessibilityLabel={t('Kapanış penceresini kapat', 'Close completion modal')}
+          accessibilityLabel={t('Pencereyi kapat', 'Close window')}
           onPress={() => leave(false)} style={StyleSheet.absoluteFill} />
 
         <Animated.View onLayout={prepareFlight} style={[styles.dialogWrap, lifted]}>
@@ -442,7 +442,7 @@ function FocusCompleteContent({
                   <Text style={{ color: p.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 15 }}>{breakLabel}</Text>
                 </BevelButton>
                 <Pressable accessibilityRole="button" onPress={() => leave(false)} style={({ pressed }) => [styles.dismiss, { opacity: pressed ? 0.7 : 1 }]}>
-                  <Text style={{ color: p.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }}>{t('Şimdilik kapat', 'Dismiss for now')}</Text>
+                  <Text style={{ color: p.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }}>{t('Şimdilik kapat', 'Close for now')}</Text>
                 </Pressable>
               </MotionReveal>
             </ScrollView>

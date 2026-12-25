@@ -676,7 +676,7 @@ export default function PomodoroScreen({
             ]}
           >
             {instrumentMode === 'stopwatch'
-              ? t('SERBEST KRONOMETRE', 'FREE STOPWATCH')
+              ? t('KRONOMETRE', 'STOPWATCH')
               : t('ODAK ZAMANLAYICI', 'FOCUS TIMER')}
           </Text>
         </View>
@@ -706,7 +706,7 @@ export default function PomodoroScreen({
           <ThemeConsoleIcon size={17} color={palette.ink} />
         </BevelButton>
         <BevelButton
-          accessibilityLabel={t('Sistem ayarları', 'Settings')}
+          accessibilityLabel={t('Ayarlar', 'Settings')}
           backgroundColor={palette.surface}
           pressedBackgroundColor={palette.surfaceInteractive}
           onPress={openSettings}
@@ -800,7 +800,7 @@ export default function PomodoroScreen({
 
           <TactilePressable
             accessibilityRole="button"
-            accessibilityLabel={focusedTodo.completed ? t('Görevi açık olarak işaretle', 'Mark linked task incomplete') : t('Odaklanılan görevi tamamla', 'Complete linked task')}
+            accessibilityLabel={focusedTodo.completed ? t('Görevi yeniden aç', 'Reopen the task') : t('Odak görevini tamamla', 'Complete the focus task')}
             {...OWN_SOUND}
             onPress={() => toggleTodo(focusedTodo.id)}
             sink={0.08}
@@ -812,7 +812,7 @@ export default function PomodoroScreen({
       ) : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('Odaklanılacak görev bağla', 'Link a focus task')}
+          accessibilityLabel={t('Görev bağla', 'Link task')}
           onPress={openManualPicker}
           style={styles.emptyFocusHit}
         >
@@ -888,8 +888,8 @@ export default function PomodoroScreen({
               isRunning
                 ? t(`Kalan süre ${formattedTime}`, `Time remaining ${formattedTime}`)
                 : t(
-                    `Süre ${formattedTime}, özel dakika belirlemek için dokunun`,
-                    `Duration ${formattedTime}, tap to set custom minutes`
+                    `Süre ${formattedTime}. Başka bir dakika yazmak için dokun.`,
+                    `Duration ${formattedTime}. Tap to type your own minutes.`
                   )
             }
             style={({ pressed }) => [
@@ -1065,8 +1065,8 @@ export default function PomodoroScreen({
               ]}
             >
               {t(
-                `${MIN_CUSTOM_MINUTES}–${MAX_CUSTOM_MINUTES} dk arası bir sayı girin`,
-                `Enter a number between ${MIN_CUSTOM_MINUTES}–${MAX_CUSTOM_MINUTES} min`
+                `${MIN_CUSTOM_MINUTES} ile ${MAX_CUSTOM_MINUTES} arasında bir sayı yaz.`,
+                `Type a number from ${MIN_CUSTOM_MINUTES} to ${MAX_CUSTOM_MINUTES}.`
               )}
             </Text>
           ) : null}
@@ -1128,8 +1128,8 @@ export default function PomodoroScreen({
     <TactilePressable
       accessibilityRole="button"
       accessibilityLabel={t(
-        'Aklına gelen fikri hızlıca görev olarak yakala',
-        'Quickly capture a thought as a task'
+        'Aklına gelen fikri yakala',
+        'Capture an idea'
       )}
       onPress={() => {
         void triggerSelectHaptic(settings.hapticsEnabled);
@@ -1146,7 +1146,7 @@ export default function PomodoroScreen({
           { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
         ]}
       >
-        {t('+ Aklına gelen fikri yakala', '+ Quick capture an idea')}
+        {t('+ Aklına gelen fikri yakala', '+ Capture an idea')}
       </Text>
     </TactilePressable>
     </Animated.View>

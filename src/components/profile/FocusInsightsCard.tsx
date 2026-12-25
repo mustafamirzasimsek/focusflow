@@ -208,6 +208,11 @@ export function FocusInsightsCard({
                 ) : null}
               </View>
             </View>
+            {isPro && onStreak ? (
+              <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                {t('Haftada iki gün dinlenmek seriyi bozmaz.', 'Two rest days a week keep your streak.')}
+              </Text>
+            ) : null}
                 <View ref={weeklyAnchor} collapsable={false} testID="weekly-focus-chart"
                   style={[
                     styles.chartWell,

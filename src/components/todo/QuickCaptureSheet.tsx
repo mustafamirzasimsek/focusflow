@@ -71,7 +71,7 @@ function QuickCaptureForm({
     if (writing.current) return;
     const trimmed = text.trim();
     if (!trimmed) {
-      setError(t('Önce kısa bir fikir veya görev yaz.', 'Type a quick idea or task first.'));
+      setError(t('Önce aklındakini yaz.', 'Write your idea first.'));
       return;
     }
 
@@ -109,8 +109,8 @@ function QuickCaptureForm({
         ]}
       >
         {t(
-          'Odağını bölmeden bugünün görev listesine eklenir.',
-          "Added straight to today's task list without breaking focus."
+          'Bugünün listesine eklenir, sayacına dokunmaz.',
+          'Goes to today’s list and leaves your timer alone.'
         )}
       </Text>
 
@@ -134,12 +134,12 @@ function QuickCaptureForm({
           }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          placeholder={t('Aklındaki fikri yaz...', 'Write down your idea...')}
+          placeholder={t('Aklındakini yaz', 'What’s on your mind?')}
           placeholderTextColor={palette.inkSubtle}
           maxLength={120}
           returnKeyType="done"
           onSubmitEditing={handleSubmit}
-          accessibilityLabel={t('Hızlı yakala metin girişi', 'Quick capture text input')}
+          accessibilityLabel={t('Aklındakini yaz', 'What’s on your mind?')}
           style={[
             styles.input,
             Platform.OS === 'web' && styles.webInput,
@@ -178,7 +178,7 @@ function QuickCaptureForm({
 
         <BevelButton
           accessibilityRole="button"
-          accessibilityLabel={t('Listeye Ekle', 'Add to List')}
+          accessibilityLabel={t('Listeye ekle', 'Add to list')}
           accessibilityState={{ busy: saving }} aria-busy={saving}
           disabled={saving}
           onPress={handleSubmit}
@@ -193,7 +193,7 @@ function QuickCaptureForm({
               { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
             ]}
           >
-            {t('Listeye Ekle', 'Add to List')}
+            {t('Listeye ekle', 'Add to list')}
           </Text>
         </BevelButton>
       </View>
@@ -225,10 +225,10 @@ export function QuickCaptureSheet({
     <InteractiveBottomSheet
       visible={visible}
       onClose={onClose}
-      title={t('Hızlı Yakala', 'Quick Capture')}
+      title={t('Fikir yakala', 'Capture an idea')}
       headerIcon={<PlusPixelIcon size={14} color={palette.inkMuted} />}
       maxWidth={460}
-      accessibilityLabel={t('Hızlı Yakala penceresi', 'Quick Capture sheet')}
+      accessibilityLabel={t('Fikir yakala', 'Capture an idea')}
     >
       <QuickCaptureForm
         key={`quick-capture-${sessionId}`}
