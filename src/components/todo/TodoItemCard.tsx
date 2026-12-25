@@ -48,6 +48,7 @@ import {
   useMotionPreference,
 } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
+import { scrollEdge } from '@/theme/scrollEdge';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
@@ -55,7 +56,7 @@ import {
   NUMERIC_TEXT_STYLE,
   RADIUS,
 } from '@/theme/tokens';
-import { CATEGORY_MAP, PRIORITY_MAP, type TodoItem } from '@/types/todo';
+import { CATEGORY_MAP, isUltraTheme, PRIORITY_MAP, type TodoItem } from '@/types/todo';
 import { triggerImpactHaptic, triggerSelectHaptic } from '@/utils/haptics';
 import { getSubtaskProgress } from '@/utils/todoHelpers';
 import { resolveTodoSwipe } from '@/utils/todoSwipe';
@@ -467,7 +468,7 @@ export const TodoItemCard = memo(function TodoItemCard({
       {...listRowMarker(item.id)}
       style={[styles.cardMargin, away && styles.away]}
     >
-      <View style={styles.swipeContainer}>
+      <View {...scrollEdge(reducedMotion, settings.liquidGlass || isUltraTheme(palette.mode))} style={styles.swipeContainer}>
         {/* Arka eylem rayları: yumuşak anlamsal successSoft / dangerSoft tonları */}
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.railsLayer]}>
           <Animated.View

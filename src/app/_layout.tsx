@@ -34,6 +34,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { OnboardingProvider, useOnboarding } from '@/context/OnboardingContext';
 import { SubscriptionProvider, useSubscription } from '@/context/SubscriptionContext';
 import { PALETTES } from '@/theme/tokens';
+import { SCROLL_EDGE_CSS } from '@/theme/scrollEdge';
 import { SURFACE_CSS } from '@/theme/surfaceRecipes';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
 import { THEME_STAGE_CSS } from '@/theme/themeStage';
@@ -91,7 +92,7 @@ function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boo
         #root :focus-visible { outline: 2px solid Highlight !important; }
       }
     `;
-    style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS + SURFACE_CSS;
+    style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS + SURFACE_CSS + SCROLL_EDGE_CSS;
     document.head.appendChild(style);
     return () => style.remove();
   }, []);
