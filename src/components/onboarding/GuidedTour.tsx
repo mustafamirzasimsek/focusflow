@@ -15,6 +15,7 @@ import { MascotAvatar } from './MascotAvatar';
 import { useMascotName } from '@/context/MascotContext';
 import { readFlightRect } from '@/components/nav/FocusTaskFlight';
 import { getTourAnchor } from './tourAnchor';
+import { createTourTrip } from './tourVisits';
 import { ThemeStudio } from './ThemeStudio';
 import { getGuidedTourSteps, getTourSpotlight, stableTourSpot, TOUR_PATHS, TOUR_ROUTES, type TourAnchorId, type TourSpot } from './guidedTour';
 
@@ -35,6 +36,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
   const root = useRef<React.ComponentRef<typeof View>>(null);
   const heading = useRef<React.ComponentRef<typeof Text>>(null);
   const ending = useRef(false);
+  const [trip] = useState(createTourTrip);
   const steps = useMemo(() => getGuidedTourSteps(lang), [lang]);
   const step = steps[stage];
   const [spot, setSpot] = useState<TourSpot | null>(null);
@@ -82,13 +84,15 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
   const finish = useCallback((completed: boolean) => {
     if (ending.current) return;
     ending.current = true;
+    trip.end();
     if (stage >= 0) router.replace(TOUR_ROUTES[isReplay && returningIndex >= 0 ? returningIndex : 0]);
     if (completed) completeOnboarding();
     else skipOnboarding();
-  }, [completeOnboarding, isReplay, returningIndex, router, skipOnboarding, stage]);
+  }, [completeOnboarding, isReplay, returningIndex, router, skipOnboarding, stage, trip]);
 
   const go = (next: number) => {
     const nextStep = steps[next];
+    if (nextStep) trip.enter(nextStep.path);
     if (nextStep && pathname !== nextStep.path) router.replace(nextStep.route);
     setStage(next);
   };

@@ -1,8 +1,8 @@
 import type { AppLanguage } from '@/i18n/core';
+import { TAB_LABELS } from '../nav/tabLabels.ts';
 
 export const TOUR_ROUTES = ['/(tabs)', '/(tabs)/pomodoro', '/(tabs)/countdown', '/(tabs)/profile'] as const;
 export const TOUR_PATHS = ['/', '/pomodoro', '/countdown', '/profile'] as const;
-const TAB_LABELS = { tr: ['Liste', 'Odak', 'Geri Sayım', 'Profil'], en: ['List', 'Focus', 'Countdown', 'Profile'] } as const;
 /**
  * Ekranların tura gösterdiği yerler. Tur bunların beşini gezer, bulamadığında yedeğine bakar; ötekiler
  * ekranlarda adlarıyla durur, tura yeni bir adım eklenince ekranlara dokunmak gerekmez.

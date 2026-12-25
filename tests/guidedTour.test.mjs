@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { TAB_LABELS } from '../src/components/nav/tabLabels.ts';
 import { getGuidedTourSteps, getTourSpotlight } from '../src/components/onboarding/guidedTour.ts';
+import { createTourTrip, listenForTour } from '../src/components/onboarding/tourVisits.ts';
 
 test('Tour has five bilingual steps across all four tabs, in the order of a first day', () => {
   const tr = getGuidedTourSteps('tr');
@@ -11,9 +13,48 @@ test('Tour has five bilingual steps across all four tabs, in the order of a firs
   assert.deepEqual(tr.map(x => x.route), en.map(x => x.route));
   assert.deepEqual(tr.map(x => x.target), en.map(x => x.target));
   assert.deepEqual([...new Set(tr.map(x => x.tab))], ['Liste', 'Odak', 'Geri Sayım', 'Profil']);
-  assert.deepEqual([...new Set(en.map(x => x.tab))], ['List', 'Focus', 'Countdown', 'Profile']);
+  assert.deepEqual([...new Set(en.map(x => x.tab))], ['Tasks', 'Focus', 'Countdowns', 'Profile']);
   assert.deepEqual(tr.map(x => x.title), ['İlk görevini yaz', 'Süreyi kur', 'Başlat', 'Bir tarih ekle', 'Haftana bak']);
   assert.deepEqual(en.map(x => x.title), ['Write your first task', 'Set the time', 'Press Start', 'Add a date', 'See your week']);
+});
+
+test('The tour calls every screen by the name under its key in the dock', () => {
+  for (const lang of ['tr', 'en']) assert.deepEqual([...new Set(getGuidedTourSteps(lang).map(x => x.tab))], [...TAB_LABELS[lang]]);
+  const dock = readFileSync(new URL('../src/components/nav/ConsoleTabBar.tsx', import.meta.url), 'utf8');
+  assert.match(dock, /import \{ TAB_LABELS \} from '\.\/tabLabels'/);
+  assert.match(dock, /label=\{TAB_LABELS\[lang\]\[index\]\}/);
+  for (const name of [...TAB_LABELS.tr, ...TAB_LABELS.en]) assert.ok(!dock.includes(`'${name}'`), `${name} is written twice`);
+});
+
+test('The focus screen shows its dial while the tour is there, and what the person left afterwards', () => {
+  let shown = 'stopwatch', visits = 0;
+  const stop = listenForTour('/pomodoro', () => {
+    const left = shown;
+    shown = 'pomodoro';
+    visits += 1;
+    return () => { shown = left; };
+  });
+  const trip = createTourTrip();
+  trip.enter('/');
+  assert.equal(shown, 'stopwatch');
+  trip.enter('/pomodoro');
+  trip.enter('/pomodoro');
+  trip.enter('/countdown');
+  assert.deepEqual([shown, visits], ['pomodoro', 2]);
+  trip.end();
+  assert.equal(shown, 'stopwatch');
+  trip.end();
+  stop();
+  trip.enter('/pomodoro');
+  assert.equal(visits, 2);
+
+  const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+  const tour = read('components/onboarding/GuidedTour.tsx');
+  assert.match(tour, /if \(nextStep\) trip\.enter\(nextStep\.path\);/);
+  assert.match(tour, /ending\.current = true;\s*trip\.end\(\);/);
+  // Only the view changes: the stopwatch keeps its own time.
+  assert.match(read('app/(tabs)/pomodoro.tsx'),
+    /useTourVisit\('\/pomodoro', useCallback\(\(\) => \{\s*const left = modeRef\.current;\s*selectInstrument\('pomodoro', false\);\s*return \(\) => selectInstrument\(left, false\);/);
 });
 
 test('Tour cards stay short enough to read at a glance', () => {
