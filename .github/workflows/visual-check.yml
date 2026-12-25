@@ -94,12 +94,12 @@ jobs:
           tar cf - -C /tmp/pack . | base64 -w 6000
           echo "===PACK-END==="
   video:
-    if: contains(github.event.head_commit.message, '[video]') || contains(github.event.head_commit.message, '[walk]')
+    if: contains(github.event.head_commit.message, '[video]') || contains(github.event.head_commit.message, '[walk]') || contains(github.event.head_commit.message, '[tur4]')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message, '[walk]') && '[{"name":"walk","only":"^a-"},{"name":"walk","only":"^b-"},{"name":"walk","only":"^c-"},{"name":"walk","only":"^d-"},{"name":"walk","only":"^e-[^i]"},{"name":"walk","only":"^e-i"}]' || '[{"name":"video","only":""}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[walk]') && '[{"name":"walk","only":"^a-"},{"name":"walk","only":"^b-"},{"name":"walk","only":"^c-"},{"name":"walk","only":"^d-"},{"name":"walk","only":"^e-[^i]"},{"name":"walk","only":"^e-i"}]' || contains(github.event.head_commit.message, '[tur4]') && '[{"name":"tur4","only":"^1-"},{"name":"tur4","only":"^2-"},{"name":"tur4","only":"^3-"},{"name":"tur4","only":"^4-"}]' || '[{"name":"video","only":""}]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,7 +121,7 @@ jobs:
         timeout-minutes: 20
       - run: node scripts/visual/pack-video.mjs /tmp/video /tmp/pack || echo 'RESULT pack failed'
         env:
-          CRF: ${{ matrix.name == 'walk' && '21' || '15' }}
+          CRF: ${{ (matrix.name == 'walk' || matrix.name == 'tur4') && '21' || '15' }}
       - name: Pictures as text
         run: |
           echo "===PACK-BEGIN==="

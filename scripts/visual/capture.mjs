@@ -74,10 +74,10 @@ const EARS = `;(()=>{const now=Date.now.bind(Date),L=window.__cues=[],names=new 
 const slowClock = (k) => `;(()=>{const k=${k},pn=performance.now.bind(performance),p0=pn(),RD=Date,d0=RD.now(),now=()=>d0+(RD.now()-d0)*k;performance.now=()=>p0+(pn()-p0)*k;const ts=Object.getOwnPropertyDescriptor(Event.prototype,'timeStamp').get;Object.defineProperty(Event.prototype,'timeStamp',{configurable:true,get(){return p0+(ts.call(this)-p0)*k}});
   window.Date=class extends RD{constructor(...a){a.length?super(...a):super(now())}static now(){return now()}};const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=(f)=>raf(()=>f(performance.now()));
   const st=setTimeout.bind(window),si=setInterval.bind(window);window.setTimeout=(f,d=0,...a)=>st(f,d/k,...a);window.setInterval=(f,d=0,...a)=>si(f,d/k,...a)})();`;
-export const seed = ({ theme = 'klasik', glass = false, empty = false, timer = null, reduced = false, probe = false, hour = null, sound = false, first = false, extra = {} } = {}) => {
+export const seed = ({ theme = 'klasik', glass = false, empty = false, timer = null, reduced = false, probe = false, hour = null, sound = false, first = false, extra = {}, todos: tasks = todos } = {}) => {
   const p = '@ps1_gorev_karti/';
   const local = {
-    [p + 'todos_v1']: empty ? [] : todos, [p + 'seeded_v1']: 1, [p + 'onboarding_v1']: { completed: !first, devForceShow: false },
+    [p + 'todos_v1']: empty ? [] : tasks, [p + 'seeded_v1']: 1, [p + 'onboarding_v1']: { completed: !first, devForceShow: false },
     [p + 'settings_v1']: { themeMode: theme, liquidGlass: glass, crtEnabled: true, hapticsEnabled: true, soundEnabled: sound, motionMode: reduced ? 'system' : 'smooth', language: 'tr', ...extra },
     [p + 'pomodoro_stats_v1']: { dateKey: key(0), completedSessions: empty ? 0 : 2, totalFocusMinutes: empty ? 0 : 50 },
     [p + 'focus_history_v1']: empty ? {} : history, [p + 'session_log_v1']: empty ? [] : log,
