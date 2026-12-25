@@ -35,6 +35,8 @@ export interface TodoItem {
   id: string;
   title: string;
   note?: string;
+  /** Odak bitince yazılan "nerede kaldın" satırı. */
+  resumeNote?: string;
   starterTextCustomized?: true;
   category: CategoryId;
   priority: PriorityLevel;
@@ -43,6 +45,8 @@ export interface TodoItem {
   completedAt?: number;
   pomodoroCount?: number;
   lastPomodoroReceiptId?: string;
+  /** Son sayılan oturumlar; biri iki kez sayılmasın diye. */
+  receiptIds?: string[];
   subtasks?: TodoSubtask[];
   schedule?: TodoSchedule;
   /** The day "tomorrow" was chosen on. */
@@ -128,6 +132,7 @@ export interface PomodoroPreset {
 
 export interface PomodoroDailyStats {
   lastPomodoroReceiptId?: string;
+  receiptIds?: string[];
   dateKey: string;
   completedSessions: number;
   totalFocusMinutes: number;

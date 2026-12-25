@@ -59,7 +59,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
     toggleSubtask,
     deleteTodo,
     openSettings,
-    setFocusedTodoId,
+    switchFocusTask,
     focusedTodoId,
     showToast,
   } = useAppData();
@@ -148,13 +148,13 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
     (item: TodoItem, source: FlightNode | null) => {
       void triggerSelectHaptic(settings.hapticsEnabled);
       const navigate = () => {
-        setFocusedTodoId(item.id);
+        switchFocusTask(item.id);
         router.navigate('/pomodoro');
       };
       if (onFocusHandoff) onFocusHandoff(item, source, navigate);
       else navigate();
     },
-    [onFocusHandoff, settings.hapticsEnabled, setFocusedTodoId, router]
+    [onFocusHandoff, settings.hapticsEnabled, switchFocusTask, router]
   );
 
   const handleEditTodo = useCallback((todo: TodoItem) => {

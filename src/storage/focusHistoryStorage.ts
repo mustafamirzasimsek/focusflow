@@ -1,12 +1,12 @@
 import { localJson } from './localJson.ts';
 import type { AppLanguage } from '../i18n/core';
+import { readReceiptMarks, type ReceiptMarks } from '../utils/receiptMarks.ts';
 
 export const FOCUS_HISTORY_STORAGE_KEY = '@ps1_gorev_karti/focus_history_v1';
 /** Seri geçmişten sayılır; bir yıldan uzun bir seri de kesilmesin. Grafikler kendi aralığını seçer. */
 export const MAX_HISTORY_DAYS = 400;
 
-export interface FocusHistoryEntry {
-  lastPomodoroReceiptId?: string;
+export interface FocusHistoryEntry extends ReceiptMarks {
   minutes: number;
   sessions: number;
 }
@@ -142,8 +142,7 @@ export function sanitizeFocusHistory(parsed: unknown): FocusHistoryMap {
       const minutes = typeof val.minutes === 'number' && Number.isFinite(val.minutes) ? Math.max(0, Math.round(val.minutes)) : 0;
       const sessions = typeof val.sessions === 'number' && Number.isFinite(val.sessions) ? Math.max(0, Math.round(val.sessions)) : 0;
       if (minutes > 0 || sessions > 0) {
-        clean[key] = { minutes, sessions,
-          ...(typeof val.lastPomodoroReceiptId === 'string' ? { lastPomodoroReceiptId: val.lastPomodoroReceiptId } : {}) };
+        clean[key] = { minutes, sessions, ...readReceiptMarks(val) };
       }
     }
   }

@@ -13,6 +13,7 @@ import {
   type TodoItem,
 } from '@/types/todo';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
+import { readReceiptMarks } from '@/utils/receiptMarks';
 import { createStarterTodos } from '@/utils/todoHelpers';
 
 export const TODOS_STORAGE_KEY = '@ps1_gorev_karti/todos_v1';
@@ -129,7 +130,7 @@ export async function loadPomodoroStats(): Promise<PomodoroDailyStats> {
     }
     return {
       dateKey: todayKey,
-      ...(typeof parsed.lastPomodoroReceiptId === 'string' ? { lastPomodoroReceiptId: parsed.lastPomodoroReceiptId } : {}),
+      ...readReceiptMarks(parsed),
       completedSessions:
         typeof parsed.completedSessions === 'number' ? parsed.completedSessions : 0,
       totalFocusMinutes:

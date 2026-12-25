@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CORRUPT_BACKUP_SUFFIX } from '../src/storage/guardedJson.ts';
 import { createPomodoroCheckpointQueue, NATIVE_POMODORO_KEY, nativePomodoroCompletionId } from '../src/utils/pomodoroCheckpoint.ts';
-import { markPomodoroTodo, persistNativePomodoroReceipt, POMODORO_RECEIPT_KEYS, readPendingReceipts } from '../src/utils/pomodoroReceipt.ts';
+import { createFocusReceipt, markPomodoroTodo, persistNativePomodoroReceipt, POMODORO_RECEIPT_KEYS, readPendingReceipts } from '../src/utils/pomodoroReceipt.ts';
 
 const keys = POMODORO_RECEIPT_KEYS;
 const completedAt = Date.UTC(2026, 11, 15, 15);
@@ -156,4 +156,95 @@ test('recording a session keeps the earlier days that a long streak is counted f
   const device = makeDevice(db);
   await persistNativePomodoroReceipt(receipt, receipt.dateKey, device.io, device.saveTask);
   assert.equal(Object.keys(JSON.parse(db.get(keys.history))).length, 41);
+});
+
+/** Sessions of 25, 26, 27… minutes, a second apart. */
+const session = (n, extra = {}) => ({
+  ...receipt, id: nativePomodoroCompletionId(completedAt + n * 1000), completedAt: completedAt + n * 1000, minutes: 25 + n, ...extra,
+});
+const persist = (device, item) => persistNativePomodoroReceipt(item, receipt.dateKey, device.io, device.saveTask);
+
+for (const stop of [keys.daily, tasksKey, keys.log]) {
+  test(`tab A is cut before ${stop}, tab B records its own session, then A tries again: both count once`, async () => {
+    const db = initial();
+    await assert.rejects(persist(makeDevice(db, { key: stop, after: false }), session(0)));
+    // More than one session of the other tab may come in between.
+    for (const n of [1, 2, 3]) await persist(makeDevice(db), session(n));
+    await persist(makeDevice(db), session(0));
+    await persist(makeDevice(db), session(0));
+    const day = JSON.parse(db.get(keys.history))[receipt.dateKey];
+    const daily = JSON.parse(db.get(keys.daily));
+    const minutes = 10 + 25 + 26 + 27 + 28;
+    assert.deepEqual([day.minutes, day.sessions, daily.totalFocusMinutes, daily.completedSessions], [minutes, 5, minutes, 5]);
+    assert.equal(JSON.parse(db.get(tasksKey))[0].pomodoroCount, 2 + 4);
+    assert.equal(JSON.parse(db.get(keys.log)).length, 5);
+  });
+}
+
+test('each record remembers its last eight sessions and still names the newest for older versions', async () => {
+  const db = initial();
+  // What version 2.1.0 left behind: one id, no list.
+  db.set(keys.daily, JSON.stringify({ dateKey: receipt.dateKey, completedSessions: 1, totalFocusMinutes: 10, lastPomodoroReceiptId: 'stopwatch-old' }));
+  const device = makeDevice(db);
+  await persist(device, session(0));
+  assert.deepEqual(JSON.parse(db.get(keys.daily)).receiptIds, ['stopwatch-old', session(0).id]);
+  for (let n = 1; n < 12; n += 1) await persist(device, session(n));
+  for (const record of [JSON.parse(db.get(keys.history))[receipt.dateKey], JSON.parse(db.get(keys.daily)), JSON.parse(db.get(tasksKey))[0]]) {
+    assert.equal(record.lastPomodoroReceiptId, session(11).id);
+    assert.deepEqual(record.receiptIds, Array.from({ length: 8 }, (_, n) => session(n + 4).id));
+  }
+});
+
+test('a year of busy days stays small: only the last days keep the list of ids', async () => {
+  const day = (n) => new Date(Date.UTC(2026, 11, 15 - n)).toISOString().slice(0, 10);
+  const ids = Array.from({ length: 8 }, (_, n) => nativePomodoroCompletionId(n));
+  const row = { minutes: 200, sessions: 8, lastPomodoroReceiptId: ids[7], receiptIds: ids };
+  const db = initial();
+  db.set(keys.history, JSON.stringify(Object.fromEntries(Array.from({ length: 390 }, (_, n) => [day(n + 1), row]))));
+  await persist(makeDevice(db), session(0));
+  const history = JSON.parse(db.get(keys.history));
+  assert.deepEqual(history[day(1)], row);
+  assert.deepEqual(history[day(2)], { minutes: 200, sessions: 8, lastPomodoroReceiptId: ids[7] });
+  assert.deepEqual(history[day(0)].receiptIds, [session(0).id]);
+});
+
+test('an ended-early focus adds its minutes, but no session and nothing to the task', async () => {
+  const db = initial();
+  const { io, saveTask } = makeDevice(db);
+  const partial = session(0, { minutes: 12, partial: true, plannedMinutes: 25, category: 'is' });
+  for (let i = 0; i < 2; i += 1) await persistNativePomodoroReceipt(partial, receipt.dateKey, io, saveTask);
+  const day = JSON.parse(db.get(keys.history))[receipt.dateKey];
+  const daily = JSON.parse(db.get(keys.daily));
+  assert.deepEqual([day.minutes, day.sessions, daily.totalFocusMinutes, daily.completedSessions], [22, 1, 22, 1]);
+  assert.deepEqual(JSON.parse(db.get(tasksKey)), JSON.parse(initial().get(tasksKey)));
+  assert.equal(markPomodoroTodo([{ id: 'linked' }], partial)[0].pomodoroCount, undefined);
+  assert.deepEqual(JSON.parse(db.get(keys.log))[0], {
+    id: partial.id, mode: 'pomodoro', minutes: 12, todoTitle: 'Sample task', completedAt, taskId: 'linked', category: 'is', partial: true, plannedMinutes: 25,
+  });
+});
+
+test('a day with only an ended-early focus is kept, and a full session keeps its task and category', async () => {
+  const db = new Map([[tasksKey, '[]']]);
+  const device = makeDevice(db);
+  await persist(device, session(0, { minutes: 3, partial: true }));
+  const { sessions, minutes } = JSON.parse(db.get(keys.history))[receipt.dateKey];
+  assert.deepEqual([sessions, minutes], [0, 3]);
+  await persist(device, session(1, { category: 'acil' }));
+  const [row] = JSON.parse(db.get(keys.log));
+  assert.deepEqual([row.taskId, row.category, 'partial' in row, 'plannedMinutes' in row], ['linked', 'acil', false, false]);
+});
+
+test('what the timer hands over is a receipt that older versions also accept while it waits', () => {
+  const todos = [{ id: 'linked', title: 'Makale', category: 'kisisel' }];
+  const base = { completedAt, taskId: 'linked', todos };
+  const early = createFocusReceipt({ ...base, platform: 'web', minutes: 12, partial: true, plannedMinutes: 25 });
+  assert.equal(early.id, `web-pomodoro-${completedAt}`);
+  assert.deepEqual([early.minutes, early.category, early.todoTitle, early.partial, early.plannedMinutes, early.mode], [12, 'kisisel', 'Makale', true, 25, undefined]);
+  const full = createFocusReceipt({ ...base, platform: 'native', minutes: 25, taskId: 'gone' });
+  assert.deepEqual([full.id, full.todoTitle, 'category' in full, 'partial' in full], [`native-pomodoro-${completedAt}`, null, false, false]);
+  for (const minutes of [0.4, 500]) {
+    const { minutes: kept } = createFocusReceipt({ ...base, platform: 'web', minutes });
+    assert.ok(kept >= 1 && kept <= 180);
+  }
+  assert.deepEqual(readPendingReceipts(JSON.stringify({ ...nextPhase, pendingCompletions: [early, full] })), [early, full]);
 });

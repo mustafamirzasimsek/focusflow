@@ -1,8 +1,10 @@
 import { MAX_HISTORY_DAYS, recordFocusHistoryEntry, sanitizeFocusHistory, type FocusHistoryMap } from '../storage/focusHistoryStorage.ts';
 import { CORRUPT_BACKUP_SUFFIX } from '../storage/guardedJson.ts';
 import { appendSessionLogEntry, MAX_LOG_ENTRIES, sanitizeSessionLog, type FocusSessionLogEntry } from '../storage/sessionLogStorage.ts';
-import type { PomodoroDailyStats, TodoItem } from '../types/todo.ts';
-import { rollDailyStatsToToday } from './pomodoroHelpers.ts';
+import type { CategoryId, PomodoroDailyStats, TodoItem } from '../types/todo.ts';
+import { pomodoroCompletionId } from './pomodoroCheckpoint.ts';
+import { getLocalDateKey, MAX_CUSTOM_MINUTES, rollDailyStatsToToday } from './pomodoroHelpers.ts';
+import { hasReceipt, markReceipt, readReceiptMarks } from './receiptMarks.ts';
 
 /** One finished focus session. A stopwatch session says so; everything else is a Pomodoro. */
 export type NativePomodoroReceipt = {
@@ -13,7 +15,36 @@ export type NativePomodoroReceipt = {
   taskId: string | null;
   todoTitle: string | null;
   mode?: 'stopwatch';
+  category?: CategoryId;
+  /** Minutes that count although no full session was finished: ended early, or added after the time was up. */
+  partial?: true;
+  /** How long an early-ended focus was set for. */
+  plannedMinutes?: number;
 };
+
+/** What the timer hands over. The id and the 1 to 180 minutes are what older versions accept from a waiting session. */
+export function createFocusReceipt({ platform, completedAt, minutes, taskId, todos, partial, plannedMinutes }: {
+  platform: 'native' | 'web';
+  completedAt: number;
+  minutes: number;
+  taskId: string | null;
+  todos: readonly TodoItem[];
+  partial?: true;
+  plannedMinutes?: number;
+}): NativePomodoroReceipt {
+  const task = todos.find((item) => item.id === taskId);
+  return {
+    id: pomodoroCompletionId(completedAt, platform),
+    completedAt,
+    dateKey: getLocalDateKey(new Date(completedAt)),
+    minutes: Math.max(1, Math.min(MAX_CUSTOM_MINUTES, Math.floor(minutes))),
+    taskId,
+    todoTitle: task?.title ?? null,
+    ...(task ? { category: task.category } : {}),
+    ...(partial ? { partial } : {}),
+    ...(plannedMinutes === undefined ? {} : { plannedMinutes }),
+  };
+}
 
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const validCount = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
@@ -37,12 +68,12 @@ export function readPendingReceipts(raw: string | null): NativePomodoroReceipt[]
 }
 
 export function markPomodoroTodo(todos: TodoItem[], receipt: NativePomodoroReceipt): TodoItem[] {
-  const target = todos.find((item) => item.id === receipt.taskId);
-  if (!target || target.lastPomodoroReceiptId === receipt.id) return todos;
+  const target = receipt.partial ? undefined : todos.find((item) => item.id === receipt.taskId);
+  if (!target || hasReceipt(target, receipt.id)) return todos;
   return todos.map((item) => item !== target ? item : ({
     ...item,
     pomodoroCount: (item.pomodoroCount ?? 0) + 1,
-    lastPomodoroReceiptId: receipt.id,
+    ...markReceipt(item, receipt.id),
   }));
 }
 
@@ -77,27 +108,37 @@ const intactLog = (value: unknown) => Array.isArray(value) && value.every((row: 
   validCount(row.minutes) && validCount(row.completedAt));
 
 function addToHistory(history: FocusHistoryMap, receipt: NativePomodoroReceipt, todayKey: string): FocusHistoryMap {
-  const { dateKey, minutes, id } = receipt;
-  const cutoff = new Date(Date.parse(todayKey) - (MAX_HISTORY_DAYS - 1) * 86400000).toISOString().slice(0, 10);
+  const { dateKey, minutes, id, partial } = receipt;
+  const daysAgo = (days: number) => new Date(Date.parse(todayKey) - days * 86400000).toISOString().slice(0, 10);
+  const cutoff = daysAgo(MAX_HISTORY_DAYS - 1);
   // A session from before the kept days can still be in the session log.
-  if (dateKey < cutoff || history[dateKey]?.lastPomodoroReceiptId === id) return history;
-  const next = recordFocusHistoryEntry(history, dateKey, minutes);
-  return { ...next, [dateKey]: { ...next[dateKey], lastPomodoroReceiptId: id } };
+  if (dateKey < cutoff || hasReceipt(history[dateKey], id)) return history;
+  const next = recordFocusHistoryEntry(history, dateKey, minutes, partial ? 0 : 1);
+  // Only the last days can still meet an unfinished write; a year of id lists would make the record five times larger.
+  const yesterday = daysAgo(1);
+  for (const day of Object.keys(next)) if (day < yesterday) delete next[day].receiptIds;
+  return { ...next, [dateKey]: { ...next[dateKey], ...markReceipt(history[dateKey], id) } };
 }
 
 function addToDaily(daily: PomodoroDailyStats, receipt: NativePomodoroReceipt, todayKey: string): PomodoroDailyStats {
   const today = rollDailyStatsToToday(daily, todayKey);
-  if (receipt.dateKey !== todayKey || today.lastPomodoroReceiptId === receipt.id) return today;
+  if (receipt.dateKey !== todayKey || hasReceipt(today, receipt.id)) return today;
   return {
     ...today,
-    completedSessions: today.completedSessions + 1,
+    completedSessions: today.completedSessions + (receipt.partial ? 0 : 1),
     totalFocusMinutes: today.totalFocusMinutes + receipt.minutes,
-    lastPomodoroReceiptId: receipt.id,
+    ...markReceipt(today, receipt.id),
   };
 }
 
-function addToLog(log: FocusSessionLogEntry[], { id, minutes, todoTitle, completedAt, mode }: NativePomodoroReceipt): FocusSessionLogEntry[] {
-  return appendSessionLogEntry(log, { id, mode: mode ?? 'pomodoro', minutes, todoTitle, completedAt }, log.length + 1)
+function addToLog(log: FocusSessionLogEntry[], receipt: NativePomodoroReceipt): FocusSessionLogEntry[] {
+  const { id, minutes, todoTitle, completedAt, mode, taskId, category, partial, plannedMinutes } = receipt;
+  return appendSessionLogEntry(log, {
+    id, mode: mode ?? 'pomodoro', minutes, todoTitle, completedAt, taskId,
+    ...(category === undefined ? {} : { category }),
+    ...(partial ? { partial } : {}),
+    ...(plannedMinutes === undefined ? {} : { plannedMinutes }),
+  }, log.length + 1)
     .sort((a, b) => b.completedAt - a.completedAt).slice(0, MAX_LOG_ENTRIES);
 }
 
@@ -142,15 +183,15 @@ export async function persistNativePomodoroReceipt(
     Object.entries(sanitizeFocusHistory(h)).filter(([day]) => validDateKey(day)));
   const log = sanitizeSessionLog(l);
   // The history counts the same sessions, so a damaged total for today can be rebuilt from it.
-  const { minutes = 0, sessions = 0, lastPomodoroReceiptId } = history[todayKey] ?? {};
+  const { minutes = 0, sessions = 0 } = history[todayKey] ?? {};
   const daily = dailyIntact ? rollDailyStatsToToday(d as unknown as PomodoroDailyStats, todayKey)
-    : { dateKey: todayKey, completedSessions: sessions, totalFocusMinutes: minutes, lastPomodoroReceiptId };
+    : { dateKey: todayKey, completedSessions: sessions, totalFocusMinutes: minutes, ...readReceiptMarks(history[todayKey]) };
 
   const next = addFocusReceipt({ history, daily, log }, receipt, todayKey);
   if (next.history !== history) await storage.setItem(key.history, JSON.stringify(next.history));
   if (next.daily !== daily || !dailyIntact) await storage.setItem(key.daily, JSON.stringify(next.daily));
   if (next.log === log) return next;
-  if (receipt.taskId !== null) await saveTask(receipt);
+  if (receipt.taskId !== null && !receipt.partial) await saveTask(receipt);
   await storage.setItem(key.log, JSON.stringify(next.log));
   return next;
 }
