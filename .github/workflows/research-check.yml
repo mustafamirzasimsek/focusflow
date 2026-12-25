@@ -37,6 +37,9 @@ jobs:
           wait
           tail -60 /tmp/tsc.txt; tail -60 /tmp/eslint.txt; tail -12 /tmp/audit.txt
           grep -E '^(not ok|# (tests|pass|fail)|RESULT)' /tmp/tests.txt; grep -A30 '^not ok' /tmp/tests.txt | head -150
+          cp package-lock.json /tmp/lock.json; npm install --package-lock-only --ignore-scripts --no-audit --no-fund > /tmp/l.txt 2>&1; diff /tmp/lock.json package-lock.json > /tmp/lock.diff; echo "RESULT lock-differs=$?"; head -60 /tmp/lock.diff; cp /tmp/lock.json package-lock.json
+          npx expo install --check > /tmp/versions.txt 2>&1 < /dev/null; echo "RESULT expo-versions=$?"; tail -15 /tmp/versions.txt
+          npx expo config --type public > /tmp/config.txt 2>&1; echo "RESULT expo-config=$?"; tail -40 /tmp/config.txt
           npx expo export --platform android --platform ios --output-dir /tmp/native > /tmp/n.txt 2>&1; echo "RESULT native-bundle=$?"; tail -12 /tmp/n.txt
           exit 0
 

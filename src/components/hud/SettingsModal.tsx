@@ -175,7 +175,7 @@ function NativePomodoroNotificationSetting() {
         </View>
         {status !== 'allowed' ? (
           <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} disabled={busy}
-            accessibilityState={{ disabled: busy, busy }} onPress={enable}
+            accessibilityState={{ disabled: busy, busy }} aria-busy={busy} onPress={enable}
             style={({ pressed }) => [styles.motionChoice, {
               backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
               borderColor: palette.borderSubtle,

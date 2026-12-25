@@ -37,8 +37,10 @@ test('every state a control tells the phone is also told to the browser', () => 
     if (tag.startsWith('<Text')) continue; // the struck title on phones; its checkbox carries the state on the web
     seen += 1;
     const state = tag.slice(tag.indexOf('accessibilityState=')).split(/\}\}|\} (?=aria)|\}\n/)[0] + '}';
+    // The 2048 key answers a tap while it rests, so it writes `aria-disabled` on its own element.
+    const written = [...read(file).matchAll(/setAttribute\('aria-(\w+)'/g)].map(([, name]) => name);
     for (const [key, prop] of Object.entries(NEEDS)) {
-      if (new RegExp(`[{,]\\s*${key}\\s*[:,}]`).test(state) && !prop.test(tag)) missing.push(`${file}: ${key} in ${tag.slice(0, 60).replace(/\s+/g, ' ')}`);
+      if (!written.includes(key) && new RegExp(`[{,]\\s*${key}\\s*[:,}]`).test(state) && !prop.test(tag)) missing.push(`${file}: ${key} in ${tag.slice(0, 60).replace(/\s+/g, ' ')}`);
     }
   }
   assert.ok(seen > 45, `${seen}`);
