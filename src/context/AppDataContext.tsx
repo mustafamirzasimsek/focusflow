@@ -11,6 +11,7 @@ import React, {
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CompletedSessionSummary } from '@/components/pomodoro/FocusCompleteModal';
+import { LAP_MS, PRISM_LAP_MS } from '@/components/pomodoro/FocusDial';
 import type { ToastAction, ToastState } from '@/components/ui/SaveToast';
 import { translateText } from '@/i18n/core';
 import {
@@ -68,6 +69,9 @@ import { announceArrival, type Arrival } from '@/utils/arrivals';
 import { contactMs, feel } from '@/utils/feel';
 import { withResumeNote } from '@/utils/finishWindow';
 import { playSoundEffect, playWebPomodoroAlarm } from '@/utils/soundEffects';
+import {
+  offerNativePomodoroAlerts, settleNativePomodoroFinish, syncNativePomodoroAlert,
+} from '@/utils/nativePomodoroAlert';
 import {
   primeWebPomodoroNotification, showWebPomodoroNotification,
 } from '@/utils/webPomodoroAlert';
@@ -174,6 +178,8 @@ interface AppDataContextValue {
 }
 
 const PLATFORM = Platform.OS === 'web' ? 'web' : 'native';
+/** Bildirim sorusu, Başlat'ın ışığı söndükten bu kadar sonra gelir. */
+const ALERT_OFFER_MS = 400;
 const TIMER_STORAGE_KEY = Platform.OS === 'web' ? '@butino/pomodoro_timer_v1' : NATIVE_POMODORO_KEY;
 // Account authentication does not grant permission to transfer app data.
 export const appDataSyncEnabled: boolean = false;
@@ -341,6 +347,34 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   // While running, only the deadline is persistent; there is no write per tick.
   const pausedSeconds = isRunning ? null : remainingSeconds;
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || !timerReady) return;
+    const updateAlarm = (returned = false) => {
+      const deadline = endTimestampRef.current;
+      if (!isRunning || deadline === null) {
+        syncNativePomodoroAlert(null, returned);
+        return;
+      }
+      const focus = phase === 'odak';
+      syncNativePomodoroAlert({
+        deadline, focus,
+        sound: settings.soundEnabled,
+        vibration: settings.hapticsEnabled,
+        label: focus ? translateText(settings.language, 'Odaklanılıyor', 'Focusing')
+          : translateText(settings.language, 'Mola', 'Break'),
+        // Kilit ekranında başkası da okuyabilir: görevin adı yazılmaz.
+        message: focus ? translateText(settings.language, 'Odak bitti. Mola zamanı.', 'Focus done. Time for a break.')
+          : translateText(settings.language, 'Mola bitti. Hazırsan devam.', "Break's over. Ready when you are."),
+      }, returned);
+    };
+    updateAlarm();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') updateAlarm(true);
+    });
+    return () => subscription.remove();
+  }, [isRunning, phase, timerReady, clockMoves, settings.language, settings.soundEnabled, settings.hapticsEnabled]);
+
   useEffect(() => {
     if (!timerReady) return;
     const snapshot: PomodoroTimerSnapshot = {
@@ -645,15 +679,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         cycleCount: curCycle,
         language: curLang,
         hapticsEnabled,
-        soundEnabled,
       } = latestRef.current;
 
       const { nextPhase, nextCycleCount } = getNextPomodoroPhase(curPhase, curCycle);
 
       if (curPhase !== 'odak' || receipt) {
         void triggerSuccessHaptic(hapticsEnabled);
-        if (Platform.OS !== 'web' && Date.now() - expectedDeadline < 2000) {
-          void playSoundEffect(curPhase === 'odak' ? 'pomodoroDone' : 'breakDone', soundEnabled);
+        if (Platform.OS !== 'web') {
+          settleNativePomodoroFinish(expectedDeadline, () => {
+            void playSoundEffect(curPhase === 'odak' ? 'pomodoroDone' : 'breakDone', latestRef.current.soundEnabled);
+          });
         }
 
         if (receipt) {
@@ -888,6 +923,27 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isRunning, timerReady, focusRecordsReady, todosLoading, completeCurrentPhase, displayClock]);
 
+  const alertOffer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (alertOffer.current) clearTimeout(alertOffer.current);
+  }, []);
+  /** Telefonda, kadranın ışığı turunu bitirince sorulur. Ekranda başka bildirim varsa sıra sonraki odaktadır. */
+  const offerAlerts = useCallback(() => {
+    if (Platform.OS === 'web') return;
+    const deadline = endTimestampRef.current;
+    if (alertOffer.current) clearTimeout(alertOffer.current);
+    alertOffer.current = setTimeout(() => {
+      if (endTimestampRef.current !== deadline || toastTimerRef.current) return;
+      void offerNativePomodoroAlerts((accept) => {
+        const { language } = latestRef.current;
+        showToast(translateText(language, 'Süre bitince haber vereyim mi?', "Ping you when time's up?"), {
+          label: translateText(language, 'Olur', 'Sure'),
+          run: () => { feel('toggleOn', latestRef.current); accept(); },
+        });
+      });
+    }, (isUltraTheme(settings.themeMode) ? PRISM_LAP_MS : LAP_MS) + ALERT_OFFER_MS);
+  }, [settings.themeMode, showToast]);
+
   const startOrPause = useCallback(() => {
     if (!timerReady) return;
     const deadline = endTimestampRef.current;
@@ -918,10 +974,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       spareMs.current = null;
       setRemainingSeconds(safeRemaining);
       setIsRunning(true);
+      if (fresh && phase === 'odak') offerAlerts();
     }
   }, [
     completeCurrentPhase,
     isRunning,
+    offerAlerts,
     remainingSeconds,
     phase,
     preset,
@@ -948,8 +1006,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     setRemainingSeconds(seconds);
     setIsRunning(true);
     feel(isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
+    offerAlerts();
     return true;
-  }, [commitTodos, isRunning, settings, timerReady, setRemainingSeconds]);
+  }, [commitTodos, isRunning, offerAlerts, settings, timerReady, setRemainingSeconds]);
 
   const resetTimer = useCallback(() => {
     if (!timerReady || finishIfDue()) return;
