@@ -4,7 +4,7 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.0] - 2026-12-24
+## [2.1.0] - 2026-12-25
 
 ### Türkçe
 
@@ -20,7 +20,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Karşılama sayfaları:** Sayfalar parmağınla birlikte kayar, bıraktığın yönde yerine oturur.
 - **Gece moduna geçiş düzeldi:** Tema değişirken bazı tarayıcılarda bir an görünen beyaz kartlar ve kaybolan yazılar artık yok; yeni tema her yüzeyi boyandıktan sonra görünür. Geçiş sürerken basılan düğmeler de artık duyuluyor.
 - **Derinlik:** Bir pencere ya da alttan açılan sayfa gelince ekran geriye çekilir, sayfayı parmağınla indirirken yerine döner. Alt çubuktaki seçim iki sekme arasında uzayıp toplanır. Mat temalarda tuşlar kenarına gömülür.
-- **Tek hareket dili:** Açılan, kapanan ve yer değiştiren her şey aynı süre ve eğrileri kullanır. Hareketi azaltma tercihi hepsinde geçerlidir.
+- **Daha akıcı:** Dokununca artık bütün ekran yeniden çizilmez. Sekme değiştirirken, kadranı çevirirken ve ayarları açarken yavaş telefonda hissedilen duraksama yarısından aza indi. Sayaç işlerken ekranda yalnızca sayacın kendisi çizilir.
+- **Tek hareket dili:** Açılan, kapanan ve yer değiştiren her şey aynı yayı kullanır: çabuk kalkar, yumuşak durur. Hareketi azaltma tercihi hepsinde geçerlidir.
+- **Parmağı izleyen anahtarlar:** Tümü, Aktif, Biten gibi seçimler dokunmanın yanında parmakla da kaydırılır.
+- **Basılan yere cevap:** Mat ana tuş bastığın tarafa hafifçe yatar, camda ışık parmağının altında toplanır.
+- **Başlık pencereye gider:** Görevi düzenlerken başlığı satırından kalkıp yazı alanına oturur, vazgeçince geri döner (web).
+- **Listenin kenarları:** Kayan satırlar başlığın altına batar ve alttan doğar (bunu destekleyen tarayıcılarda).
+- **Haftana dokun:** Profil’deki günlük çubukların üstünde parmağını gezdirince o günün süresi yukarıda döner.
+- **Küçük cevaplar:** Görev bitince maskot hoplar, son görev de bitince liste bir kez sırayla göçer. Geri Al’ın altında kalan süre görünür. Alttaki geri sayımı seçince büyük kartın rakamları ona döner.
 - **Görev listesi:** Tamamlanan görevin kutusu damgalanır, yazısı çizilir, görev yeni yerine iner. Yeni görev yazıldığı pencereden çıkıp yerine konur, silinen görev kayarak gider, geri alınan aynı yoldan döner. Web’de satırlar artık yerinden sıçramaz.
 - **Açılır bölümler:** Alt adımlar, kategoriler, arama, görev ayrıntıları, takvim, son oturumlar ve ses denemeleri yumuşak açılır ve kapanır.
 - **Dönen sayaçlar:** Görev sayıları ve geri sayım basamakları mekanik sayaç gibi döner; yalnızca değişen basamak hareket eder.
@@ -58,7 +65,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Welcome pages:** The pages move with your finger and settle in the direction you let go.
 - **Night mode change fixed:** White cards and missing text that some browsers showed for a moment while the theme changed are gone; the new theme appears only after every surface is painted. Taps made during the change are heard too.
 - **Depth:** The screen steps back when a window or bottom sheet opens and returns as you pull the sheet down. The dock selection stretches between two tabs. Keys sink into their edge in matte themes.
-- **One motion language:** Everything that opens, closes or moves shares the same durations and curves. The reduced motion preference applies to all of it.
+- **Smoother:** A tap no longer redraws the whole screen. The pause a slow phone showed when changing tabs, turning the dial or opening settings is less than half of what it was. While the timer runs, only the timer itself is redrawn.
+- **One motion language:** Everything that opens, closes or moves uses the same spring: quick to leave, soft to stop. The reduced motion preference applies to all of it.
+- **Switches that follow your finger:** Choices such as All, Active and Done can be dragged as well as tapped.
+- **Keys answer where you press:** The matte main key leans slightly to the side you press; on glass, light gathers under your finger.
+- **The title travels to the window:** When you edit a task its title lifts off the row and settles in the text field, and returns if you cancel (web).
+- **List edges:** Scrolling rows sink under the header and rise from below (in browsers that support it).
+- **Touch your week:** Run a finger over the daily bars in Profile and that day’s time rolls into place above.
+- **Small answers:** The mascot hops when a task is done, and the list presses in once, row by row, after the last one. A line under Undo shows the time left. Choosing a countdown below rolls the big card’s digits over to it.
 - **Task list:** Completing a task stamps its box, strikes its title and lowers it into its new place. A new task leaves the window it was written in and is set down, a deleted one slides away and an undone one returns the same way. Rows no longer jump on the web.
 - **Expanding sections:** Subtasks, categories, search, task details, calendar, recent sessions and sound previews open and close smoothly.
 - **Rolling counters:** Task counts and countdown digits roll like a mechanical counter; only the digit that changes moves.
