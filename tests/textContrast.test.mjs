@@ -92,8 +92,8 @@ function rooms(palette, ultra) {
 const ultraCss = read('src/theme/ultraWeb.ts');
 /** The colour an Ultra surface gets from the stylesheet, which wins over the palette in a browser. */
 function ultraTint(variant, role) {
-  const at = ultraCss.indexOf(role === 'card' ? `\${${variant}} \${sur} {` : `\${${variant}} [data-ultra-surface="${role}"] {`);
-  const [, r, g, b, a] = ultraCss.slice(at).match(/--ulg-tint:\s*rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/);
+  const start = ultraCss.indexOf(role === 'card' ? `\${${variant}} \${sur} {` : `\${${variant}} [data-ultra-surface="${role}"] {`);
+  const [, r, g, b, a] = ultraCss.slice(start).match(/--ulg-tint:\s*rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/);
   return [toHex([r, g, b].map(Number)), Number(a)];
 }
 /** Strength of the white in a `linear-gradient` recipe at a share of the height. */
