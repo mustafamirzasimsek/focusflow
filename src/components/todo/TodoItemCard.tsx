@@ -62,6 +62,10 @@ import { resolveTodoSwipe } from '@/utils/todoSwipe';
 
 /** Üstü çizili yazı ve onay işareti zaten "bitti" der; yazı okunur kalsın. */
 const DONE_OPACITY = 0.92;
+/** Görev metni: dokunuş altındaki düzenleme tuşuna geçer, ekran okuyucu metni zaten o tuşun adında duyar. */
+const SEEN_ONLY = {
+  pointerEvents: 'none', 'aria-hidden': true, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants',
+} as const;
 /** Damgadan ve çizgiden sonra kart zemine iner. */
 const SINK_MS = 160;
 const SOFT_SWIPE_LIMIT = 116;
@@ -575,43 +579,49 @@ export const TodoItemCard = memo(function TodoItemCard({
                     {({ pressed }) => <StampCheck checked={item.completed} pressed={pressed} motionActive={motionActive} />}
                   </Pressable>
 
-                  {/* Görev metni (dokunarak düzenle) */}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t(`Görevi düzenle: ${item.title}`, `Edit task: ${item.title}`)}
-                    onPress={() => onEdit(item)}
-                    onPressIn={() => bodyPress.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn }))}
-                    onPressOut={() => bodyPress.set(withTiming(0, { duration: MOTION_DURATIONS.pressOut }))}
-                    style={styles.textPressable}
-                  >
-                    <Animated.View style={[styles.textBlock, bodyAnimStyle]}>
-                      <StrikeText done={item.completed} motionActive={motionActive} color={item.completed ? palette.inkMuted : palette.ink}
-                        style={[styles.title, { fontFamily: FONTS.uiSemiBold }]}>
-                        {item.title}
-                      </StrikeText>
+                  {/* Görev metni: düzenleme tuşu yazının altında bütün alanı kaplar, alt adım tuşu onun üstünde ayrı durur. */}
+                  <View style={styles.textArea}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t(`Görevi düzenle: ${item.title}`, `Edit task: ${item.title}`)}
+                      onPress={() => onEdit(item)}
+                      onPressIn={() => bodyPress.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn }))}
+                      onPressOut={() => bodyPress.set(withTiming(0, { duration: MOTION_DURATIONS.pressOut }))}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <Animated.View pointerEvents="box-none" style={[styles.textBlock, bodyAnimStyle]}>
+                      <View {...SEEN_ONLY} style={styles.textBlock}>
+                        <StrikeText done={item.completed} motionActive={motionActive} color={item.completed ? palette.inkMuted : palette.ink}
+                          style={[styles.title, { fontFamily: FONTS.uiSemiBold }]}>
+                          {item.title}
+                        </StrikeText>
 
-                      {item.note ? (
-                        <Text
-                          numberOfLines={2}
-                          style={[styles.note, { color: palette.inkMuted, fontFamily: FONTS.ui }]}
-                        >
-                          {item.note}
-                        </Text>
-                      ) : null}
+                        {item.note ? (
+                          <Text
+                            numberOfLines={2}
+                            style={[styles.note, { color: palette.inkMuted, fontFamily: FONTS.ui }]}
+                          >
+                            {item.note}
+                          </Text>
+                        ) : null}
+                      </View>
 
-                      <View style={styles.microMeta}>
-                        <View style={[styles.catDot, { backgroundColor: categoryColor }]} />
-                        <Text
-                          style={[
-                            styles.metaText,
-                            { color: item.completed ? palette.inkMuted : palette.inkSubtle, fontFamily: FONTS.uiMedium },
-                          ]}
-                        >
-                          {getCategoryLabel(category.id, lang)}
-                        </Text>
+                      <View pointerEvents="box-none" style={styles.microMeta}>
+                        <View {...SEEN_ONLY} style={styles.metaCategory}>
+                          <View style={[styles.catDot, { backgroundColor: categoryColor }]} />
+                          <Text
+                            style={[
+                              styles.metaText,
+                              { color: item.completed ? palette.inkMuted : palette.inkSubtle, fontFamily: FONTS.uiMedium },
+                            ]}
+                          >
+                            {getCategoryLabel(category.id, lang)}
+                          </Text>
+                        </View>
 
                         {scheduleBadgeLabel ? (
                           <View
+                            {...SEEN_ONLY}
                             style={[
                               styles.schedulePill,
                               {
@@ -666,6 +676,7 @@ export const TodoItemCard = memo(function TodoItemCard({
 
                         {typeof item.pomodoroCount === 'number' && item.pomodoroCount > 0 ? (
                           <View
+                            {...SEEN_ONLY}
                             style={[
                               styles.focusPill,
                               {
@@ -687,7 +698,7 @@ export const TodoItemCard = memo(function TodoItemCard({
                         ) : null}
                       </View>
                     </Animated.View>
-                  </Pressable>
+                  </View>
 
                   {/* Sakin sağ eylemler: Odaklan + Sil (aksan yalnızca birincil CTA'da) */}
                   <View style={styles.rightActions}>
@@ -866,7 +877,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  textPressable: {
+  textArea: {
     flex: 1,
     minWidth: 0,
     paddingVertical: 13,
@@ -894,6 +905,7 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 2,
   },
+  metaCategory: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   schedulePill: {
     paddingHorizontal: 6,
     paddingVertical: 1.5,

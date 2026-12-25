@@ -50,3 +50,31 @@ test('a radio is checked, never selected', () => {
     if (/accessibilityRole="radio"/.test(tag)) assert.doesNotMatch(tag, /accessibilityState=\{\{ selected/, `${file}: ${tag.slice(0, 80)}`);
   }
 });
+
+const CONTROLS = ['Pressable', 'AnimatedPressable', 'TactilePressable', 'BevelButton', 'SelectChip'];
+
+/** Controls opened inside another control, walking the tags in order. */
+function nestedControls(source) {
+  const found = [];
+  const open = [];
+  const tag = new RegExp(`<(/?)(${CONTROLS.join('|')})(?=[\\s>/])`, 'g');
+  for (const { index, 1: closing, 2: name } of source.matchAll(tag)) {
+    if (closing) { open.pop(); continue; }
+    if (/[\w.]/.test(source[index - 1] ?? '')) continue; // ComponentRef<typeof Pressable> and the like
+    let depth = 0;
+    let end = index;
+    for (; end < source.length; end += 1) {
+      if (source[end] === '{') depth += 1;
+      else if (source[end] === '}') depth -= 1;
+      else if (source[end] === '>' && depth === 0) break;
+    }
+    if (open.length > 0) found.push(`${name} in ${open.at(-1)}`);
+    if (source[end - 1] !== '/') open.push(name);
+  }
+  return found;
+}
+
+test('no control sits inside another control', () => {
+  assert.deepEqual(nestedControls('<Pressable a={() => 1}><View><BevelButton/></View></Pressable><SelectChip />'), ['BevelButton in Pressable']);
+  for (const file of files) assert.deepEqual(nestedControls(read(file)), [], file);
+});
