@@ -26,7 +26,8 @@ export default async (scene) => {
       const parent = new Map(); profile.nodes.forEach((n) => (n.children ?? []).forEach((c) => parent.set(c, n.id)));
       const total = {}; profile.samples.forEach((id, i) => { const seen = new Set(); for (let q = id; q; q = parent.get(q)) { const f = byId.get(q).callFrame, k = (f.functionName || '(anon)') + ':' + f.lineNumber; if (!seen.has(k)) { seen.add(k); total[k] = (total[k] ?? 0) + (profile.timeDeltas[i] ?? 0) / 1000; } } });
       const top = (o, n) => Object.entries(o).filter(([k]) => !/^\((idle|program|root|garbage)/.test(k)).sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, v]) => k + '=' + Math.round(v)).join(' ');
-      (hot[name] ??= []).push('self ' + top(self, 14) + '\n   total ' + top(total, 34));
+      const own = Object.fromEntries(Object.entries(total).filter(([k]) => /^(use)?[A-Z]\w+:/.test(k) && !/^(View|Text|Pressable|StyleSheet|Animated|ForwardRef|Provider|Svg|Path|Rect|G|Circle|TouchableOpacity|HTML|DOM|IntersectionObserver|ResizeObserver|MessagePort):/.test(k)));
+      (hot[name] ??= []).push('self ' + top(self, 10) + '\nRESULT hot2 ' + name + ' ' + top(own, 40));
     }
     const b = await metrics(); const diff = (k) => Math.round((b[k] - a[k]) * (k.endsWith('Duration') ? 1000 : 1));
     (table[name] ??= []).push({ frames: r.n, fps: r.n / (r.span / 1000), worst: Math.max(...r.d), miss: r.d.filter((x) => x > 25).length, bad: r.d.filter((x) => x > 50).length, jank: r.d.reduce((s, x) => s + Math.max(0, x - 17), 0),
