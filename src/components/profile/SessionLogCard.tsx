@@ -80,7 +80,7 @@ export function SessionLogCard({ entries, history, todayKey }: SessionLogCardPro
       {splitRows.length === 0 ? (
         <View style={[styles.emptyWell, well]}>
           <Text style={[styles.emptyText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-            {t('Göreve bağlı odakların burada görünür.', 'Focus linked to a task shows up here.')}
+            {t('Göreve bağlı oturumların burada görünür.', 'Sessions linked to a task show up here.')}
           </Text>
         </View>
       ) : (

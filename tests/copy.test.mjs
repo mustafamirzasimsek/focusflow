@@ -31,9 +31,30 @@ test('JSON is only a badge beside the backup row', () => {
 });
 
 test('the two rest days a week that the card promises are the two the streak allows', () => {
-  assert.ok(pairs.some(({ tr, en }) => tr === 'Haftada iki gün dinlenmek seriyi bozmaz.' && en === 'Two rest days a week keep your streak.'));
+  assert.ok(pairs.some(({ tr, en }) => tr === 'Haftada iki gün dinlensen de serin sürer.' && en === 'You can rest two days a week and keep your streak.'));
   const focus = { minutes: 25, sessions: 1 };
   const week = (days) => Object.fromEntries(days.map((day) => [`2026-12-${String(day).padStart(2, '0')}`, focus]));
   assert.equal(computeStreak(week([14, 15, 16, 19, 20]), '2026-12-20').days, 5);
   assert.equal(computeStreak(week([14, 15, 16, 20]), '2026-12-20').days, 1);
+});
+
+test('one word per thing: an open task, a finished session, the introduction and the quick tour', () => {
+  const where = (pick) => pairs.filter(({ tr, en }) => pick(tr, en)).map(({ file, tr, en }) => `${file}: ${tr} | ${en}`);
+  assert.deepEqual(where((tr, en) => /aktif/i.test(tr) || /\bactive (?:task|\$)/i.test(en)), []);
+  assert.deepEqual(where((tr) => /seans/i.test(tr)), []);
+  // "Tur" is a lap of the stopwatch or the quick tour. A finished focus is an "oturum".
+  const laps = /StopwatchPanel|PaywallModal|onboarding\/|SettingsModal|FocusCompleteModal/;
+  assert.deepEqual(pairs.filter(({ file, tr }) => /(?<!\p{L})tur(?:u|un|unu|lar\p{L}*)?(?!\p{L})/iu.test(tr) && !laps.test(file)), []);
+  for (const { file, tr, en } of pairs.filter(({ file }) => /onboarding\/|SettingsModal/.test(file))) {
+    const said = `${file}: ${tr} | ${en}`;
+    if (/tanıtım/i.test(tr)) assert.match(en, /introduction/i, said);
+    if (/\btour\b/i.test(en)) assert.match(tr + en, /kısa tur.*quick tour/i, said);
+    assert.doesNotMatch(en, /onboarding|\bstory\b/i, said);
+  }
+});
+
+test('the profile shows the minutes of today when no whole session was finished', () => {
+  const profile = read('app/(tabs)/profile.tsx');
+  assert.match(profile, /onlyMinutesToday = dailyStats\.completedSessions === 0 && dailyStats\.totalFocusMinutes > 0;/);
+  assert.match(profile, /numberText: String\(onlyMinutesToday \? dailyStats\.totalFocusMinutes : dailyStats\.completedSessions\)/);
 });

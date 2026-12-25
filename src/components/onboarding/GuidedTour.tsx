@@ -146,7 +146,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
     if (stage === steps.length - 1) finish(true);
     else go(stage + 1);
   };
-  const primary = welcome ? t('Evet, tanıtımı başlat', 'Yes, show me around')
+  const primary = welcome ? t('Evet, kısa turu başlat', 'Yes, show me around')
     : theme ? t('Bu temayla devam et', 'Continue with this theme')
     : stage === steps.length - 1 ? t('Başlayalım', 'Let’s get started')
     : t('Sonraki', 'Next');
@@ -162,7 +162,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
       aria-modal
       accessibilityViewIsModal
       role="dialog"
-      aria-label={t(`${mascotName} ile tanıtım`, `Tour with ${mascotName}`)}
+      aria-label={t(`${mascotName} ile kısa tur`, `Quick tour with ${mascotName}`)}
       style={[
         StyleSheet.absoluteFill, styles.overlay,
         { backgroundColor: step
@@ -221,7 +221,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
                 <Text style={[styles.link, { color: palette.ink }]}>{t('Geri', 'Back')}</Text>
               </Pressable>}
               <Pressable accessibilityRole="button" onPress={() => finish(false)} style={styles.touch}>
-                <Text style={[styles.link, { color: palette.inkMuted }]}>{t('Tanıtımı geç', 'Skip tour')}</Text>
+                <Text style={[styles.link, { color: palette.inkMuted }]}>{t('Kısa turu geç', 'Skip quick tour')}</Text>
               </Pressable>
             </View>
           </ScrollView>

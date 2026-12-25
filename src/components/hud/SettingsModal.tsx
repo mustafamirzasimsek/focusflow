@@ -1206,7 +1206,7 @@ export function SettingsModal({
                       ]}
                     >
                       {settings.soundEnabled ? <SoundPreviews /> : null}
-                      {renderOnboardingEntry('tour', t('Tanıtım turunu önizle', 'Preview the guided tour'),
+                      {renderOnboardingEntry('tour', t('Kısa turu önizle', 'Preview the quick tour'),
                         withMascotName(t('Temanı seç ve Buti ile dört ekranı gez.', 'Pick a theme and explore all four screens with Buti.'), mascotName))}
                       {/* Tanıtım Hikayesi Kontrolleri */}
                       <View style={styles.devSubHeader}>
@@ -1216,14 +1216,14 @@ export function SettingsModal({
                             { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
                           ]}
                         >
-                          {t('TANITIM HİKAYESİ', 'ONBOARDING STORY')}
+                          {t('TANITIM', 'INTRODUCTION')}
                         </Text>
                       </View>
 
                       <View style={styles.devActionsRow}>
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel="Tanıtım hikayesini önizle"
+                          accessibilityLabel="Tanıtımı önizle"
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
                             onClose();
@@ -1245,13 +1245,13 @@ export function SettingsModal({
                               { color: palette.text.primary, fontFamily: FONTS.uiSemiBold },
                             ]}
                           >
-                            {t('Hikayeyi Önizle', 'Preview Story')}
+                            {t('Tanıtımı önizle', 'Preview introduction')}
                           </Text>
                         </Pressable>
 
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel="Tanıtım hikayesini baştan başlat"
+                          accessibilityLabel="Tanıtımı baştan başlat"
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
                             onClose();
@@ -1374,7 +1374,7 @@ export function SettingsModal({
                               { color: palette.inkMuted, fontFamily: FONTS.ui },
                             ]}
                           >
-                            {t('Her yenilemede hikayeyi otomatik aç', 'Auto-open story on reload')}
+                            {t('Her yenilemede ilk sayfayı aç', 'Open the first page on every reload')}
                           </Text>
                         </View>
 
