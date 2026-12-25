@@ -291,7 +291,7 @@ test('a session that cannot be written stops the focus part, and the next try br
   assert.equal(JSON.parse(device.db.get(TODOS)).length, 2, 'the other parts are not held back');
   fault[keys.log] = false;
   assert.equal(await device.restore(file()), null);
-  assert.deepEqual(JSON.parse(device.db.get(keys.history)), { ...full.focusHistory, [today]: { ...full.focusHistory[today], lastPomodoroReceiptId: receipt(100).id } });
+  assert.deepEqual(JSON.parse(device.db.get(keys.history)), { ...full.focusHistory, [today]: { ...full.focusHistory[today], lastPomodoroReceiptId: receipt(100).id, receiptIds: [receipt(100).id] } });
   assert.equal(JSON.parse(device.db.get(keys.log)).length, 4);
 });
 
