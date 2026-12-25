@@ -44,6 +44,8 @@ function SegmentLabel({ index, position, label }: { index: number; position: Sha
 
 /** Kapsül parmağın altındayken ucun ötesine en çok bu kadar bölme esner. */
 const STRETCH = 0.16;
+/** Dokunuş anında okunur, çizim sırasında değil. */
+const sinceStart = () => performance.now();
 
 /**
  * Liste durumu, Pomodoro/Kronometre ve süre türü için tek bölmeli anahtar. Basılabilir ya da kapsülü
@@ -75,13 +77,13 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
   const draggedAt = useRef(-1000);
 
   const detent = useStableCallback(() => { void triggerSelectHaptic(settings.hapticsEnabled); });
-  const hold = useStableCallback(() => { draggedAt.current = performance.now(); });
+  const hold = useStableCallback(() => { draggedAt.current = sinceStart(); });
   const settle = useStableCallback((index: number) => {
-    draggedAt.current = performance.now();
+    draggedAt.current = sinceStart();
     const item = items[index];
     if (item && item.id !== value) onChange(item.id);
   });
-  const choose = (id: Id) => { if (performance.now() - draggedAt.current > 120) onChange(id); };
+  const choose = (id: Id) => { if (sinceStart() - draggedAt.current > 120) onChange(id); };
 
   const slide = useMemo(() => Gesture.Pan()
     .activeOffsetX([-6, 6])

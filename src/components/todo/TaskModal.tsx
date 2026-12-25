@@ -65,14 +65,14 @@ interface TaskModalProps {
 const newSubtaskId = (count: number) => `sub-${Date.now()}-${count + 1}`;
 
 function TaskForm({
-  titleField,
+  titleFieldRef,
   visible,
   editingTodo,
   onClose,
   onSave,
 }: {
   /** Başlık kutusu: düzenlenen görevin başlığı buraya oturur ve buradan döner. */
-  titleField: RefObject<ComponentRef<typeof TextInput> | null>;
+  titleFieldRef: RefObject<ComponentRef<typeof TextInput> | null>;
   visible: boolean;
   editingTodo: TodoItem | null;
   onClose: () => void;
@@ -111,10 +111,10 @@ function TaskForm({
     return () => { active.current = false; };
   }, [visible]);
   useLayoutEffect(() => {
-    titleField.current = titleInputRef.current;
+    titleFieldRef.current = titleInputRef.current;
     seatTitle(titleInputRef.current);
-    return () => { titleField.current = null; };
-  }, [titleField]);
+    return () => { titleFieldRef.current = null; };
+  }, [titleFieldRef]);
   const [detailsOpen, setDetailsOpen] = useState(Boolean(editingTodo));
   const [focusedField, setFocusedField] = useState<'title' | 'note' | 'subtask' | null>(null);
 
@@ -731,7 +731,7 @@ export function TaskModal({ visible, editingTodo, titleOf, onClose, onSave }: Ta
   const [prevVisible, setPrevVisible] = useState(visible);
   const [sessionTodo, setSessionTodo] = useState<TodoItem | null>(editingTodo);
   const [sessionId, setSessionId] = useState(0);
-  const titleField = useRef<ComponentRef<typeof TextInput> | null>(null);
+  const titleFieldRef = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   if (visible !== prevVisible) {
     setPrevVisible(visible);
@@ -747,7 +747,7 @@ export function TaskModal({ visible, editingTodo, titleOf, onClose, onSave }: Ta
     <InteractiveBottomSheet
       visible={visible}
       onClose={() => { releaseTitle(); onClose(); }}
-      onLeave={() => { if (sessionTodo) returnTitle(titleField.current, titleOf(sessionTodo.id) ?? sessionTodo.title); }}
+      onLeave={() => { if (sessionTodo) returnTitle(titleFieldRef.current, titleOf(sessionTodo.id) ?? sessionTodo.title); }}
       title={modalTitle}
       headerIcon={
         sessionTodo ? (
@@ -759,7 +759,7 @@ export function TaskModal({ visible, editingTodo, titleOf, onClose, onSave }: Ta
       maxWidth={460}
     >
       <TaskForm
-        titleField={titleField}
+        titleFieldRef={titleFieldRef}
         key={`${sessionTodo?.id ?? 'new-task'}-${sessionId}`}
         visible={visible}
         editingTodo={sessionTodo}
