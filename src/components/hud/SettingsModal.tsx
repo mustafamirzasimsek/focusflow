@@ -362,7 +362,7 @@ export function SettingsModal({
   const jumpWhenPlaced = useRef<Section | null>(null);
   useEffect(() => {
     if (!motion.mounted) return;
-    const rest = setTimeout(() => startTransition(() => setWhole(true)), motion.reducedMotion ? 0 : 380);
+    const rest = setTimeout(() => startTransition(() => setWhole(true)), motion.reducedMotion ? 0 : 460);
     return () => { clearTimeout(rest); offsets.current = {}; jumpWhenPlaced.current = null; };
   }, [motion.mounted, motion.reducedMotion]);
   const jumpTo = (id: Section) => {

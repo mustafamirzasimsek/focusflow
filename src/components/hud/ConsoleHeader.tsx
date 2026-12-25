@@ -58,12 +58,12 @@ function DayProgressFill({ ratio, color, sheen, motionActive }: {
     const completedNow = ratio >= 1 && before.current < 1;
     before.current = ratio;
     fill.set(still ? ratio : withTiming(ratio, {
-      duration: MOTION_DURATIONS.slow, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
+      duration: MOTION_DURATIONS.slow, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
     }));
     if (completedNow && !still) {
       glint.set(0);
       glint.set(withDelay(MOTION_DURATIONS.normal, withTiming(1, {
-        duration: MOTION_DURATIONS.slow * 2, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never,
+        duration: 720, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never,
       })));
     }
   }, [fill, glint, ratio, still]);

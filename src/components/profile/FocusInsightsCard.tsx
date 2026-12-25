@@ -57,7 +57,7 @@ function RhythmBar({ height, order, color, visible, reducedMotion }: {
       currentHeight.set(height);
     } else if (visible && currentHeight.get() !== height) {
       currentHeight.set(withDelay(order * 34, withTiming(height, {
-        duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
+        duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
       })));
     }
     return () => cancelAnimation(currentHeight);

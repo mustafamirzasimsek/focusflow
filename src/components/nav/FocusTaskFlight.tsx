@@ -53,7 +53,7 @@ export function FocusTaskFlight({ title, tint, source, destination, copy, onDone
   const progress = useSharedValue(0);
   useEffect(() => {
     if (!destination) return;
-    progress.set(withTiming(1, { duration: 265, easing: MOTION_CURVES.enter }, (done) => {
+    progress.set(withTiming(1, { duration: 420, easing: MOTION_CURVES.glide }, (done) => {
       if (done) scheduleOnRN(onDone);
     }));
     return () => cancelAnimation(progress);

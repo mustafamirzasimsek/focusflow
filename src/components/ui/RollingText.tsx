@@ -21,7 +21,7 @@ function Glyph({ char, direction, lineHeight, height, style, still, ghost }: {
   const settled = useSharedValue(turn);
   useEffect(() => {
     settled.set(still ? turn : withTiming(turn, {
-      duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
+      duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
     }));
   }, [settled, still, turn]);
 

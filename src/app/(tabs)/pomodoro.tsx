@@ -323,7 +323,7 @@ export default function PomodoroScreen({
   }, [settings, windBack]);
   useEffect(() => {
     if (completedSessionPrompt || dialSeat.get() === 1) return;
-    dialSeat.set(reducedMotion ? 1 : withTiming(1, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.enter }));
+    dialSeat.set(reducedMotion ? 1 : withTiming(1, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.glide }));
     digitsIn.set(1);
   }, [completedSessionPrompt, dialSeat, digitsIn, reducedMotion]);
 
@@ -351,7 +351,7 @@ export default function PomodoroScreen({
     });
   }, [instrumentMode, reducedMotion]);
   useEffect(() => {
-    glided.set(withTiming(glide.turn, { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }));
+    glided.set(withTiming(glide.turn, { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never }));
   }, [glide.turn, glided]);
 
   useEffect(() => {

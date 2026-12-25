@@ -41,9 +41,9 @@ export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings
       return;
     }
     progress.set(withTiming(Number(open), {
-      duration: open ? (settingsTreatment ? 340 : MOTION_DURATIONS.reveal)
+      duration: open ? (settingsTreatment ? 420 : MOTION_DURATIONS.reveal)
         : (settingsTreatment ? 200 : MOTION_DURATIONS.dismiss),
-      easing: open ? MOTION_CURVES.enter : MOTION_CURVES.exit,
+      easing: open ? MOTION_CURVES.glide : MOTION_CURVES.exit,
       reduceMotion: ReduceMotion.Never,
     }, (finished) => {
       if (finished && !open) scheduleOnRN(finishExit, generation);
@@ -93,7 +93,7 @@ export function MotionReveal({ children, delay = 0, duration = MOTION_DURATIONS.
       return;
     }
     progress.set(0);
-    const reveal = withTiming(1, { duration, easing: MOTION_CURVES.enter });
+    const reveal = withTiming(1, { duration, easing: MOTION_CURVES.glide });
     progress.set(delay > 0 ? withDelay(delay, reveal) : reveal);
     return () => cancelAnimation(progress);
   }, [delay, duration, progress, reducedMotion]);

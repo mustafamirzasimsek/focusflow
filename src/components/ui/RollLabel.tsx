@@ -25,14 +25,14 @@ export function RollLabel({ text, textStyle, height, fit = false, align = 'cente
   const { previous, turn } = state;
   const settled = useSharedValue(turn);
   useEffect(() => {
-    settled.set(reducedMotion ? turn : withTiming(turn, { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }));
+    settled.set(reducedMotion ? turn : withTiming(turn, { duration: 300, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never }));
   }, [reducedMotion, settled, turn]);
 
   const width = useSharedValue(0);
   const [measured, setMeasured] = useState(false);
   const measure = (next: number) => {
     if (next <= 0) return;
-    width.set(!measured || reducedMotion ? next : withTiming(next, { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }));
+    width.set(!measured || reducedMotion ? next : withTiming(next, { duration: 300, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never }));
     if (!measured) setMeasured(true);
   };
 

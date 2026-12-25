@@ -145,7 +145,7 @@ export const TodoItemCard = memo(function TodoItemCard({
     const bodyTarget = item.completed ? DONE_OPACITY : 1;
     const settle = (target: number) => (item.completed
       ? withDelay(STRIKE_DELAY_MS, withTiming(target, { duration: SINK_MS, easing: MOTION_CURVES.move }))
-      : withTiming(target, { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES.enter }));
+      : withTiming(target, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.glide }));
     contentOpacity.set(animate ? settle(bodyTarget) : bodyTarget);
     sink.set(animate ? settle(item.completed ? 1 : 0) : item.completed ? 1 : 0);
     completionFrame.set(0);
@@ -461,7 +461,7 @@ export const TodoItemCard = memo(function TodoItemCard({
       exiting={animateCellLifecycle ? FadeOut.duration(MOTION_DURATIONS.instant) : undefined}
       layout={
         animateCellLifecycle
-          ? LinearTransition.duration(MOTION_DURATIONS.reorder).easing(MOTION_CURVES.enter)
+          ? LinearTransition.duration(MOTION_DURATIONS.reorder).easing(MOTION_CURVES.glide)
           : undefined
       }
       {...listRowMarker(item.id)}

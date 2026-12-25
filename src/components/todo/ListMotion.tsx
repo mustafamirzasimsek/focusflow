@@ -85,7 +85,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
       const row = rows.get(id);
       row?.getAnimations?.().forEach((animation) => animation.cancel());
       row?.animate?.([{ transform: `translateY(${fromY}px)` }, { transform: 'none' }],
-        { duration: MOTION_DURATIONS.reorder, delay, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
+        { duration: MOTION_DURATIONS.reorder, delay, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
     }
     plan.entered.slice(0, MAX_STAGGERED_ROWS).forEach((id, order) => {
       const row = rows.get(id);
@@ -97,7 +97,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
       row?.animate?.([
         { opacity: 0, transform: 'translateY(-10px) scale(0.975)' },
         { opacity: 1, transform: 'none' },
-      ], { duration: MOTION_DURATIONS.reveal, delay: 40 + delay + order * 26, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
+      ], { duration: MOTION_DURATIONS.reveal, delay: 40 + delay + order * 26, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
     });
     this.fadeOut(snapshot.ghosts, filtered ? MOTION_DURATIONS.instant : 120);
   }
@@ -111,7 +111,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
         row.animate?.(frames, { duration: RETURN.duration, easing: RETURN.easing, fill: 'backwards' });
       } catch {
         // `linear()` eğrisini bilmeyen tarayıcı.
-        row.animate?.(frames, { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
+        row.animate?.(frames, { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
       }
       return;
     }
