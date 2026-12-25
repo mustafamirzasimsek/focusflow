@@ -18,7 +18,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { openPrivacyNotice, openWebPasswordReset } from '@/utils/legalLinks';
@@ -380,7 +380,6 @@ export function AuthTerminalCard() {
                   showPassword ? t('Şifreyi gizle', 'Hide password') : t('Şifreyi göster', 'Show password')
                 }
                 onPress={() => setShowPassword((prev) => !prev)}
-                hitSlop={8}
                 style={styles.eyeBtn}
               >
                 <EyePixelIcon size={16} color={palette.inkMuted} hidden={!showPassword} />
@@ -443,7 +442,6 @@ export function AuthTerminalCard() {
               accessibilityRole="link"
               accessibilityLabel={t('Şifremi unuttum, web sayfasında yenile', 'Forgot password, reset it on the web page')}
               onPress={openWebPasswordReset}
-              hitSlop={8}
               style={styles.noticeLink}
             >
               <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
@@ -460,7 +458,6 @@ export function AuthTerminalCard() {
               accessibilityRole="link"
               accessibilityLabel={t('Aydınlatma metnini aç', 'Open the privacy notice')}
               onPress={openPrivacyNotice}
-              hitSlop={8}
               style={styles.noticeLink}
             >
               <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
@@ -520,18 +517,20 @@ const styles = StyleSheet.create({
   tabsShell: {
     borderWidth: 1,
     borderRadius: RADIUS.md,
-    padding: 3,
+    paddingHorizontal: 3,
+    paddingVertical: 1,
   },
+  // Seçim kutusu 40 piksel görünür, dokunma alanı 44'tür.
   tabsTrack: {
     flexDirection: 'row',
     position: 'relative',
-    height: 40,
+    height: MIN_TOUCH_TARGET,
     overflow: 'hidden',
   },
   activeIndicator: {
     position: 'absolute',
-    top: 0,
-    bottom: 0,
+    top: 2,
+    bottom: 2,
     left: 0,
     width: '50%',
     borderWidth: 1,
@@ -613,7 +612,7 @@ const styles = StyleSheet.create({
   passwordRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingRight: 6,
+    paddingRight: 2,
   },
   passwordInput: {
     flex: 1,
@@ -624,8 +623,8 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? { outlineWidth: 0 } : null),
   },
   eyeBtn: {
-    width: 36,
-    height: 36,
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -651,8 +650,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.2,
   },
+  // Yazı yerinde durur; dokunma alanı satır aralığına taşar.
   noticeLink: {
-    minHeight: 32,
+    minHeight: MIN_TOUCH_TARGET,
+    marginVertical: -6,
     justifyContent: 'center',
   },
   noticeLinkText: {

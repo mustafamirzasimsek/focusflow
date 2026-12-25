@@ -231,6 +231,7 @@ const styles = StyleSheet.create({
     minWidth: 168,
   },
   actionBtnContent: {
+    minHeight: 42,
     paddingHorizontal: SPACING.lg,
     paddingVertical: 10,
     alignItems: 'center',

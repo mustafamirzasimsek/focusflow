@@ -182,7 +182,7 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
         void signOut().then((ok) => {
           if (!ok) warn(t('Çıkış yapılamadı. Tekrar dene.', 'Could not sign out. Please try again.'));
         });
-      }} disabled={busy}>
+      }} disabled={busy} style={styles.secondaryButton}>
         <Text style={{ color: palette.text.primary }}>{t('Vazgeç ve çıkış yap', 'Cancel and sign out')}</Text>
       </Pressable> : <>
         <View style={styles.secondaryActions}>

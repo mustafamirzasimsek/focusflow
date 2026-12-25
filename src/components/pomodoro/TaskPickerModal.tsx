@@ -239,8 +239,9 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   clearBtn: {
-    paddingVertical: 10,
+    minHeight: 42,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   clearText: {
     fontSize: 12,

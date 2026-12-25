@@ -417,16 +417,22 @@ function PaywallContent() {
             accessibilityLabel="Butino Pro penceresini kapat"
             disabled={purchasingPlanId !== null}
             onPress={closePaywall}
-            style={({ pressed }) => [
-              styles.closeBtn,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.borderSubtle,
-                opacity: purchasingPlanId !== null ? 0.45 : pressed ? 0.75 : 1,
-              },
-            ]}
+            style={styles.closeHit}
           >
-            <ClosePixelIcon size={14} color={palette.inkMuted} />
+            {({ pressed }) => (
+              <View
+                style={[
+                  styles.closeBtn,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.borderSubtle,
+                    opacity: purchasingPlanId !== null ? 0.45 : pressed ? 0.75 : 1,
+                  },
+                ]}
+              >
+                <ClosePixelIcon size={14} color={palette.inkMuted} />
+              </View>
+            )}
           </Pressable>
         </View>
 
@@ -715,6 +721,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: SPACING.sm,
   },
+  closeHit: { width: 44, height: 44, margin: -6, alignItems: 'center', justifyContent: 'center' },
   closeBtn: {
     width: 32,
     height: 32,
@@ -901,8 +908,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   restoreBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 10,
-    paddingVertical: 4,
   },
   restoreBtnText: {
     fontSize: 12,

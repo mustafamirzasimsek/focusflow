@@ -758,7 +758,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   saveSessionContent: {
-    height: 40,
+    height: 42,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

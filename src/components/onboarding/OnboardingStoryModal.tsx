@@ -443,16 +443,22 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                 accessibilityRole="button"
                 accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 onPress={toggleThemeMode}
-                style={({ pressed }) => [
-                  styles.iconActionBtn,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.borderSubtle,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                ]}
+                style={[styles.topHit, styles.iconHit]}
               >
-                <ThemeConsoleIcon size={15} color={palette.inkMuted} />
+                {({ pressed }) => (
+                  <View
+                    style={[
+                      styles.iconActionBtn,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: palette.borderSubtle,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <ThemeConsoleIcon size={15} color={palette.inkMuted} />
+                  </View>
+                )}
               </Pressable>
               )}
 
@@ -467,23 +473,29 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                       : t('Tanıtımı atla', 'Skip onboarding')
                   }
                   onPress={handleSkipOrClose}
-                  style={({ pressed }) => [
-                    styles.skipBtn,
-                    {
-                      backgroundColor: palette.surface,
-                      borderColor: palette.borderSubtle,
-                      opacity: pressed ? 0.75 : 1,
-                    },
-                  ]}
+                  style={styles.topHit}
                 >
-                  <Text
-                    style={[
-                      styles.skipText,
-                      { color: palette.inkMuted, fontFamily: FONTS.uiMedium, fontWeight: '500' },
-                    ]}
-                  >
-                    {isPreviewMode ? t('Kapat', 'Close') : t('Atla', 'Skip')}
-                  </Text>
+                  {({ pressed }) => (
+                    <View
+                      style={[
+                        styles.skipBtn,
+                        {
+                          backgroundColor: palette.surface,
+                          borderColor: palette.borderSubtle,
+                          opacity: pressed ? 0.75 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.skipText,
+                          { color: palette.inkMuted, fontFamily: FONTS.uiMedium, fontWeight: '500' },
+                        ]}
+                      >
+                        {isPreviewMode ? t('Kapat', 'Close') : t('Atla', 'Skip')}
+                      </Text>
+                    </View>
+                  )}
                 </Pressable>
               ) : null}
             </View>
@@ -759,6 +771,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  // Düğmeler 30 piksel görünür; dokunma alanı 44'tür ve satırın yüksekliğini değiştirmez.
+  topHit: { minHeight: 44, minWidth: 44, marginVertical: -7, alignItems: 'center', justifyContent: 'center' },
+  iconHit: { marginHorizontal: -6 },
   iconActionBtn: {
     width: 32,
     height: 30,

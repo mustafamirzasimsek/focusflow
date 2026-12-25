@@ -283,6 +283,7 @@ const styles = StyleSheet.create({
     flex: 0.6,
   },
   btnContent: {
+    minHeight: 42,
     paddingVertical: 11,
     alignItems: 'center',
     justifyContent: 'center',

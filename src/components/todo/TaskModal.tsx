@@ -586,7 +586,6 @@ function TaskForm({
                   accessibilityLabel={t(`Alt adımı sil: ${sub.title}`, `Remove subtask: ${sub.title}`)}
                   disabled={saving}
                   onPress={() => handleRemoveSubtask(sub.id)}
-                  hitSlop={6}
                   style={styles.subtaskRemoveBtn}
                 >
                   <ClosePixelIcon size={11} color={palette.inkSubtle} />

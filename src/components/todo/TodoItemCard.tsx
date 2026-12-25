@@ -866,7 +866,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minWidth: 0,
-    paddingRight: 3,
   },
   // Kutu 22 piksel görünür; dokunma alanı kartın sol kenarından metne kadar bütün yükseklik.
   checkboxHit: {
@@ -916,10 +915,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
   },
+  // 22 piksel yer tutar; dokunma alanı üstteki yazıya değmeden daha çok aşağıya, kartın boş kenarına taşar.
   subtaskPillHit: {
-    minHeight: 36,
+    minHeight: MIN_TOUCH_TARGET,
     minWidth: MIN_TOUCH_TARGET,
-    marginVertical: -7,
+    marginTop: -9,
+    marginBottom: -13,
+    paddingBottom: 4,
     paddingHorizontal: 2,
     justifyContent: 'center',
   },
@@ -995,7 +997,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   deleteHit: {
-    width: 38,
+    width: MIN_TOUCH_TARGET,
     minHeight: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',

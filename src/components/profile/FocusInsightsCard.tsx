@@ -610,6 +610,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   unlockBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     marginTop: 4,
     paddingHorizontal: 16,
     paddingVertical: 9,
