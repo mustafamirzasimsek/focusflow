@@ -1,5 +1,5 @@
 import { ultraSurface } from '@/theme/ultraMaterial';
-import React, { useEffect, useRef, useState, type ComponentRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Platform,
   Pressable,
@@ -18,6 +18,7 @@ import {
 import { BevelButton } from '@/components/ui/BevelBox';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
+import { releaseTitle, returnTitle, seatTitle } from '@/components/todo/titleLift';
 import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
 import { SelectChip } from '@/components/ui/SelectChip';
 import { StampCheck } from '@/components/ui/StampCheck';
@@ -54,6 +55,8 @@ export interface TaskPayload {
 interface TaskModalProps {
   visible: boolean;
   editingTodo: TodoItem | null;
+  /** Görevin listedeki güncel başlığı; pencere kapanırken yazı o satıra döner. */
+  titleOf: (id: string) => string | undefined;
   onClose: () => void;
   /** `fromY`, başlık kutusunun ekrandaki yüksekliği: yeni görevin satırı oradan yola çıkar. */
   onSave: (payload: TaskPayload, fromY: number | null) => Promise<boolean>;
@@ -62,11 +65,14 @@ interface TaskModalProps {
 const newSubtaskId = (count: number) => `sub-${Date.now()}-${count + 1}`;
 
 function TaskForm({
+  titleField,
   visible,
   editingTodo,
   onClose,
   onSave,
 }: {
+  /** Başlık kutusu: düzenlenen görevin başlığı buraya oturur ve buradan döner. */
+  titleField: RefObject<ComponentRef<typeof TextInput> | null>;
   visible: boolean;
   editingTodo: TodoItem | null;
   onClose: () => void;
@@ -104,6 +110,11 @@ function TaskForm({
     active.current = visible;
     return () => { active.current = false; };
   }, [visible]);
+  useLayoutEffect(() => {
+    titleField.current = titleInputRef.current;
+    seatTitle(titleInputRef.current);
+    return () => { titleField.current = null; };
+  }, [titleField]);
   const [detailsOpen, setDetailsOpen] = useState(Boolean(editingTodo));
   const [focusedField, setFocusedField] = useState<'title' | 'note' | 'subtask' | null>(null);
 
@@ -713,13 +724,14 @@ function TaskForm({
   );
 }
 
-export function TaskModal({ visible, editingTodo, onClose, onSave }: TaskModalProps) {
+export function TaskModal({ visible, editingTodo, titleOf, onClose, onSave }: TaskModalProps) {
   const { palette } = useAppTheme();
   const { t } = useI18n();
 
   const [prevVisible, setPrevVisible] = useState(visible);
   const [sessionTodo, setSessionTodo] = useState<TodoItem | null>(editingTodo);
   const [sessionId, setSessionId] = useState(0);
+  const titleField = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   if (visible !== prevVisible) {
     setPrevVisible(visible);
@@ -734,7 +746,8 @@ export function TaskModal({ visible, editingTodo, onClose, onSave }: TaskModalPr
   return (
     <InteractiveBottomSheet
       visible={visible}
-      onClose={onClose}
+      onClose={() => { releaseTitle(); onClose(); }}
+      onLeave={() => { if (sessionTodo) returnTitle(titleField.current, titleOf(sessionTodo.id) ?? sessionTodo.title); }}
       title={modalTitle}
       headerIcon={
         sessionTodo ? (
@@ -746,6 +759,7 @@ export function TaskModal({ visible, editingTodo, onClose, onSave }: TaskModalPr
       maxWidth={460}
     >
       <TaskForm
+        titleField={titleField}
         key={`${sessionTodo?.id ?? 'new-task'}-${sessionId}`}
         visible={visible}
         editingTodo={sessionTodo}

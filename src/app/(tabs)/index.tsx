@@ -17,6 +17,7 @@ import { TaskModal, type TaskPayload } from '@/components/todo/TaskModal';
 import { COMPLETE_HOLD_MS, ListMotion } from '@/components/todo/ListMotion';
 import { useCompletionHold } from '@/components/todo/useCompletionHold';
 import { TodoItemCard } from '@/components/todo/TodoItemCard';
+import { liftTitle } from '@/components/todo/titleLift';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
 import { useAppData } from '@/context/AppDataContext';
@@ -159,9 +160,10 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
 
   const handleEditTodo = useCallback((todo: TodoItem) => {
     void triggerSelectHaptic(settings.hapticsEnabled);
+    if (!reducedMotion && !todo.completed) liftTitle(todo.id, todo.title);
     setEditingTodo(todo);
     setTaskModalOpen(true);
-  }, [settings.hapticsEnabled]);
+  }, [reducedMotion, settings.hapticsEnabled]);
 
   const renderTodo = useCallback(({ item }: { item: TodoItem }) => (
     <TodoItemCard
@@ -348,6 +350,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
           <TaskModal
             visible={taskModalOpen}
             editingTodo={editingTodo}
+            titleOf={(id) => todos.find((item) => item.id === id)?.title}
             onClose={() => {
               setTaskModalOpen(false);
               setEditingTodo(null);
