@@ -68,6 +68,7 @@ import { announceArrival, type Arrival } from '@/utils/arrivals';
 import { contactMs, feel } from '@/utils/feel';
 import { withResumeNote } from '@/utils/finishWindow';
 import { playSoundEffect, playWebPomodoroAlarm } from '@/utils/soundEffects';
+import { syncNativePomodoroAlert, wasNativePomodoroAlertPresented } from '@/utils/nativePomodoroAlert';
 import {
   primeWebPomodoroNotification, showWebPomodoroNotification,
 } from '@/utils/webPomodoroAlert';
@@ -339,6 +340,32 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   // While running, only the deadline is persistent; there is no write per tick.
   const pausedSeconds = isRunning ? null : remainingSeconds;
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || !timerReady) return;
+    const updateAlarm = () => {
+      const deadline = endTimestampRef.current;
+      if (!isRunning || deadline === null || deadline <= Date.now()) {
+        syncNativePomodoroAlert(null);
+        return;
+      }
+      const focus = phase === 'odak';
+      syncNativePomodoroAlert({
+        deadline, focus,
+        sound: settings.soundEnabled,
+        vibration: settings.hapticsEnabled,
+        label: focus ? translateText(settings.language, 'Odaklanılıyor', 'Focusing')
+          : translateText(settings.language, 'Mola', 'Break'),
+        message: focus ? translateText(settings.language, 'Odak süresi bitti.', 'Focus time is up.')
+          : translateText(settings.language, 'Mola bitti.', 'Break time is up.'),
+      });
+    };
+    updateAlarm();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') updateAlarm();
+    });
+    return () => subscription.remove();
+  }, [isRunning, phase, timerReady, settings.language, settings.soundEnabled, settings.hapticsEnabled]);
   useEffect(() => {
     if (!timerReady) return;
     const snapshot: PomodoroTimerSnapshot = {
@@ -642,7 +669,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         cycleCount: curCycle,
         language: curLang,
         hapticsEnabled,
-        soundEnabled,
       } = latestRef.current;
 
       const { nextPhase, nextCycleCount } = getNextPomodoroPhase(curPhase, curCycle);
@@ -650,7 +676,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (curPhase !== 'odak' || receipt) {
         void triggerSuccessHaptic(hapticsEnabled);
         if (Platform.OS !== 'web' && Date.now() - expectedDeadline < 2000) {
-          void playSoundEffect(curPhase === 'odak' ? 'pomodoroDone' : 'breakDone', soundEnabled);
+          void wasNativePomodoroAlertPresented(expectedDeadline).then((presented) => {
+            if (!presented && Date.now() - expectedDeadline < 2000) {
+              void playSoundEffect(curPhase === 'odak' ? 'pomodoroDone' : 'breakDone', latestRef.current.soundEnabled);
+            }
+          });
         }
 
         if (receipt) {

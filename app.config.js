@@ -10,6 +10,17 @@ module.exports = ({ config }) => {
     throw new Error('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY must contain a Supabase publishable key.');
   }
 
+  const nativeAppId = (kind, value, current) => {
+    if (!value) return current;
+    if (!/^[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*){2,}$/.test(value)) {
+      throw new Error(`${kind} must be a reverse-DNS application identifier.`);
+    }
+    return value;
+  };
+  const iosBundleIdentifier = nativeAppId('BUTINO_IOS_BUNDLE_ID', process.env.BUTINO_IOS_BUNDLE_ID, config.ios?.bundleIdentifier);
+  const androidPackage = nativeAppId('BUTINO_ANDROID_PACKAGE', process.env.BUTINO_ANDROID_PACKAGE, config.android?.package);
+  if (iosBundleIdentifier) config = { ...config, ios: { ...config.ios, bundleIdentifier: iosBundleIdentifier } };
+  if (androidPackage) config = { ...config, android: { ...config.android, package: androidPackage } };
   const isGitHubPages = process.env.GITHUB_PAGES === 'true';
 
   if (!isGitHubPages) {
