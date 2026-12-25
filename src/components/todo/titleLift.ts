@@ -3,7 +3,8 @@ import { MOTION_CURVES_CSS, MOTION_DURATIONS } from '@/theme/motion';
 
 /*
  * Düzenlenen görevin başlığı satırdan kalkar, açılan pencerede yazı kutusuna oturur; pencere kapanınca satırına
- * döner. Yolda küçük bir etiket gibi durur: arkası doludur, üstünden geçtiği yazıyla karışmaz. Hareketi tarayıcı çizer, pencere kurulurken takılmaz.
+ * döner. Yolda küçük bir etiket gibi durur: arkası doludur, üstünden geçtiği yazıyla karışmaz. Pencerenin yol
+ * üstündeki yazıları (başlığı ve etiketi) o geçince belirir. Hareketi tarayıcı çizer, pencere kurulurken takılmaz.
  * Yerel uygulamada ve uygun olmayan durumda (iki satırlık başlık, ekran dışındaki satır) pencere eskisi gibi açılır.
  */
 
@@ -97,7 +98,20 @@ function fly(title: string, look: Look, height: number, from: Place, to: Place, 
   flight.onfinish = flight.oncancel = end;
 }
 
-const veil = (field: HTMLElement, hidden: boolean) => field.style.setProperty('-webkit-text-fill-color', hidden ? 'transparent' : '');
+const veil = (field: HTMLElement, hidden: boolean) => {
+  field.style.setProperty('-webkit-text-fill-color', hidden ? 'transparent' : '');
+  field.style.caretColor = hidden ? 'transparent' : '';
+};
+
+/** Yazı kutusunun üstünde kalan yazılar başlığın yolu üstündedir: gelirken geç belirir, giderken önce söner. */
+function clearPath(field: HTMLElement, arriving: boolean): void {
+  const top = field.getBoundingClientRect().top;
+  for (const text of field.closest('[aria-modal="true"]')?.querySelectorAll<HTMLElement>('[dir="auto"]') ?? []) {
+    if (!text.textContent || text === field || text.getBoundingClientRect().bottom > top + 2) continue;
+    text.animate(arriving ? [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: 0.15 }, { opacity: 0 }],
+      { duration: MOTION_DURATIONS.reorder });
+  }
+}
 
 /** Satıra dokunuldu: başlık yerinden kalkmaya hazır. */
 export function liftTitle(id: string, title: string): void {
@@ -107,7 +121,7 @@ export function liftTitle(id: string, title: string): void {
   const from = words && placeInRow(words);
   if (!words || !from) return;
   const { fontFamily, fontWeight, letterSpacing, color } = getComputedStyle(words);
-  lifted = { id, words, from, height: words.getClientRects()[0].height, 
+  lifted = { id, words, from, height: words.getClientRects()[0].height,
     look: { text: { fontFamily, fontWeight, letterSpacing, color, fontSize: `${from.size}px` }, plate: plateUnder(words) } };
 }
 
@@ -121,6 +135,7 @@ export function seatTitle(field: unknown): void {
   if (words.getBoundingClientRect().width * (to.size / from.size) > field.clientWidth) { lifted = null; return; }
   words.style.visibility = 'hidden';
   veil(field, true);
+  clearPath(field, true);
   fly(title, look, height, from, to, plateUnder(field), () => veil(field, false));
 }
 
@@ -138,6 +153,7 @@ export function returnTitle(field: unknown, title: string): void {
   const from = { x: box.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth), middle: box.top + box.height / 2, size: parseFloat(style.fontSize) };
   words.style.visibility = 'hidden';
   veil(field, true);
+  clearPath(field, false);
   fly(words.textContent ?? title, { text: { ...look.text, fontSize: `${from.size}px` }, plate: plateUnder(field) }, height * (from.size / to.size), from, to,
     plateUnder(words), () => { words.style.visibility = ''; });
 }
