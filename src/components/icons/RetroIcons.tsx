@@ -2,8 +2,10 @@ import React, { useEffect } from 'react';
 import Animated, {
   cancelAnimation,
   Easing,
+  ReduceMotion,
   useAnimatedProps,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -38,10 +40,14 @@ export function TileMergeIcon({
   );
 }
 
+/** Kristalin durduğu açı: sırtı ortanın biraz sağındadır. */
+const CRYSTAL_REST = 0.35;
+const CRYSTAL_TURN_MS = 2400;
+
 /**
- * Düşük poligonlu dönen kristal amblemi.
- * Merkez sırtı UI thread üzerinde sinüs eğrisiyle kaydırarak 3D dönüş illüzyonu verir.
- * Sistem "Hareketi Azalt" (Reduced Motion) tercihine saygı gösterir.
+ * Düşük poligonlu kristal amblemi.
+ * Merkez sırtı sinüs eğrisiyle kayarak 3D dönüş illüzyonu verir. Ekranı açılınca bir kez döner ve
+ * başladığı açıda durur; durunca hiçbir kare çizilmez. "Hareketi azalt" açıkken hiç dönmez.
  */
 export function LowPolyCrystal({
   size = 34,
@@ -56,60 +62,36 @@ export function LowPolyCrystal({
   lightColor: string;
   darkColor: string;
 }) {
-  const { reducedMotion: preferenceReduced } = useMotionPreference();
-  const reducedMotion = preferenceReduced || !motionActive;
-  const phase = useSharedValue(0);
-  const floatY = useSharedValue(0.5);
+  const { reducedMotion } = useMotionPreference();
+  /** 0 ile 1 arasında tek tur; iki ucu da duruş. */
+  const turn = useSharedValue(1);
 
   useEffect(() => {
     if (reducedMotion) {
-      cancelAnimation(phase);
-      cancelAnimation(floatY);
-      phase.set(0.35);
-      floatY.set(0.5);
+      cancelAnimation(turn);
+      turn.set(1);
       return;
     }
+    // Sekmeden çıkınca başlamış tur yerinde biter; hemen dönülürse baştan alınmaz.
+    if (!motionActive || turn.get() < 1) return;
+    turn.set(0);
+    turn.set(withTiming(1, {
+      duration: CRYSTAL_TURN_MS, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.Never,
+    }));
+  }, [motionActive, reducedMotion, turn]);
 
-    phase.set(
-      withRepeat(withTiming(Math.PI * 2, { duration: 4200, easing: Easing.linear }), -1, false)
-    );
-    floatY.set(
-      withRepeat(
-        withTiming(1, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
-        -1,
-        true
-      )
-    );
-
-    return () => {
-      cancelAnimation(phase);
-      cancelAnimation(floatY);
-    };
-  }, [reducedMotion, phase, floatY]);
+  const ridge = useDerivedValue(() => (
+    (12 + Math.sin(CRYSTAL_REST + (turn.get() % 1) * Math.PI * 2) * 4.8).toFixed(2)
+  ));
 
   const containerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: reducedMotion ? 0 : (floatY.value - 0.5) * 2.5 }],
+    transform: [{ translateY: (1 - Math.cos((turn.get() % 1) * Math.PI * 2)) * 0.625 }],
   }));
 
-  const topLeftFace = useAnimatedProps(() => {
-    const ridgeX = 12 + Math.sin(phase.value) * 4.8;
-    return { points: `12,2 4,12 ${ridgeX.toFixed(2)},12` };
-  });
-
-  const topRightFace = useAnimatedProps(() => {
-    const ridgeX = 12 + Math.sin(phase.value) * 4.8;
-    return { points: `12,2 ${ridgeX.toFixed(2)},12 20,12` };
-  });
-
-  const bottomLeftFace = useAnimatedProps(() => {
-    const ridgeX = 12 + Math.sin(phase.value) * 4.8;
-    return { points: `4,12 ${ridgeX.toFixed(2)},12 12,22` };
-  });
-
-  const bottomRightFace = useAnimatedProps(() => {
-    const ridgeX = 12 + Math.sin(phase.value) * 4.8;
-    return { points: `${ridgeX.toFixed(2)},12 20,12 12,22` };
-  });
+  const topLeftFace = useAnimatedProps(() => ({ points: `12,2 4,12 ${ridge.get()},12` }));
+  const topRightFace = useAnimatedProps(() => ({ points: `12,2 ${ridge.get()},12 20,12` }));
+  const bottomLeftFace = useAnimatedProps(() => ({ points: `4,12 ${ridge.get()},12 12,22` }));
+  const bottomRightFace = useAnimatedProps(() => ({ points: `${ridge.get()},12 20,12 12,22` }));
 
   return (
     <Animated.View style={containerStyle}>

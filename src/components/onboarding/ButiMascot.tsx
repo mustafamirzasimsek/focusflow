@@ -14,10 +14,19 @@ import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { PALETTES } from '@/theme/tokens';
+import { gestureLift, gestureProgress, gestureSway, MASCOT_GESTURE } from './mascotMoments';
 import { useMascotSignature } from './mascotMotion';
 import type { OnboardingSceneId } from './onboardingData';
+import type { MascotPose } from './useMascotMoments';
 
 const AnimatedG = Animated.createAnimatedComponent(G);
+
+const [GESTURE_START, GESTURE_END] = MASCOT_GESTURE.buti;
+/** Kısa hareketin ölçüsü: sahnenin sürekli salınımıyla aynı yükseklik ve eğim, durduğu açıdan başlar. */
+const gestureSize = (scene: OnboardingSceneId) => scene === 'welcome' ? { rise: -4, left: -1.5, right: 4.5 }
+  : scene === 'tasks' ? { rise: -2.5, left: 0, right: 1 }
+  : scene === 'breaks' ? { rise: -5, left: -2, right: 2 }
+  : { rise: -4, left: -2, right: 2 };
 
 interface ButiMascotProps {
   accessory?: React.ReactNode;
@@ -26,6 +35,8 @@ interface ButiMascotProps {
   celebrating?: boolean;
   proCrown?: boolean;
   still?: boolean;
+  /** Verilirse sürekli oynamaz, yalnız kısa hareketlerini yapar. */
+  pose?: MascotPose;
 }
 
 /**
@@ -39,13 +50,15 @@ export function ButiMascot({
   proCrown = false,
   still = false,
   accessory,
+  pose,
 }: ButiMascotProps) {
   // Maskot camdan değildir: yüzü ve gövdesi her görünümde dolu renktir.
   const palette = PALETTES[useAppTheme().palette.mode];
   const { reducedMotion } = useMotionPreference();
   const isRose = palette.mode === 'rose';
-  const motionOff = reducedMotion || still;
-  const blink = useMascotSignature('buti', !motionOff && !celebrating, size);
+  const quiet = reducedMotion || still;
+  const motionOff = quiet || pose !== undefined;
+  const blink = useMascotSignature('buti', !quiet && !celebrating, size, pose);
 
   const floatY = useSharedValue(0);
   const tiltDeg = useSharedValue(0);
@@ -171,13 +184,20 @@ export function ButiMascot({
     );
   }, [celebrating, motionOff, scale, tiltDeg]);
 
-  const bodyAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: floatY.get() },
-      { rotate: `${tiltDeg.get()}deg` },
-      { scale: scale.get() },
-    ],
-  }));
+  const phase = pose?.phase;
+  const strength = pose?.strength;
+  const { rise, left, right } = gestureSize(scene);
+  const bodyAnimatedStyle = useAnimatedStyle(() => {
+    const progress = phase && !quiet ? gestureProgress(phase.get(), GESTURE_START, GESTURE_END) : 0;
+    const gain = strength ? strength.get() : 0;
+    return {
+      transform: [
+        { translateY: floatY.get() + gain * rise * gestureLift(progress) },
+        { rotate: `${tiltDeg.get() + gain * gestureSway(progress, left, right)}deg` },
+        { scale: scale.get() },
+      ],
+    };
+  });
 
   const ledColor =
     scene === 'progress' || scene === 'breaks'
