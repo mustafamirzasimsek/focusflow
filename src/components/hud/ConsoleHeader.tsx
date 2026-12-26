@@ -1,4 +1,4 @@
-import { useMaterial } from '@/theme/material';
+import { lightLayer, useMaterial } from '@/theme/material';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import React, { useEffect, useRef } from 'react';
@@ -44,10 +44,13 @@ interface ConsoleHeaderProps {
 }
 
 const COMPACT_SCROLL_DISTANCE = 56;
+const GLINT_WIDTH = 72;
+/** Ortası parlak, iki ucu yumuşak; düz bir parça dolguda delik gibi dururdu. */
+const GLINT_LIGHT = lightLayer('linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.8) 50%, rgba(255, 255, 255, 0) 100%)');
 
 /** Günün ilerlemesi: dolgu yeni orana kayar, son görev bitince üstünden bir kez ışık geçer. */
-function DayProgressFill({ ratio, color, sheen, motionActive }: {
-  ratio: number; color: string; sheen: string; motionActive: boolean;
+function DayProgressFill({ ratio, color, motionActive }: {
+  ratio: number; color: string; motionActive: boolean;
 }) {
   const { reducedMotion } = useMotionPreference();
   const still = reducedMotion || !motionActive;
@@ -72,13 +75,13 @@ function DayProgressFill({ ratio, color, sheen, motionActive }: {
 
   const fillStyle = useAnimatedStyle(() => ({ width: `${fill.get() * 100}%` }));
   const glintStyle = useAnimatedStyle(() => ({
-    opacity: glint.get() >= 1 ? 0 : 0.55,
-    transform: [{ translateX: interpolate(glint.get(), [0, 1], [-46, track.get()]) }],
+    opacity: glint.get() >= 1 ? 0 : 0.85,
+    transform: [{ translateX: interpolate(glint.get(), [0, 1], [-GLINT_WIDTH, track.get()]) }],
   }));
   return (
     <View style={styles.progressLane} onLayout={(event) => { track.set(event.nativeEvent.layout.width); }}>
       <Animated.View style={[styles.progressFill, { backgroundColor: color }, fillStyle]} />
-      <Animated.View pointerEvents="none" style={[styles.progressGlint, { backgroundColor: sheen }, glintStyle]} />
+      <Animated.View pointerEvents="none" style={[styles.progressGlint, GLINT_LIGHT, glintStyle]} />
     </View>
   );
 }
@@ -410,7 +413,7 @@ export function ConsoleHeader({
                 },
               ]}
             >
-              <DayProgressFill ratio={completionRatio} motionActive={isActive} sheen={palette.bevelLight}
+              <DayProgressFill ratio={completionRatio} motionActive={isActive}
                 color={allCompleted ? palette.success : palette.brand.primary} />
             </View>
 
@@ -565,7 +568,7 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: RADIUS.sm,
   },
-  progressGlint: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 46 },
+  progressGlint: { position: 'absolute', top: 0, bottom: 0, left: 0, width: GLINT_WIDTH },
   ratioWrap: {
     flexDirection: 'row',
     alignItems: 'center',
