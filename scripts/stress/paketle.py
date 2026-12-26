@@ -1,5 +1,6 @@
-import re,shutil,pathlib,sys
-src=pathlib.Path('/tmp/bweb/site'); out=pathlib.Path('/tmp/bweb/pub')
+import os,re,shutil,pathlib,sys
+# SITE: açılmış web sürümü, PUB: sayfanın hazır hâli
+src=pathlib.Path(os.environ.get('SITE','/tmp/bweb/site')); out=pathlib.Path(os.environ.get('PUB','/tmp/bweb/pub'))
 if out.exists(): shutil.rmtree(out)
 shutil.copytree(src,out)
 n=0
@@ -13,10 +14,10 @@ for f in (out/'_expo/static/js/web').glob('*.js'):
 for f in (out/'js').glob('*.js'):
     s=f.read_text(encoding='utf-8').replace('__BUTINO_ROOT__+"_expo/static/js/web/','__BUTINO_ROOT__+"js/')
     f.write_text(s,encoding='utf-8')
-shutil.rmtree(out/'notifications'); (out/'metadata.json').unlink()
+shutil.rmtree(out/'notifications',ignore_errors=True); (out/'metadata.json').unlink(missing_ok=True)
 h=(out/'index.html').read_text(encoding='utf-8')
-h=h.replace('lang="en"','lang="tr"').replace('<title>Butino</title>','''<title>Butino 2.1.0 deneme</title>
-    <meta name="claude:search" content="Butino 2.1.0 test build: a focus and task app with a retro hardware look. Try the task list, 24-segment Pomodoro, stopwatch, countdowns, themes and the new animations on a phone. Data stays in this browser.">
+h=h.replace('lang="en"','lang="tr"').replace('<title>Butino</title>','''<title>Butino 2.2.0 deneme</title>
+    <meta name="claude:search" content="Butino 2.2.0 test build: a focus and task app with a retro hardware look. Try the task list, 24-segment Pomodoro, stopwatch, countdowns, themes and the new animations on a phone. Data stays in this browser.">
     <script>
       // Files are found from where this page was served; the app itself expects to start at "/".
       globalThis.__BUTINO_ROOT__ = new URL('.', document.baseURI).href;

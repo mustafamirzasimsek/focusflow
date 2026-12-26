@@ -105,6 +105,7 @@ jobs:
           node scripts/harden-public-web.mjs $P/index.html && node scripts/add-home-screen-icon.mjs $P && node scripts/preload-first-fonts.mjs $P && node scripts/add-launch-shell.mjs $P && node scripts/prepare-public-offline.mjs local $P && cp $P/index.html $P/404.html
           ls -la /tmp/web/* | head -60
           echo "=== guest index"; cat /tmp/web/guest/index.html; echo; echo "=== pages index"; head -c 9000 /tmp/web/pages/index.html; echo; ls -R /tmp/web/guest | grep -v wav | head -80
+          SITE=/tmp/web/guest PUB=/tmp/web/page python3 scripts/stress/paketle.py IBMPlexMono_400Regular IBMPlexMono_500Medium IBMPlexMono_600SemiBold IBMPlexMono_700Bold PixelifySans_700Bold | tail -5; ls -la /tmp/web/page /tmp/web/page/js /tmp/web/page/f; ls /tmp/web/page/s | wc -l
           echo "===SITE-BEGIN==="; tar czf - -C /tmp/web/guest . | base64 -w 6000; echo "===SITE-END==="
           exit 0
       - uses: actions/upload-artifact@v4
@@ -134,6 +135,7 @@ jobs:
           - { set: scenes3, part: '^boot-|^set-|^restore-|^web-shell-' }
           - { set: scenes3, part: '^first-|^story-|^tour-|^windows-|^touch-' }
           - { set: scenes3, part: '^look-|^en-' }
+          - { set: scenes3, part: '^boot-list|^first-390|^first-look|^story-|^tour-|^look-klasik|^look-ultra-dark|^extra-add|^set-touch|^keep-skip', guest: page }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -147,7 +149,7 @@ jobs:
           path: /tmp/web
       - name: Stress
         env:
-          GUEST: /tmp/web/guest
+          GUEST: /tmp/web/${{ matrix.guest || 'guest' }}
           ACCOUNT: /tmp/web/account
           PAGES: /tmp/web/pages
           MESSAGE: ${{ github.event.head_commit.message }}
