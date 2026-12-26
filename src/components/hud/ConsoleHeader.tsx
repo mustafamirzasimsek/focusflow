@@ -22,6 +22,8 @@ import {
 } from '@/components/icons/RetroIcons';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { MASCOT_OPTIONS } from '@/components/onboarding/mascotChoices';
+import { finishedATask, MOMENT_PRAISE_MS } from '@/components/onboarding/mascotMoments';
+import { useMascotMoments } from '@/components/onboarding/useMascotMoments';
 import { useMascot } from '@/context/MascotContext';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { RollingText } from '@/components/ui/RollingText';
@@ -135,6 +137,14 @@ export function ConsoleHeader({
   const { mascot, openMascotPicker } = useMascot();
   const mascotId = mascot ?? 'buti';
   const mascotName = MASCOT_OPTIONS.find(option => option.id === mascotId)?.name[lang] ?? 'Buti';
+  const { pose: mascotPose, nudge: nudgeMascot } = useMascotMoments(mascotId, isActive);
+  const { completedCount, totalCount } = stats;
+  const counted = useRef({ completedCount, totalCount });
+  useEffect(() => {
+    const before = counted.current;
+    counted.current = { completedCount, totalCount };
+    if (finishedATask(before, counted.current)) nudgeMascot(MOMENT_PRAISE_MS);
+  }, [completedCount, nudgeMascot, totalCount]);
   const { syncStatus } = useAppData();
   const { reducedMotion } = useMotionPreference();
   const { width, fontScale } = useWindowDimensions();
@@ -274,6 +284,7 @@ export function ConsoleHeader({
                 testID={`list-mascot-${mascotId}-${settings.themeMode}`}
                 accessibilityRole="button"
                 accessibilityLabel={t(`Maskotu değiştir: ${mascotName}`, `Change mascot: ${mascotName}`)}
+                onPressIn={() => { nudgeMascot(); }}
                 onPress={openMascotPicker}
                 style={({ pressed }) => [
                   styles.mascotSlot,
@@ -282,7 +293,7 @@ export function ConsoleHeader({
                 ]}
               >
                 <MascotHop done={stats.completedCount} all={allCompleted} still={!isActive || reducedMotion}>
-                  <MascotAvatar id={mascotId} size={40} still={!isActive || reducedMotion} />
+                  <MascotAvatar id={mascotId} size={40} pose={mascotPose} />
                 </MascotHop>
               </Pressable>
               {/* Dar sütunda ad düğmelerin altına girmez; maskot yeter. */}
@@ -324,7 +335,7 @@ export function ConsoleHeader({
                     >
                       {compactHeader
                         ? t(`${stats.activeCount} görev`, `${stats.activeCount} ${stats.activeCount === 1 ? 'task' : 'tasks'}`)
-                        : t(`${stats.activeCount} aktif görev`, `${stats.activeCount} active ${stats.activeCount === 1 ? 'task' : 'tasks'}`)}
+                        : t(`${stats.activeCount} açık görev`, `${stats.activeCount} open ${stats.activeCount === 1 ? 'task' : 'tasks'}`)}
                     </Text>
                   ) : (
                     <Text
@@ -332,14 +343,14 @@ export function ConsoleHeader({
                       style={[
                         styles.pulseText,
                         {
-                          color: allCompleted ? palette.success : palette.inkSubtle,
+                          color: allCompleted ? palette.text.success : palette.inkSubtle,
                           fontFamily: FONTS.uiMedium,
                         },
                       ]}
                     >
                       {allCompleted
-                        ? t('Tümü tamamlandı', 'All completed')
-                        : t('Gün temiz', 'Clear day')}
+                        ? t('Tümü tamam', 'All done')
+                        : t('Görev yok', 'No tasks')}
                     </Text>
                   )}
                 </View>
@@ -350,6 +361,7 @@ export function ConsoleHeader({
               <BevelButton
                 tourAnchor="search"
                 accessibilityLabel={t('Ara ve sırala', 'Search and sort')}
+                accessibilityState={{ expanded: searchOpen }} aria-expanded={searchOpen}
                 active={searchOpen}
                 backgroundColor={searchOpen ? palette.brand.primarySoft : palette.surfaceSecondary}
                 pressedBackgroundColor={
@@ -378,7 +390,7 @@ export function ConsoleHeader({
               </BevelButton>
               <BevelButton
                 tourAnchor="settings"
-                accessibilityLabel={t('Sistem ayarları', 'Settings')}
+                accessibilityLabel={t('Ayarlar', 'Settings')}
                 backgroundColor={palette.surfaceSecondary}
                 pressedBackgroundColor={palette.surfaceInteractive}
                 onPress={onOpenSettings}
@@ -420,13 +432,13 @@ export function ConsoleHeader({
             <View style={styles.ratioWrap}>
               <RollingText value={`${stats.completedCount}/${stats.totalCount}`} height={17} still={!isActive}
                 textStyle={[styles.ratioText, NUMERIC_TEXT_STYLE, {
-                  color: allCompleted ? palette.success : palette.ink, fontFamily: FONTS.numeric,
+                  color: allCompleted ? palette.text.success : palette.ink, fontFamily: FONTS.numeric,
                 }]} />
               <Text
                 style={[
                   styles.ratioSuffix,
                   {
-                    color: allCompleted ? palette.success : palette.inkMuted,
+                    color: allCompleted ? palette.text.success : palette.inkMuted,
                     fontFamily: FONTS.uiMedium,
                   },
                 ]}
@@ -510,18 +522,18 @@ const styles = StyleSheet.create({
   },
   pulseText: {
     flexShrink: 1,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     lineHeight: 15,
   },
   pulseSep: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     lineHeight: 15,
   },
   pulseCount: {
     flexShrink: 1,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 15,
   },
   title: {
@@ -579,7 +591,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   ratioSuffix: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
   },
 });

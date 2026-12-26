@@ -1,4 +1,5 @@
 import { CATEGORY_MAP, PRIORITY_MAP, SCHEDULE_LIST, type TodoItem, type TodoSubtask } from '../types/todo.ts';
+import { readReceiptMarks } from '../utils/receiptMarks.ts';
 import { salvageList } from './guardedJson.ts';
 
 const has = <K extends string>(map: Record<K, unknown>, key: unknown): key is K =>
@@ -21,6 +22,7 @@ function isStoredTodo(value: unknown): value is TodoItem {
     has(CATEGORY_MAP, todo.category) &&
     has(PRIORITY_MAP, todo.priority) &&
     (todo.note == null || typeof todo.note === 'string') &&
+    (todo.resumeNote == null || typeof todo.resumeNote === 'string') &&
     (todo.subtasks == null || (Array.isArray(todo.subtasks) && todo.subtasks.every(isSubtask)))
   );
 }
@@ -35,6 +37,7 @@ function repairTodo(row: Record<string, unknown>): TodoItem | null {
     id: todo.id,
     title: todo.title,
     ...(typeof todo.note === 'string' ? { note: todo.note } : {}),
+    ...(typeof todo.resumeNote === 'string' ? { resumeNote: todo.resumeNote } : {}),
     ...(todo.starterTextCustomized === true ? { starterTextCustomized: true } : {}),
     category: has(CATEGORY_MAP, todo.category) ? todo.category : 'genel',
     priority: has(PRIORITY_MAP, todo.priority) ? todo.priority : 'orta',
@@ -42,7 +45,7 @@ function repairTodo(row: Record<string, unknown>): TodoItem | null {
     createdAt: isTime(todo.createdAt) ? todo.createdAt : Date.now(),
     ...(isTime(todo.completedAt) ? { completedAt: todo.completedAt } : {}),
     ...(Number.isSafeInteger(todo.pomodoroCount) && Number(todo.pomodoroCount) >= 0 ? { pomodoroCount: Number(todo.pomodoroCount) } : {}),
-    ...(typeof todo.lastPomodoroReceiptId === 'string' ? { lastPomodoroReceiptId: todo.lastPomodoroReceiptId } : {}),
+    ...readReceiptMarks(todo),
     ...(subtasks.length ? { subtasks } : {}),
     ...(SCHEDULE_LIST.some(({ id }) => id === todo.schedule) ? { schedule: todo.schedule as TodoItem['schedule'] } : {}),
     ...(typeof todo.plannedOn === 'string' ? { plannedOn: todo.plannedOn } : {}),

@@ -105,7 +105,7 @@ function WelcomeVisual({ compact }: { compact: boolean }) {
               style={[
                 styles.pillarLabel,
                 {
-                  color: item.active ? palette.brand.primary : palette.ink,
+                  color: item.active ? palette.text.primary : palette.ink,
                   fontFamily: FONTS.displayBold,
                 },
               ]}
@@ -214,7 +214,7 @@ function TasksVisual({ compact }: { compact: boolean }) {
             style={[
               styles.swipeCueText,
               {
-                color: completed ? palette.success : palette.brand.primary,
+                color: completed ? palette.text.success : palette.text.primary,
                 fontFamily: FONTS.monoSemiBold,
               },
             ]}
@@ -354,7 +354,7 @@ function FocusVisual({ compact }: { compact: boolean }) {
                     styles.presetChipText,
                     NUMERIC_TEXT_STYLE,
                     {
-                      color: active ? palette.brand.primary : palette.inkMuted,
+                      color: active ? palette.text.primary : palette.inkMuted,
                       fontFamily: active ? FONTS.numericBold : FONTS.numeric,
                     },
                   ]}
@@ -438,7 +438,7 @@ function BreaksVisual({ compact }: { compact: boolean }) {
             <Text
               style={[
                 styles.breakSub,
-                { color: palette.success, fontFamily: FONTS.monoSemiBold },
+                { color: palette.text.success, fontFamily: FONTS.monoSemiBold },
               ]}
             >
               {t('MOLA', 'BREAK')}
@@ -456,7 +456,7 @@ function BreaksVisual({ compact }: { compact: boolean }) {
             <Text
               style={[
                 styles.breakPillTitle,
-                { color: palette.success, fontFamily: FONTS.displayBold },
+                { color: palette.text.success, fontFamily: FONTS.displayBold },
               ]}
             >
               {t('Kısa Mola', 'Short Break')}
@@ -507,7 +507,7 @@ function ProgressVisual({ compact }: { compact: boolean }) {
   const { t } = useI18n();
 
   const metrics = [
-    { label: t('Aktif', 'Active'), value: '3', dot: palette.brand.primary },
+    { label: t('Açık', 'Open'), value: '3', dot: palette.brand.primary },
     { label: t('Biten', 'Done'), value: '5', dot: palette.success },
     { label: t('Odak', 'Focus'), value: '3/4', dot: palette.warning },
     { label: t('Toplam', 'Total'), value: t('75 dk', '75 min'), dot: palette.violet },
@@ -653,7 +653,7 @@ function DatesVisual({ compact }: { compact: boolean }) {
       </View>
       <View style={[styles.dateDemoCounter, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]}>
         <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui }}>{t('Kalan süre', 'Time left')}</Text>
-        <Text style={{ color: palette.brand.primary, fontFamily: FONTS.numericBold }}>{t('12 gün · 4 sa', '12 days · 4 h')}</Text>
+        <Text style={{ color: palette.text.primary, fontFamily: FONTS.numericBold }}>{t('12 gün · 4 sa', '12 days · 4 h')}</Text>
       </View>
     </View>
   );

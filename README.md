@@ -12,15 +12,15 @@
 
 Görev takibi, odak sayacı ve önemli tarihler için ayrı araçlar arasında geçiş yapmak yerine günlük planını tek yerde tut. Bir görevi seçip Pomodoro'ya bağla, molanı takip et ve haftanın nasıl geçtiğine bak. Gündelik kullanım için sade, görünüşte retro donanımdan ilham alıyor.
 
-## 2.0'da neler yeni?
+## Öne çıkanlar
 
 | Alan | Yenilikler |
 | --- | --- |
 | **Geri Sayım** | Sınav, teslim veya etkinlik için tarih ve saat seç. Kalan süreyi gün, saat ve dakika olarak gör. |
 | **Görünüm** | Sekiz renk paletinde Mat ve Cam yüzeyler; ayrı Açık ve Koyu **Ultra Liquid Glass** temaları. |
-| **Maskot ve tanıtım** | Buti, Luma, Miso veya Orbit'i seç. Temaları ilk açılışta önizle; ilk açılıştaki uygulama turuyla dört ekranı keşfet. |
-| **Odak ve mola** | 24 dilimli Pomodoro ve turlu kronometre korunuyor. Odak ekranındaki 2048, sayacı durdurmadan kısa bir mola sunuyor. |
-| **Profil** | Yedi günlük odak grafiği, toplam süre ve son oturumlar. |
+| **Maskot ve tanıtım** | Buti, Luma, Miso veya Orbit'i seç. İlk işini yazıp hemen başla; tanıtım ve beş adımlık kısa tur Ayarlar’da. |
+| **Odak ve mola** | 24 dilimli Pomodoro ve turlu kronometre korunuyor. Erken bitirdiğin odağın dakikaları kaydediliyor. 2048 molada açılıyor. |
+| **Profil** | Yedi günlük odak grafiği, haftanın görevlere dağılımı, dinlenmeye izin veren seri ve son oturumlar. |
 | **Günlük kullanım** | Kaydırma hareketleri, daha yumuşak sekme geçişleri, görev geri bildirimi ve ayarlanabilir ses/titreşim. |
 
 ## Dört ekran
@@ -28,7 +28,7 @@ Görev takibi, odak sayacı ve önemli tarihler için ayrı araçlar arasında g
 - **Liste:** Görev, not ve alt görev ekle; kategori, öncelik ve gün seç. Ara, filtrele, tamamla veya doğrudan Odak'a bağla. Hızlı not yakalama ile aklına geleni kaybetme.
 - **Odak:** 24 dilimli Pomodoro, kısa/uzun mola, hazır ve özel süreler, turlu kronometre ve 2048. Desteklenen cihazlarda ses ve titreşimi ayrı ayarlayabilirsin.
 - **Geri Sayım:** Takvimden etkinlik ekle, hedef tarih ve saati düzenle; geri sayımı cihaz saatine göre takip et.
-- **Profil:** Haftalık odak, tamamlanan görevler, seri ve oturum geçmişi. Ayarlar'dan yerel verilerini JSON olarak dışa aktarabilirsin.
+- **Profil:** Haftalık odak, tamamlanan görevler, seri ve oturum geçmişi. Ayarlar'dan yerel verilerini JSON olarak yedekleyip geri yükleyebilirsin.
 
 Arayüz Türkçe ve İngilizce. Dil değişimi kendi yazdığın görev/notları değiştirmez. Cam efektleri tarayıcı ve cihaza göre değişebilir; desteklenmeyen yerlerde sade yüzey kullanılır.
 
@@ -42,7 +42,7 @@ Arayüz Türkçe ve İngilizce. Dil değişimi kendi yazdığın görev/notları
 
 ## Başlarken
 
-**Web:** [Demoyu aç](https://mustafamirzasimsek.github.io/focusflow/). Temel özellikleri hesap açmadan kullan. Görevler ve odak kayıtları kullandığın tarayıcıda kalır; tarayıcı verilerini temizlemeden önce Ayarlar'dan dışa aktarabilirsin. Butino’yu ana ekrana eklemek için iPhone’da **Safari → Paylaş → Ana Ekrana Ekle**, Android’de **Chrome → ⋮ → Yükle ve kısayol oluştur** yolunu kullan. Android’de Yükle görünmüyorsa Kısayol oluştur’u seç.
+**Web:** [Demoyu aç](https://mustafamirzasimsek.github.io/focusflow/). Temel özellikleri hesap açmadan kullan. Görevler ve odak kayıtları kullandığın tarayıcıda kalır; tarayıcı verilerini temizlemeden önce Ayarlar'dan yedek alabilir, sonra geri yükleyebilirsin. Butino’yu ana ekrana eklemek için iPhone’da **Safari → Paylaş → Ana Ekrana Ekle**, Android’de **Chrome → ⋮ → Yükle ve kısayol oluştur** yolunu kullan. Android’de Yükle görünmüyorsa Kısayol oluştur’u seç.
 
 **Kaynak kod / Expo Go:** Node.js 22 ve npm ile:
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rollDirection, toRollingSlots } from '../src/utils/rollingText.ts';
 import { planListMotion, sameOrder } from '../src/utils/listMotion.ts';
-import { DIAL_SEGMENTS, fitDial, litSegments, nextDialStep } from '../src/utils/dialSteps.ts';
+import { DIAL_SEGMENTS, DIAL_TEXT_MAX_SCALE, fitDial, litSegments, nextDialStep } from '../src/utils/dialSteps.ts';
 
 test('rolling digits keep their place when a number gains a digit', () => {
   const key = (text, char) => toRollingSlots(text).find((slot) => slot.char === char).key;
@@ -67,6 +67,22 @@ test('dial steps always reach the target quickly in both directions', () => {
       assert.ok(steps <= DIAL_SEGMENTS, `${from} -> ${to} took ${steps} steps`);
     }
   }
+});
+
+test('a large system font cannot push the digits into the dial segments', () => {
+  // The segments begin at 74% of the radius; IBM Plex Mono is 0.6 wide and its digits stand about 0.7 tall.
+  const fits = (dial, chars, fontSize, spacing) => {
+    const scale = DIAL_TEXT_MAX_SCALE;
+    return Math.hypot(chars * (0.6 * fontSize * scale + spacing), 0.7 * fontSize * scale) / 2 <= 0.74 * (dial / 2);
+  };
+  for (let height = 560; height <= 1000; height += 20) {
+    const dial = fitDial(height, false);
+    const digit = dial / 224;
+    assert.ok(fits(dial, '25:00'.length, Math.round(45 * digit), 1), `25:00 on ${dial}`);
+    assert.ok(fits(dial, '1:59:59'.length, Math.round(34 * digit), 0.5), `1:59:59 on ${dial}`);
+  }
+  assert.ok(fits(216, '00:00.00'.length, 30, 0.4));
+  assert.ok(fits(216, '1:00:00.00'.length, 24, 0.4));
 });
 
 test('dial shrinks on short screens, never below a readable size, and never grows past the design size', () => {

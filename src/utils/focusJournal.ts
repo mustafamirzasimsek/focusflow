@@ -1,7 +1,39 @@
 import type { NativePomodoroReceipt, NativePomodoroRecords, ReceiptStorage } from './pomodoroReceipt.ts';
-import { addFocusReceipt, persistNativePomodoroReceipt } from './pomodoroReceipt.ts';
+import { addFocusReceipt, persistNativePomodoroReceipt, POMODORO_RECEIPT_KEYS } from './pomodoroReceipt.ts';
 import { createPomodoroCheckpointQueue } from './pomodoroCheckpoint.ts';
 import { rollDailyStatsToToday, type PomodoroTimerSnapshot } from './pomodoroHelpers.ts';
+import { CORRUPT_BACKUP_SUFFIX } from '../storage/guardedJson.ts';
+import { mergeDailyStats, mergeFocusHistory, mergeSessionLog, readFocusRecords, type FocusRecords } from './restoreBackup.ts';
+
+/** Add a backup's focus records to what is stored at this moment. Only a record that gains something is written. */
+async function storeFocusRecords(backup: FocusRecords, todayKey: string, storage: ReceiptStorage): Promise<NativePomodoroRecords> {
+  const keys = POMODORO_RECEIPT_KEYS;
+  const [rawHistory, rawDaily, rawLog] = await Promise.all([
+    storage.getItem(keys.history), storage.getItem(keys.daily), storage.getItem(keys.log),
+  ]);
+  const parse = (raw: string | null): unknown => {
+    if (raw === null) return undefined;
+    try { return JSON.parse(raw); } catch { return null; }
+  };
+  const here = readFocusRecords({ focusHistory: parse(rawHistory), dailyStats: parse(rawDaily), sessionLog: parse(rawLog) });
+  // The history counts the same sessions, so a missing total for today can be taken from it.
+  const { minutes = 0, sessions = 0 } = here.history[todayKey] ?? {};
+  const today = here.daily ? rollDailyStatsToToday(here.daily, todayKey)
+    : { dateKey: todayKey, completedSessions: sessions, totalFocusMinutes: minutes };
+  const next = {
+    history: mergeFocusHistory(here.history, backup.history, todayKey),
+    daily: mergeDailyStats(today, backup.daily, todayKey),
+    log: mergeSessionLog(here.log, backup.log),
+  };
+  const save = async (key: string, raw: string | null, damaged: number, value: unknown) => {
+    if (raw !== null && damaged) await storage.setItem(key + CORRUPT_BACKUP_SUFFIX, raw);
+    await storage.setItem(key, JSON.stringify(value));
+  };
+  if (next.history !== here.history) await save(keys.history, rawHistory, here.skipped.history, next.history);
+  if (next.daily !== today) await save(keys.daily, rawDaily, here.skipped.daily, next.daily);
+  if (next.log !== here.log) await save(keys.log, rawLog, here.skipped.log, next.log);
+  return next;
+}
 
 /**
  * Finished sessions on their way to the device's records.
@@ -88,6 +120,27 @@ export function createFocusJournal(device: {
       return flush();
     },
     flush,
+    /**
+     * Takes in a backup's records, in turn with the sessions: those waiting are written first, one that
+     * finishes meanwhile is added afterwards. Resolves with what went wrong, or null. Safe to repeat.
+     */
+    absorb(backup: FocusRecords): Promise<unknown> {
+      const attempt = tail.then(async () => {
+        const problem = await write();
+        // A session that is stuck halfway must not meet records that may already count it.
+        if (problem !== null && waiting.length) return problem;
+        try {
+          stored = await storeFocusRecords(backup, device.todayKey(), device.storage);
+        } catch (error) {
+          return error;
+        }
+        for (const { id } of stored.log) known.add(id);
+        recount();
+        return null;
+      });
+      tail = attempt;
+      return attempt;
+    },
     knows: (id: string) => known.has(id),
     waiting: (): readonly NativePomodoroReceipt[] => waiting,
     view: (): NativePomodoroRecords => ({ ...shown, daily: rollDailyStatsToToday(shown.daily, device.todayKey()) }),

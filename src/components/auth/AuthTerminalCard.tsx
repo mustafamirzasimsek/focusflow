@@ -19,7 +19,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { openPrivacyNotice, openWebPasswordReset } from '@/utils/legalLinks';
@@ -156,8 +156,8 @@ export function AuthTerminalCard() {
 
           <Pressable
             accessibilityRole="tab"
-            accessibilityState={{ selected: mode === 'login' }}
-            accessibilityLabel={t('Giriş Yap sekmesi', 'Sign In tab')}
+            accessibilityState={{ selected: mode === 'login' }} aria-selected={mode === 'login'}
+            accessibilityLabel={t('Giriş yap', 'Sign in')}
             onPress={() => switchMode('login')}
             style={styles.tabItem}
           >
@@ -171,14 +171,14 @@ export function AuthTerminalCard() {
                 },
               ]}
             >
-              {t('Giriş Yap', 'Sign In')}
+              {t('Giriş yap', 'Sign in')}
             </Text>
           </Pressable>
 
           <Pressable
             accessibilityRole="tab"
-            accessibilityState={{ selected: mode === 'register' }}
-            accessibilityLabel={t('Kayıt Ol sekmesi', 'Sign Up tab')}
+            accessibilityState={{ selected: mode === 'register' }} aria-selected={mode === 'register'}
+            accessibilityLabel={t('Kayıt ol', 'Sign up')}
             onPress={() => switchMode('register')}
             style={styles.tabItem}
           >
@@ -192,7 +192,7 @@ export function AuthTerminalCard() {
                 },
               ]}
             >
-              {t('Kayıt Ol', 'Sign Up')}
+              {t('Kayıt ol', 'Sign up')}
             </Text>
           </Pressable>
         </View>
@@ -231,8 +231,8 @@ export function AuthTerminalCard() {
             <View style={styles.cardHeaderText}>
               <Text style={[styles.cardTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
                 {mode === 'login'
-                  ? t('Hesabına Giriş Yap', 'Sign In to Your Account')
-                  : t('Yeni Hesap Oluştur', 'Create a New Account')}
+                  ? t('Hesabına giriş yap', 'Sign in to your account')
+                  : t('Yeni hesap oluştur', 'Create a new account')}
               </Text>
               <Text style={[styles.cardSubtitle, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
                 {mode === 'login'
@@ -378,9 +378,7 @@ export function AuthTerminalCard() {
                 accessibilityLabel={
                   showPassword ? t('Şifreyi gizle', 'Hide password') : t('Şifreyi göster', 'Show password')
                 }
-                accessibilityState={{ expanded: showPassword }}
                 onPress={() => setShowPassword((prev) => !prev)}
-                hitSlop={8}
                 style={styles.eyeBtn}
               >
                 <EyePixelIcon size={16} color={palette.inkMuted} hidden={!showPassword} />
@@ -405,7 +403,7 @@ export function AuthTerminalCard() {
                 style={[
                   styles.alertText,
                   NUMERIC_TEXT_STYLE,
-                  { color: palette.danger, fontFamily: FONTS.monoMedium },
+                  { color: palette.text.danger, fontFamily: FONTS.monoMedium },
                 ]}
               >
                 {errorMsg}
@@ -430,7 +428,7 @@ export function AuthTerminalCard() {
                 style={[
                   styles.alertText,
                   NUMERIC_TEXT_STYLE,
-                  { color: palette.success, fontFamily: FONTS.monoMedium },
+                  { color: palette.text.success, fontFamily: FONTS.monoMedium },
                 ]}
               >
                 {infoMsg}
@@ -443,11 +441,10 @@ export function AuthTerminalCard() {
               accessibilityRole="link"
               accessibilityLabel={t('Şifremi unuttum, web sayfasında yenile', 'Forgot password, reset it on the web page')}
               onPress={openWebPasswordReset}
-              hitSlop={8}
               style={styles.noticeLink}
             >
               <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                <Text style={{ color: palette.brand.primary, textDecorationLine: 'underline' }}>
+                <Text style={{ color: palette.text.primary, textDecorationLine: 'underline' }}>
                   {t('Şifremi unuttum', 'Forgot password')}
                 </Text>
                 {t(': web sayfasında aynı hesapla yenileyebilirsin.', ': you can reset it on the web page for the same account.')}
@@ -460,12 +457,11 @@ export function AuthTerminalCard() {
               accessibilityRole="link"
               accessibilityLabel={t('Aydınlatma metnini aç', 'Open the privacy notice')}
               onPress={openPrivacyNotice}
-              hitSlop={8}
               style={styles.noticeLink}
             >
               <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
                 {t('Hesap verilerinin nasıl işlendiğini ', 'How your account data is handled is explained in the ')}
-                <Text style={{ color: palette.brand.primary, textDecorationLine: 'underline' }}>
+                <Text style={{ color: palette.text.primary, textDecorationLine: 'underline' }}>
                   {t('Aydınlatma Metni', 'Privacy Notice')}
                 </Text>
                 {t('’nde okuyabilirsin.', '.')}
@@ -476,7 +472,7 @@ export function AuthTerminalCard() {
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={mode === 'login' ? t('Giriş yap', 'Sign in') : t('Hesap oluştur', 'Create account')}
-            accessibilityState={{ disabled: submitting, busy: submitting }}
+            accessibilityState={{ disabled: submitting, busy: submitting }} aria-busy={submitting}
             disabled={submitting}
             onPress={() => void handleSubmit()}
             backgroundColor={palette.brand.primary}
@@ -493,7 +489,7 @@ export function AuthTerminalCard() {
                   { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
                 ]}
               >
-                {mode === 'login' ? t('Giriş Yap', 'Sign In') : t('Hesap Oluştur', 'Create Account')}
+                {mode === 'login' ? t('Giriş yap', 'Sign in') : t('Hesap oluştur', 'Create account')}
               </Text>
             )}
           </BevelButton>
@@ -520,18 +516,20 @@ const styles = StyleSheet.create({
   tabsShell: {
     borderWidth: 1,
     borderRadius: RADIUS.md,
-    padding: 3,
+    paddingHorizontal: 3,
+    paddingVertical: 1,
   },
+  // Seçim kutusu 40 piksel görünür, dokunma alanı 44'tür.
   tabsTrack: {
     flexDirection: 'row',
     position: 'relative',
-    height: 40,
+    height: MIN_TOUCH_TARGET,
     overflow: 'hidden',
   },
   activeIndicator: {
     position: 'absolute',
-    top: 0,
-    bottom: 0,
+    top: 2,
+    bottom: 2,
     left: 0,
     width: '50%',
     borderWidth: 1,
@@ -613,7 +611,7 @@ const styles = StyleSheet.create({
   passwordRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingRight: 6,
+    paddingRight: 2,
   },
   passwordInput: {
     flex: 1,
@@ -624,8 +622,8 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? { outlineWidth: 0 } : null),
   },
   eyeBtn: {
-    width: 36,
-    height: 36,
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -637,8 +635,8 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   alertText: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
   },
   submitBtnContent: {
     minHeight: 46,
@@ -651,8 +649,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.2,
   },
+  // Yazı yerinde durur; dokunma alanı satır aralığına taşar.
   noticeLink: {
-    minHeight: 32,
+    minHeight: MIN_TOUCH_TARGET,
+    marginVertical: -6,
     justifyContent: 'center',
   },
   noticeLinkText: {
@@ -667,7 +667,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   hintText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '400',
   },
 });

@@ -31,7 +31,7 @@ import { PALETTES, type Palette } from '@/theme/tokens';
 import { applyThemeFinish, shouldReduceMotion, type MotionMode, type SystemSettings, type ThemeMode } from '@/types/todo';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
-import { listenForWebAudioGesture, setSoundPlaybackEnabled } from '@/utils/soundEffects';
+import { listenForWebAudioGesture, setSoundPlaybackEnabled, setTouchSoundsEnabled } from '@/utils/soundEffects';
 
 /** Telefonda perdenin ekranı örtme ve açma süresi. */
 const CURTAIN_MS = { cover: 150, lift: 250 } as const;
@@ -50,6 +50,8 @@ interface ThemeContextValue {
   toggleCrt: () => void;
   toggleHaptics: () => void;
   toggleSound: () => void;
+  toggleTouchSounds: () => void;
+  toggleKeepScreenOn: () => void;
   setLanguage: (lang: AppLanguage) => void;
   toggleLanguage: () => void;
 }
@@ -97,6 +99,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setSoundPlaybackEnabled(settings.soundEnabled);
     if (settingsLoaded && settings.soundEnabled) return listenForWebAudioGesture();
   }, [settings.soundEnabled, settingsLoaded]);
+  useEffect(() => setTouchSoundsEnabled(settings.touchSoundsEnabled !== false), [settings.touchSoundsEnabled]);
   const initialSystemMotion = Boolean(useReducedMotion());
   const [systemReduced, setSystemReduced] = useState(initialSystemMotion);
   const reducedMotion = shouldReduceMotion(settings.motionMode, systemReduced);
@@ -233,6 +236,20 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     updateSettings((prev) => ({ ...prev, soundEnabled }));
   }, [settings, updateSettings]);
 
+  const toggleTouchSounds = useCallback(() => {
+    const touchSoundsEnabled = settings.touchSoundsEnabled === false;
+    // Anahtarın kendi sesi de bir dokunuştur: açılırken duyulur, kapanırken susar.
+    setTouchSoundsEnabled(touchSoundsEnabled);
+    feel(touchSoundsEnabled ? 'toggleOn' : 'toggleOff', settings);
+    updateSettings((prev) => ({ ...prev, touchSoundsEnabled }));
+  }, [settings, updateSettings]);
+
+  const toggleKeepScreenOn = useCallback(() => {
+    const keepScreenOn = !settings.keepScreenOn;
+    feel(keepScreenOn ? 'toggleOn' : 'toggleOff', settings);
+    updateSettings((prev) => ({ ...prev, keepScreenOn }));
+  }, [settings, updateSettings]);
+
   const setMotionMode = useCallback((motionMode: MotionMode) => {
     if (settings.motionMode === motionMode) return;
     void triggerSelectHaptic(settings.hapticsEnabled);
@@ -271,6 +288,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       toggleCrt,
       toggleHaptics,
       toggleSound,
+      toggleTouchSounds,
+      toggleKeepScreenOn,
       setLanguage,
       toggleLanguage,
     }),
@@ -288,6 +307,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       toggleCrt,
       toggleHaptics,
       toggleSound,
+      toggleTouchSounds,
+      toggleKeepScreenOn,
       setLanguage,
       toggleLanguage,
     ]

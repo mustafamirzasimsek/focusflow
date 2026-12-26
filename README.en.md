@@ -16,15 +16,15 @@
 
 You can turn a task into a focus session, check how long you have until a deadline, and see how much time you focused this week without switching apps. An account is not required for the core workflow. For developers, Butino also provides an Expo Router example with TypeScript, animated touch gestures, bilingual UI, reusable theme tokens, local persistence, and optional Supabase access protected by row-level security.
 
-## What's new in 2.0?
+## Highlights
 
 | Area | What's new |
 | --- | --- |
 | **Countdowns** | A dedicated tab for exams, deadlines, and events, with a local date and time picker and days, hours, and minutes remaining. |
 | **Themes** | Matte and Glass finishes for the standard palettes. Ultra Liquid Glass has separate Light (pearl and ice blue) and Dark (obsidian) options. |
-| **Mascots and onboarding** | Choose Buti, Luma, Miso, or Orbit. Preview themes, including both Ultra options, before exploring the four screens in the first-launch guided tour. |
-| **Focus and breaks** | The 24-segment Pomodoro and lap stopwatch remain. Open 2048 from Focus for a short break without stopping an active timer. |
-| **Profile** | Keep your seven-day focus chart visible and review recent sessions. |
+| **Mascots and onboarding** | Choose Buti, Luma, Miso, or Orbit. Write your first task and start right away; the introduction and a five-step quick tour are in Settings. |
+| **Focus and breaks** | The 24-segment Pomodoro and lap stopwatch remain. Minutes from a focus you end early are kept. 2048 opens on breaks. |
+| **Profile** | Seven-day focus chart, the week split by task, a streak that allows rest days, and recent sessions. |
 | **Everyday controls** | Smoother bottom navigation, task-swipe feedback, and adjustable sound and vibration. Turkish and English remain available. |
 
 **Web Pomodoro alert:** The remaining time appears in the browser tab title. Allow notifications in Settings → Experience → Pomodoro finish notification to receive an alert while another tab is active and the browser keeps running the app. A closed or suspended browser cannot reliably play the chime or show the alert on time. The web version does not use iPhone Dynamic Island or Android system timers.
@@ -39,7 +39,7 @@ You can turn a task into a focus session, check how long you have until a deadli
 
 ### Web demo
 
-[Open the web demo](https://mustafamirzasimsek.github.io/focusflow/) in your browser; no installation or sign-in is required. Your tasks and focus records stay in your current browser by default. Browser profiles maintain separate local records, and clearing site data can remove them. Export a JSON backup from Settings before clearing storage. To add the Butino icon, use **Safari → Share → Add to Home Screen** on iPhone, or **Chrome → ⋮ → Install and create shortcut** on Android. On Android, choose Create shortcut if Install is unavailable.
+[Open the web demo](https://mustafamirzasimsek.github.io/focusflow/) in your browser; no installation or sign-in is required. Your tasks and focus records stay in your current browser by default. Browser profiles maintain separate local records, and clearing site data can remove them. Back up from Settings before clearing storage, and restore it afterwards. To add the Butino icon, use **Safari → Share → Add to Home Screen** on iPhone, or **Chrome → ⋮ → Install and create shortcut** on Android. On Android, choose Create shortcut if Install is unavailable.
 
 ### Run from source on mobile or web
 
@@ -61,9 +61,9 @@ npx expo start
 - **Tasks:** Subtasks and progress, categories and priorities, Today filtering, search and sorting. Swipe right to complete and left to delete with Undo.
 - **Focus:** 24-segment Pomodoro with focus, short break and long break phases, 15/25/50-minute presets and 1–180-minute custom durations. Quickly capture a task or open the lap stopwatch; the lap history highlights the fastest and slowest laps.
 - **Countdowns:** Save exams, deadlines, or personal events and check time remaining at a glance.
-- **Profile and backup:** Seven-day focus chart, streaks and session history; export a copy of local data as JSON in Settings.
+- **Profile and backup:** Seven-day focus chart, streaks and session history; back up local data as JSON in Settings and restore it later.
 - **Appearance:** Warm Ivory, Graphite Dark, Obsidian Amber, Studio Sage, Lilac Cloud, Peach Cream, Powder Pink, and Crystal, plus Ultra Liquid Glass Light and Dark. Standard palettes have Matte and Glass finishes.
-- **Language and onboarding:** Switch between English and Turkish, choose a companion, preview a theme, and explore the guided tour on first launch.
+- **Language and onboarding:** Switch between English and Turkish, choose a companion and write your first task on first launch. The introduction and the quick tour are in Settings.
 
 ## Optional Supabase setup
 

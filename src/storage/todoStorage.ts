@@ -14,6 +14,7 @@ import {
   type TodoItem,
 } from '@/types/todo';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
+import { readReceiptMarks } from '@/utils/receiptMarks';
 import { createStarterTodos } from '@/utils/todoHelpers';
 
 export const TODOS_STORAGE_KEY = '@ps1_gorev_karti/todos_v1';
@@ -28,6 +29,8 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   crtEnabled: true,
   hapticsEnabled: true,
   soundEnabled: true,
+  touchSoundsEnabled: true,
+  keepScreenOn: false,
   motionMode: 'smooth',
   language: 'en',
 };
@@ -95,6 +98,8 @@ export async function loadSettings(): Promise<SystemSettings> {
       crtEnabled: typeof parsed.crtEnabled === 'boolean' ? parsed.crtEnabled : true,
       hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      touchSoundsEnabled: parsed.touchSoundsEnabled !== false,
+      keepScreenOn: parsed.keepScreenOn === true,
       motionMode: normalizeMotionMode(parsed.motionMode),
       language: isValidLanguage(parsed.language) ? parsed.language : 'en',
     };
@@ -131,7 +136,7 @@ export async function loadPomodoroStats(): Promise<PomodoroDailyStats> {
     }
     return {
       dateKey: todayKey,
-      ...(typeof parsed.lastPomodoroReceiptId === 'string' ? { lastPomodoroReceiptId: parsed.lastPomodoroReceiptId } : {}),
+      ...readReceiptMarks(parsed),
       completedSessions:
         typeof parsed.completedSessions === 'number' ? parsed.completedSessions : 0,
       totalFocusMinutes:

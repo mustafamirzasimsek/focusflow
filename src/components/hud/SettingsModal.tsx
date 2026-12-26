@@ -11,6 +11,8 @@ import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import React, { startTransition, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -30,11 +32,13 @@ import { SwitchPlate } from '@/components/ui/SwitchPlate';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { ClosePixelIcon, SettingsPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
 import { ProBadge } from '@/components/pro/ProBadge';
+import { RestoreBackup } from '@/components/hud/RestoreBackup';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { getThemeDisplay } from '@/i18n/core';
+import { focusTitle } from '@/components/onboarding/dialogKeys';
 import { shieldTaps } from '@/components/ui/TapShield';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -52,10 +56,17 @@ import { isProThemeMode, THEME_MODES, type ThemeMode } from '@/types/todo';
 import { attempt } from '@/utils/attempt';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
+import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { playSoundEffect, type SoundEffectKey } from '@/utils/soundEffects';
+import { useCanKeepScreenOn } from '@/utils/useKeepScreenOn';
 import type { MemoryStats } from '@/utils/todoHelpers';
 import { openPrivacyNotice } from '@/utils/legalLinks';
+import {
+  enableNativePomodoroAlerts, enableNativePreciseAlarm,
+  getNativePomodoroAlertState, subscribeNativePomodoroAlerts,
+} from '@/utils/nativePomodoroAlert';
+import type { NativePomodoroAlertState } from '@/utils/nativePomodoroAlertTypes';
 import { getWebPomodoroNotifications, requestWebPomodoroNotifications } from '@/utils/webPomodoroAlert';
 
 /** Seçicideki sıra: iki temel tema, ardından Ultra, sonra renkler. Kayıtlı tema kimlikleri değişmez. */
@@ -102,7 +113,7 @@ function WebPomodoroNotificationSetting() {
         </View>
         {status === 'default' ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('Pomodoro bildirimlerine izin ver', 'Allow Pomodoro notifications')}
-            disabled={busy} accessibilityState={{ disabled: busy, busy }} onPress={enable}
+            disabled={busy} accessibilityState={{ disabled: busy, busy }} aria-busy={busy} onPress={enable}
             style={({ pressed }) => [styles.motionChoice, {
               backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
               borderColor: palette.borderSubtle,
@@ -110,6 +121,68 @@ function WebPomodoroNotificationSetting() {
             <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
               {t('İzin ver', 'Allow')}
             </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </>
+  );
+}
+
+
+function NativePomodoroNotificationSetting() {
+  const { palette } = useAppTheme();
+  const { t } = useI18n();
+  const [status, setStatus] = useState<NativePomodoroAlertState>('unsupported');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let active = true;
+    const refresh = () => { void getNativePomodoroAlertState().then((next) => { if (active) setStatus(next); }); };
+    refresh();
+    const unsubscribe = subscribeNativePomodoroAlerts(refresh);
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') refresh(); });
+    return () => { active = false; unsubscribe(); subscription.remove(); };
+  }, []);
+  if (status === 'unsupported') return null;
+  const detail = status === 'allowed'
+    ? t('İzin açık. Ekran kapalıyken uyarı cihazın bildirim ayarlarına göre gelir.', 'Allowed. When the screen locks, alerts follow your device notification settings.')
+    : status === 'approximate'
+      ? t('İzin açık. Kesin alarm izni olmadan bildirim gecikebilir.', 'Notifications are allowed, but may arrive late without exact-alarm access.')
+      : status === 'blocked'
+        ? t('İzin kapalı. Telefonunun Butino bildirim ayarlarından açabilirsin.', 'Blocked. Allow notifications in your phone’s Butino settings.')
+        : t('Henüz izin yok. Ekran kilitliyken de süre bitişinde bildirim al.', 'Not allowed yet. Get a notification when the timer ends with the screen locked.');
+  const actionLabel = status === 'approximate' ? t('Kesin alarm', 'Exact alarm')
+    : status === 'blocked' ? t('Ayarları aç', 'Open settings') : t('İzin ver', 'Allow');
+  const enable = () => {
+    if (busy) return;
+    if (status === 'blocked') {
+      // The phone will not ask again. Coming back from its settings refreshes this row.
+      void Linking.openSettings().catch(() => undefined);
+      return;
+    }
+    setBusy(true);
+    const task = status === 'approximate' ? enableNativePreciseAlarm() : enableNativePomodoroAlerts();
+    void task.then(setStatus).finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+      <View style={styles.toggleRow}>
+        <View style={styles.toggleMeta}>
+          <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
+            {t('Pomodoro bitiş bildirimi', 'Pomodoro finish notification')}
+          </Text>
+          <Text accessibilityLiveRegion="polite"
+            style={[styles.toggleDesc, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{detail}</Text>
+        </View>
+        {status !== 'allowed' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} disabled={busy}
+            accessibilityState={{ disabled: busy, busy }} aria-busy={busy} onPress={enable}
+            style={({ pressed }) => [styles.motionChoice, {
+              backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
+              borderColor: palette.borderSubtle,
+            }]}>
+            <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{actionLabel}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -168,7 +241,7 @@ function SoundPreviews() {
           </Pressable>
         ))}
         {result && <Text accessibilityRole="status" accessibilityLiveRegion="polite"
-          style={[styles.toggleDesc, { paddingHorizontal: 12, paddingBottom: 9, color: result === 'started' ? palette.success : palette.inkMuted, fontFamily: FONTS.ui }]}>
+          style={[styles.toggleDesc, { paddingHorizontal: 12, paddingBottom: 9, color: result === 'started' ? palette.text.success : palette.inkMuted, fontFamily: FONTS.ui }]}>
           {result === 'started' ? t('Ses başlatıldı.', 'Sound started.')
             : t('Ses başlatılamadı. Bir saniye bekleyip tekrar dene.', 'Sound could not start. Wait a second and try again.')}
         </Text>}
@@ -191,7 +264,7 @@ export function SettingsModal({
   onClose,
   onClearCompleted,
 }: SettingsModalProps) {
-  const { palette, settings, settingsLoaded, setThemeMode, toggleCrt, toggleHaptics, toggleSound, setMotionMode } = useAppTheme();
+  const { palette, settings, settingsLoaded, setThemeMode, toggleCrt, toggleHaptics, toggleSound, toggleTouchSounds, toggleKeepScreenOn, setMotionMode } = useAppTheme();
   const { lang, setLanguage, t } = useI18n();
   const material = useMaterial();
   const supportsGlass = useGlassSurface();
@@ -203,6 +276,7 @@ export function SettingsModal({
     devForceShow,
     isDevToolsEnabled,
     openPreview,
+    openReplay,
     openGuidedTour,
     restartPreview,
     resetCompletion,
@@ -238,27 +312,46 @@ export function SettingsModal({
     onClose();
   };
 
+  const canKeepScreenOn = useCanKeepScreenOn();
   const toggleItems = [
     {
       id: 'crt',
-      title: t('Ekran Dokusu', 'Screen Texture'),
-      description: t('Her temanın sayaç ekranına kendi ince dokusu', 'A fine texture of its own on each theme’s timer'),
+      title: t('Ekran dokusu', 'Screen texture'),
+      description: t('Sayaç ekranında temaya özel ince doku', 'A fine texture on the timer, different in each theme'),
       enabled: settings.crtEnabled,
       onPress: toggleCrt,
     },
     {
       id: 'haptics',
-      title: t('Titreşim', 'Haptics'),
-      description: t('Dokunsal tuş geri bildirimi', 'Tactile hardware feedback'),
+      title: t('Titreşim', 'Vibration'),
+      description: t('Dokununca hafif titreşim', 'A light buzz when you tap'),
       enabled: settings.hapticsEnabled,
       onPress: toggleHaptics,
     },
     {
       id: 'sound',
-      title: t('Ses Efektleri', 'Sound Effects'),
-      description: t('Görev ve süre bitişlerinde kısa sesler', 'Short sounds when tasks and timers finish'),
+      title: t('Ses efektleri', 'Sound effects'),
+      description: t('Tuşlarda, görevlerde ve süre bitince kısa sesler', 'Short sounds for keys, tasks and timers'),
       enabled: settings.soundEnabled,
       onPress: toggleSound,
+    },
+    {
+      id: 'touchSounds',
+      title: t('Dokunuş sesleri', 'Touch sounds'),
+      description: settings.soundEnabled ? t('Tuşların ve kadranın küçük sesleri', 'The small sounds of keys and the dial')
+        : t('Önce ses efektlerini aç.', 'Turn on sound effects first.'),
+      enabled: settings.touchSoundsEnabled !== false,
+      disabled: !settings.soundEnabled,
+      onPress: toggleTouchSounds,
+    },
+    {
+      id: 'keepScreenOn',
+      title: t('Sayaç işlerken ekran açık kalsın', 'Keep screen on while timing'),
+      description: canKeepScreenOn ? t('Pil biraz daha çabuk biter.', 'Uses a little more battery.')
+        : t('Bu tarayıcı desteklemiyor.', 'This browser doesn’t support it.'),
+      enabled: canKeepScreenOn && settings.keepScreenOn === true,
+      disabled: !canKeepScreenOn,
+      onPress: toggleKeepScreenOn,
     },
   ];
 
@@ -312,34 +405,37 @@ export function SettingsModal({
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `butino-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+        link.download = `butino-yedek-${getLocalDateKey()}.json`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
       } else {
         await Share.share({
-          title: t('Butino Veri Yedeği', 'Butino Data Backup'),
+          title: t('Butino yedeği', 'Butino backup'),
           message: json,
         });
       }
-      showToast(t('Yedek oluşturuldu', 'Backup exported'));
-    }, () => undefined, () => showToast(t('Yedek oluşturulamadı', 'Backup export failed')));
+      showToast(t('Yedek oluşturuldu', 'Backup created'));
+    }, () => undefined, () => showToast(t('Yedek oluşturulamadı. Tekrar dene.', 'Could not create the backup. Try again.')));
   };
 
   const hasCompleted = stats.completedCount > 0;
   const motion = useDialogMotion(visible, 'settings');
+  const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
+  useEffect(() => { if (motion.mounted) focusTitle(titleRef.current); }, [motion.mounted]);
   const { mascot, openMascotPicker } = useMascot();
   const mascotName = useMascotName();
-  const pendingReplay = useRef<'tour' | 'mascot' | null>(null);
+  const pendingReplay = useRef<'story' | 'tour' | 'mascot' | null>(null);
   useEffect(() => {
     if (motion.mounted || !pendingReplay.current) return;
     const replay = pendingReplay.current;
     pendingReplay.current = null;
-    if (replay === 'tour') openGuidedTour();
+    if (replay === 'story') openReplay();
+    else if (replay === 'tour') openGuidedTour();
     else openMascotPicker();
-  }, [motion.mounted, openGuidedTour, openMascotPicker]);
-  const renderOnboardingEntry = (key: 'mascot' | 'tour', title: string, description: string) => (
+  }, [motion.mounted, openGuidedTour, openMascotPicker, openReplay]);
+  const renderOnboardingEntry = (key: 'mascot' | 'story' | 'tour', title: string, description: string) => (
     <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={description}
       onPress={() => { pendingReplay.current = key; handleClose(); }}
       style={({ pressed }) => [styles.toggleRow, pressed && { backgroundColor: palette.surfaceInteractive }]}>
@@ -395,12 +491,14 @@ export function SettingsModal({
       animationType="none"
       statusBarTranslucent
       onRequestClose={handleClose}
+      aria-label={t('Ayarlar', 'Settings')}
     >
       <View style={styles.backdrop} pointerEvents={visible ? 'auto' : 'none'}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }, motion.scrim]} />
         <Pressable
           accessible={false}
           focusable={false}
+          tabIndex={-1}
           aria-hidden
           importantForAccessibility="no-hide-descendants"
           style={StyleSheet.absoluteFill}
@@ -432,6 +530,7 @@ export function SettingsModal({
               <View style={styles.headerLeft}>
                 <SettingsPixelIcon size={15} color={palette.inkMuted} />
                 <Text
+                  ref={titleRef}
                   accessibilityRole="header"
                   style={[styles.headerTitle, { color: palette.ink, fontFamily: FONTS.displayBold }]}
                 >
@@ -480,6 +579,8 @@ export function SettingsModal({
 
             <ScrollView
               ref={bodyRef}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
               showsVerticalScrollIndicator
               style={styles.bodyScroll}
               contentContainerStyle={styles.body}
@@ -518,7 +619,7 @@ export function SettingsModal({
                             <Pressable
                               testID={`theme-select-${opt.mode}`}
                               accessibilityRole="button"
-                              accessibilityState={{ selected }}
+                              accessibilityState={{ selected }} aria-pressed={selected}
                               accessibilityLabel={locked
                                 ? t(`${opt.title}: Pro teması, kilitli`, `${opt.title}: locked Pro theme`)
                                 : t(`${opt.title} temasını seç`, `Select ${opt.title} theme`)}
@@ -544,7 +645,7 @@ export function SettingsModal({
                                   style={[
                                     styles.themeBtnText,
                                     {
-                                      color: selected ? palette.brand.primary : palette.ink,
+                                      color: selected ? palette.text.primary : palette.ink,
                                       fontFamily: FONTS.uiBold,
                                     },
                                   ]}
@@ -621,8 +722,8 @@ export function SettingsModal({
                       {t('Demo arayüz', 'Demo interface')}
                     </Text>
                     <Text style={[styles.toggleDesc, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                      {t('Deneysel optik cam. Kararsız çalışabilir ve performansı düşürebilir; kapatınca ya da sayfayı yenileyince normal arayüz geri gelir.',
-                        'Experimental optical glass. It may be unstable and slow things down; switch it off or reload to return to the normal interface.')}
+                      {t('Deneme aşamasında bir cam görünüm. Takılabilir ya da yavaşlatabilir. Kapatınca veya sayfayı yenileyince normal görünüm gelir.',
+                        'A glass look we are still trying out. It may stutter or slow things down. Switch it off or reload to go back.')}
                     </Text>
                     <Pressable
                       testID="optical-demo-toggle"
@@ -666,7 +767,7 @@ export function SettingsModal({
                           { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                         ]}
                       >
-                        {t('Uygulama Dili', 'App Language')}
+                        {t('Uygulama dili', 'App language')}
                       </Text>
                       <Text
                         style={[
@@ -674,7 +775,7 @@ export function SettingsModal({
                           { color: palette.inkMuted, fontFamily: FONTS.ui },
                         ]}
                       >
-                        {t('Türkçe veya English anında geçiş', 'Switch between English and Turkish')}
+                        {t('Türkçe ya da English. Hemen değişir.', 'English or Türkçe. Changes right away.')}
                       </Text>
                     </View>
 
@@ -705,7 +806,7 @@ export function SettingsModal({
                               style={[
                                 styles.langPillText,
                                 {
-                                  color: active ? palette.brand.primary : palette.inkMuted,
+                                  color: active ? palette.text.primary : palette.inkMuted,
                                   fontFamily: FONTS.monoSemiBold,
                                 },
                               ]}
@@ -763,8 +864,9 @@ export function SettingsModal({
                       <Pressable
                         {...OWN_SOUND}
                         accessibilityRole="switch"
-                        accessibilityState={{ checked: item.enabled }} aria-checked={item.enabled}
-                        accessibilityLabel={item.title}
+                        accessibilityState={{ checked: item.enabled, disabled: item.disabled }} aria-checked={item.enabled}
+                        accessibilityLabel={item.disabled ? `${item.title}. ${item.description}` : item.title}
+                        disabled={item.disabled}
                         onPress={item.onPress}
                         style={({ pressed }) => [
                           styles.toggleRow,
@@ -776,7 +878,7 @@ export function SettingsModal({
                           <Text
                             style={[
                               styles.toggleTitle,
-                              { color: palette.ink, fontFamily: FONTS.uiSemiBold },
+                              { color: item.disabled ? palette.inkMuted : palette.ink, fontFamily: FONTS.uiSemiBold },
                             ]}
                           >
                             {item.title}
@@ -791,14 +893,20 @@ export function SettingsModal({
                           </Text>
                         </View>
 
-                        <SwitchPlate on={item.enabled} />
+                        <View style={item.disabled && styles.restingSwitch}><SwitchPlate on={item.enabled} /></View>
                       </Pressable>
                     </React.Fragment>
                   ))}
-                  <WebPomodoroNotificationSetting />
+                  {Platform.OS === 'web' ? <WebPomodoroNotificationSetting /> : <NativePomodoroNotificationSetting />}
                   <View style={[styles.divider, { backgroundColor: palette.divider }]} />
                   {renderOnboardingEntry('mascot', t('Maskotu değiştir', 'Change mascot'),
                     t('Listenin sol üstünde sana eşlik edecek karakteri seç.', 'Choose the companion in the top corner of your list.'))}
+                  <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+                  {renderOnboardingEntry('story', t('Tanıtımı izle', 'Watch the introduction'),
+                    t('Dört kısa sayfada Butino.', 'Butino in four short pages.'))}
+                  <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+                  {renderOnboardingEntry('tour', t('Kısa tur', 'Quick tour'),
+                    t('Temanı seç, beş adımda ekranları gez.', 'Pick a theme, then see the screens in five steps.'))}
                 </View>
               </View>
 
@@ -824,7 +932,7 @@ export function SettingsModal({
                 >
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={t('Verileri JSON olarak yedekle', 'Export data as JSON')}
+                    accessibilityLabel={t('Verilerini yedekle', 'Back up your data')}
                     onPress={() => void handleExportBackup()}
                     style={({ pressed }) => [
                       styles.toggleRow,
@@ -838,7 +946,7 @@ export function SettingsModal({
                           { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                         ]}
                       >
-                        {t('Verileri Yedekle (JSON)', 'Backup Data (JSON)')}
+                        {t('Verilerini yedekle', 'Back up your data')}
                       </Text>
                       <Text
                         style={[
@@ -847,8 +955,8 @@ export function SettingsModal({
                         ]}
                       >
                         {t(
-                          'Görevler, geri sayımlar, odak geçmişi ve oturum günlüğü',
-                          'Tasks, countdowns, focus history, and session log'
+                          'Görevlerin, geri sayımların ve odak geçmişin tek dosyada',
+                          'Your tasks, countdowns and focus history in one file'
                         )}
                       </Text>
                     </View>
@@ -866,10 +974,10 @@ export function SettingsModal({
                         <Text
                           style={[
                             styles.devStatusBadgeText,
-                            { color: palette.brand.primary, fontFamily: FONTS.monoSemiBold },
+                            { color: palette.text.primary, fontFamily: FONTS.monoSemiBold },
                           ]}
                         >
-                          {t('DIŞA AKTAR', 'EXPORT')}
+                          {t('YEDEK AL', 'BACK UP')}
                         </Text>
                       </View>
                     ) : (
@@ -877,6 +985,8 @@ export function SettingsModal({
                     )}
                   </Pressable>
 
+                  <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+                  <RestoreBackup onAdded={handleClose} />
                   <View style={[styles.divider, { backgroundColor: palette.divider }]} />
 
                   <View style={styles.aboutRow}>
@@ -895,7 +1005,7 @@ export function SettingsModal({
                         { color: palette.inkSubtle, fontFamily: FONTS.numeric },
                       ]}
                     >
-                      v{Constants.expoConfig?.version ?? '2.1.0'}
+                      v{Constants.expoConfig?.version ?? '2.2.0'}
                     </Text>
                   </View>
                   <Pressable
@@ -904,7 +1014,7 @@ export function SettingsModal({
                     onPress={openPrivacyNotice}
                     style={styles.aboutRow}
                   >
-                    <Text style={[styles.aboutBrand, { color: palette.brand.primary, fontFamily: FONTS.uiMedium }]}>
+                    <Text style={[styles.aboutBrand, { color: palette.text.primary, fontFamily: FONTS.uiMedium }]}>
                       {t('Aydınlatma Metni ve gizlilik', 'Privacy Notice')}
                     </Text>
                   </Pressable>
@@ -921,8 +1031,8 @@ export function SettingsModal({
                     ]}
                   >
                     {clearFailed ? (
-                      <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: palette.danger, fontFamily: FONTS.ui }}>
-                        {t('Temizleme kaydedilemedi. Görevler değişmedi.', 'Could not save this change. Tasks were not modified.')}
+                      <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: palette.text.danger, fontFamily: FONTS.ui }}>
+                        {t('Görevler temizlenemedi. Hiçbir şey silinmedi.', 'Could not clear the tasks. Nothing was deleted.')}
                       </Text>
                     ) : null}
                     <Text
@@ -942,7 +1052,7 @@ export function SettingsModal({
                     <View style={[styles.confirmClearActions, stackSettings && styles.stackedRow]}>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={t('Temizlemeyi iptal et', 'Cancel clear')}
+                        accessibilityLabel={t('Vazgeç', 'Cancel')}
                         onPress={() => {
                           void triggerSelectHaptic(settings.hapticsEnabled);
                           setConfirmClearOpen(false);
@@ -974,7 +1084,7 @@ export function SettingsModal({
                           'Permanently clear completed tasks'
                         )}
                         disabled={clearBusy}
-                        accessibilityState={{ busy: clearBusy }}
+                        accessibilityState={{ busy: clearBusy }} aria-busy={clearBusy}
                         onPress={() => {
                           if (clearPending.current) return;
                           clearPending.current = true;
@@ -1040,10 +1150,10 @@ export function SettingsModal({
                     <Text
                       style={[
                         styles.clearBtnText,
-                        { color: palette.danger, fontFamily: FONTS.uiBold },
+                        { color: palette.text.danger, fontFamily: FONTS.uiBold },
                       ]}
                     >
-                      {t('Tamamlananları Temizle', 'Clear Completed')}
+                      {t('Tamamlananları temizle', 'Clear completed')}
                     </Text>
                     <View
                       style={[
@@ -1058,7 +1168,7 @@ export function SettingsModal({
                         style={[
                           styles.countBadgeText,
                           NUMERIC_TEXT_STYLE,
-                          { color: palette.danger, fontFamily: FONTS.numericBold },
+                          { color: palette.text.danger, fontFamily: FONTS.numericBold },
                         ]}
                       >
                         {stats.completedCount}
@@ -1073,7 +1183,7 @@ export function SettingsModal({
                 <View style={styles.section}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityState={{ expanded: devExpanded }}
+                    accessibilityState={{ expanded: devExpanded }} aria-expanded={devExpanded}
                     accessibilityLabel={t('Geliştirici araçlarını aç veya kapat', 'Toggle developer tools')}
                     onPress={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
@@ -1118,7 +1228,7 @@ export function SettingsModal({
                       ]}
                     >
                       {settings.soundEnabled ? <SoundPreviews /> : null}
-                      {renderOnboardingEntry('tour', t('Tanıtım turunu önizle', 'Preview the guided tour'),
+                      {renderOnboardingEntry('tour', t('Kısa turu önizle', 'Preview the quick tour'),
                         withMascotName(t('Temanı seç ve Buti ile dört ekranı gez.', 'Pick a theme and explore all four screens with Buti.'), mascotName))}
                       {/* Tanıtım Hikayesi Kontrolleri */}
                       <View style={styles.devSubHeader}>
@@ -1128,14 +1238,14 @@ export function SettingsModal({
                             { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
                           ]}
                         >
-                          {t('TANITIM HİKAYESİ', 'ONBOARDING STORY')}
+                          {t('TANITIM', 'INTRODUCTION')}
                         </Text>
                       </View>
 
                       <View style={styles.devActionsRow}>
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel="Tanıtım hikayesini önizle"
+                          accessibilityLabel="Tanıtımı önizle"
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
                             onClose();
@@ -1154,16 +1264,16 @@ export function SettingsModal({
                           <Text
                             style={[
                               styles.devActionText,
-                              { color: palette.brand.primary, fontFamily: FONTS.uiSemiBold },
+                              { color: palette.text.primary, fontFamily: FONTS.uiSemiBold },
                             ]}
                           >
-                            {t('Hikayeyi Önizle', 'Preview Story')}
+                            {t('Tanıtımı önizle', 'Preview introduction')}
                           </Text>
                         </Pressable>
 
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel="Tanıtım hikayesini baştan başlat"
+                          accessibilityLabel="Tanıtımı baştan başlat"
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
                             onClose();
@@ -1243,8 +1353,8 @@ export function SettingsModal({
                               styles.devStatusBadgeText,
                               {
                                 color: onboardingCompleted
-                                  ? palette.success
-                                  : palette.brand.primary,
+                                  ? palette.text.success
+                                  : palette.text.primary,
                                 fontFamily: FONTS.monoSemiBold,
                               },
                             ]}
@@ -1258,7 +1368,7 @@ export function SettingsModal({
 
                       <Pressable
                         accessibilityRole="switch"
-                        accessibilityState={{ checked: devForceShow }}
+                        accessibilityState={{ checked: devForceShow }} aria-checked={devForceShow}
                         accessibilityLabel={`Açılışta Zorla Göster: ${
                           devForceShow ? 'Açık' : 'Kapalı'
                         }`}
@@ -1286,7 +1396,7 @@ export function SettingsModal({
                               { color: palette.inkMuted, fontFamily: FONTS.ui },
                             ]}
                           >
-                            {t('Her yenilemede hikayeyi otomatik aç', 'Auto-open story on reload')}
+                            {t('Her yenilemede ilk sayfayı aç', 'Open the first page on every reload')}
                           </Text>
                         </View>
 
@@ -1331,7 +1441,7 @@ export function SettingsModal({
                               <Text
                                 style={[
                                   styles.devActionText,
-                                  { color: palette.brand.primary, fontFamily: FONTS.uiSemiBold },
+                                  { color: palette.text.primary, fontFamily: FONTS.uiSemiBold },
                                 ]}
                               >
                                 Üyelik Ekranını Aç
@@ -1348,7 +1458,7 @@ export function SettingsModal({
                                 <Pressable
                                   key={item.id}
                                   accessibilityRole="button"
-                                  accessibilityState={{ selected: active }}
+                                  accessibilityState={{ selected: active }} aria-pressed={active}
                                   accessibilityLabel={`Üyelik seviyesini ${item.label} yap`}
                                   onPress={() => {
                                     void triggerSelectHaptic(settings.hapticsEnabled);
@@ -1373,7 +1483,7 @@ export function SettingsModal({
                                     style={[
                                       styles.devTierPillText,
                                       {
-                                        color: active ? palette.brand.primary : palette.inkMuted,
+                                        color: active ? palette.text.primary : palette.inkMuted,
                                         fontFamily: FONTS.uiSemiBold,
                                       },
                                     ]}
@@ -1420,8 +1530,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   langPillText: {
-    fontSize: 11,
-    letterSpacing: 0.6,
+    fontSize: 12,
+    letterSpacing: 0.4,
   },
   backdrop: {
     flex: 1,
@@ -1468,8 +1578,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   modeTagText: {
-    fontSize: 9.5,
-    letterSpacing: 0.6,
+    fontSize: 12,
+    letterSpacing: 0.3,
   },
   closeBtn: {
     width: MIN_TOUCH_TARGET,
@@ -1560,8 +1670,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   themeBtnSub: {
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   togglesContainer: {
     borderWidth: 1,
@@ -1592,9 +1702,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+  restingSwitch: { opacity: 0.45 },
   toggleDesc: {
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   divider: {
     height: 1,
@@ -1708,7 +1819,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   devStatusBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.3,
   },
   devTierGrid: {
@@ -1730,7 +1841,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   devTierPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   aboutRow: {
@@ -1746,7 +1857,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   aboutVersion: {
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.2,
   },
 });

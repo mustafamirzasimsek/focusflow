@@ -6,21 +6,17 @@ import { finishOf } from '@/theme/material';
 import { bindGlassMotionBudget } from '@/theme/glassMotionBudget';
 import { bindPrismLenses } from '@/theme/prismLens';
 import { bindLiquidPointer, LIQUID_WEB_CSS } from '@/theme/liquidWeb';
-import {
-  IBMPlexMono_400Regular,
-  IBMPlexMono_500Medium,
-  IBMPlexMono_600SemiBold,
-  IBMPlexMono_700Bold,
-} from '@expo-google-fonts/ibm-plex-mono';
-import {
-  PixelifySans_500Medium,
-  PixelifySans_700Bold,
-} from '@expo-google-fonts/pixelify-sans';
-import { useFonts } from 'expo-font';
+// Her yüz kendi alt yolundan gelir: paketin kökü, kullanılmayan 13 yazı tipini de çıktıya ekler.
+import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
+import { IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono/500Medium';
+import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono/600SemiBold';
+import { IBMPlexMono_700Bold } from '@expo-google-fonts/ibm-plex-mono/700Bold';
+import { PixelifySans_700Bold } from '@expo-google-fonts/pixelify-sans/700Bold';
+import { FontDisplay, useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -28,9 +24,8 @@ import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { MascotPicker } from '@/components/onboarding/MascotPicker';
 import { MASCOT_OPTIONS, needsFirstMascot, parseMascotId } from '@/components/onboarding/mascotChoices';
 import { MascotProvider, useMascot } from '@/context/MascotContext';
-import { OnboardingStoryModal } from '@/components/onboarding/OnboardingStoryModal';
-import { PaywallModal } from '@/components/pro/PaywallModal';
 import { CrtOverlay } from '@/components/ui/CrtOverlay';
+import { OnboardingPart, PaywallPart, preloadOnboarding, useOnboardingReady } from '@/components/ui/LaterParts';
 import { AppDataProvider } from '@/context/AppDataContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { OnboardingProvider, useOnboarding } from '@/context/OnboardingContext';
@@ -42,9 +37,43 @@ import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
 import { THEME_STAGE_CSS } from '@/theme/themeStage';
 import { ThemeCurtain } from '@/components/ui/ThemeCurtain';
 import { isProThemeMode, type ThemeMode } from '@/types/todo';
+import { dismissLaunchShell } from '@/utils/launchShell';
 import { releaseSoundEffects, setSoundSet, warmSoundEffects } from '@/utils/soundEffects';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/** Web'de `swap`: süre dolup ekran açılırsa yazı görünmez kalmaz, yedeğiyle okunur. */
+const face = (source: string | number) => (Platform.OS === 'web' ? { uri: source, display: FontDisplay.SWAP } : source);
+/** Telefon genişliğindeki Liste ekranında görünen yüzler. */
+const FIRST_FACES = {
+  PixelifySans_700Bold: face(PixelifySans_700Bold),
+  IBMPlexMono_600SemiBold: face(IBMPlexMono_600SemiBold),
+};
+const OTHER_FACES = {
+  IBMPlexMono_400Regular: face(IBMPlexMono_400Regular),
+  IBMPlexMono_500Medium: face(IBMPlexMono_500Medium),
+  IBMPlexMono_700Bold: face(IBMPlexMono_700Bold),
+};
+/** Web'de uygulama hazır olduktan sonra yazı tipleri için en fazla bu kadar beklenir. */
+const FONT_GRACE_MS = 300;
+const FontsReadyContext = createContext(false);
+
+/** Telefonda açılan Liste ilk iki yüzle tamdır. Başka sekmede ve geniş menüde kalan yüzler de görünür. */
+const opensOnPhoneList = () => Platform.OS === 'web' && window.innerWidth < 515
+  && !/\/(?:pomodoro|countdown|profile)\/?$/.test(window.location.pathname);
+
+/** Ekran, kayıtlar okununca ve görünecek yazı tipleri inince açılır; bir kez açılınca geri kapanmaz. */
+function useOpening(recordsRead: boolean) {
+  const fontsReady = useContext(FontsReadyContext);
+  const [graceOver, setGraceOver] = useState(false);
+  const waiting = recordsRead && !fontsReady && !graceOver;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setGraceOver(true), FONT_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  return recordsRead && !waiting;
+}
 
 function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boolean) {
   // Tarayıcı değişkenleri düz renk ister; cam görünümün saydam paleti burada kullanılmaz.
@@ -88,15 +117,28 @@ function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boo
       /* Koddan odaklanan, klavyeyle gezilmeyen katmanlar bütün ekranı çerçevelemez. */
       #root [tabindex="-1"]:focus-visible { outline: none !important; }
       #root [data-testid="mascot-picker"]:focus-visible { outline: none !important; }
+      /* Çerçeve klavyeyle gezene görünür. Bir pencere kapanınca odak tuşuna döner; parmakla kullanan orada kutu görmez. */
+      @media (forced-colors: none) {
+        html:not([data-keys]) :is(#root, body) :focus-visible:not(input, textarea) { outline: none !important; }
+      }
       /* These fields sit in a frame that turns the accent colour on focus. */
-      #root input[data-framed-field]:focus-visible { outline: none !important; }
+      :is(#root, body) input[data-framed-field]:focus-visible { outline: none !important; }
       @media (forced-colors: active) {
         #root :focus-visible { outline: 2px solid Highlight !important; }
       }
     `;
     style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS + SURFACE_CSS + SCROLL_EDGE_CSS + airWebCss();
     document.head.appendChild(style);
-    return () => style.remove();
+    const root = document.documentElement;
+    const keys = (event: KeyboardEvent) => { if (event.key === 'Tab' || event.key.startsWith('Arrow')) root.dataset.keys = ''; };
+    const pointer = () => { delete root.dataset.keys; };
+    window.addEventListener('keydown', keys, true);
+    window.addEventListener('pointerdown', pointer, true);
+    return () => {
+      style.remove();
+      window.removeEventListener('keydown', keys, true);
+      window.removeEventListener('pointerdown', pointer, true);
+    };
   }, []);
 
   // Sayfanın kendi zemini de temadadır: tarayıcı çubukları ve kenar boşlukları beyaz kalmaz.
@@ -214,18 +256,30 @@ function useOpenAirRoot(mode: ThemeMode, loaded: boolean) {
 }
 
 function RootShell() {
-  const { palette, settings, settingsLoaded, setThemeMode } = useAppTheme();
+  const { palette, settings, settingsLoaded, reducedMotion, setThemeMode } = useAppTheme();
   useUltraTheme(settings.themeMode, settingsLoaded, settings.soundEnabled);
   useOpenAirRoot(settings.themeMode, settingsLoaded);
   useWebAccessibility(settings.language, palette.mode, settings.liquidGlass);
   const { isHydrated: subscriptionHydrated, isPro } = useSubscription();
 
-  const { isVisible: guideOpen, isHydrated: onboardingHydrated, completed } = useOnboarding();
+  const { isVisible: guideOpen, isPreviewMode: guideAsked, isHydrated: onboardingHydrated, completed } = useOnboarding();
+  const guideReady = useOnboardingReady();
   const { mascot, mascotHydrated, editingMascot, cancelMascotPicker, chooseMascot } = useMascot();
-  const ready = mascotHydrated && onboardingHydrated && settingsLoaded;
+  const ready = useOpening(mascotHydrated && onboardingHydrated && settingsLoaded);
+  // Örtünün kalktığı karede, boyanmadan önce: iki görüntünün arasında boş kare kalmaz.
+  useLayoutEffect(() => {
+    if (ready) dismissLaunchShell(reducedMotion);
+  }, [ready, reducedMotion]);
   const firstMascot = ready && needsFirstMascot(completed, mascot);
   const pickerOpen = firstMascot || (ready && editingMascot && !guideOpen);
-  const surfaceBlocked = !ready || guideOpen || pickerOpen;
+  // Kişinin açtığı tanıtım inene kadar uygulama kullanılır. Yeni kişide ise ilk sayfa gelene kadar yalnız zemin
+  // durur: boş liste görünüp sonra altından kaymaz.
+  const covered = !ready || (guideOpen && !guideReady && !guideAsked);
+  const surfaceBlocked = covered || pickerOpen || (guideOpen && guideReady);
+  // İlk ziyarette yazı tiplerini ve maskot seçimini beklemeden inmeye başlar.
+  useEffect(() => {
+    if (guideOpen) preloadOnboarding();
+  }, [guideOpen]);
   const mainLayer = useRef<React.ComponentRef<typeof View>>(null);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -266,8 +320,8 @@ function RootShell() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
       </View>
-      {!ready ? <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.bg, zIndex: 100 }]} /> : null}
-      {ready && !pickerOpen ? <OnboardingStoryModal /> : null}
+      {covered ? <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.bg, zIndex: 100 }]} /> : null}
+      {ready && !pickerOpen ? <OnboardingPart /> : null}
       {pickerOpen ? (
         <MascotPicker
           key={firstMascot ? 'first-mascot' : 'change-mascot'}
@@ -279,39 +333,14 @@ function RootShell() {
           renderMascot={(id, size, selected) => <MascotAvatar id={parseMascotId(id) ?? 'buti'} size={size} celebrating={selected} />}
         />
       ) : null}
-      <PaywallModal />
+      <PaywallPart />
       <CrtOverlay />
       <ThemeCurtain />
     </View>
   );
 }
 
-export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    PixelifySans_500Medium,
-    PixelifySans_700Bold,
-    IBMPlexMono_400Regular,
-    IBMPlexMono_500Medium,
-    IBMPlexMono_600SemiBold,
-    IBMPlexMono_700Bold,
-  });
-
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      void SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [fontsLoaded, fontError]);
-
-  useEffect(() => {
-    return () => {
-      releaseSoundEffects();
-    };
-  }, []);
-
-  if (!fontsLoaded && !fontError) {
-    return null;
-  }
-
+function AppTree() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
@@ -328,6 +357,38 @@ export default function RootLayout() {
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+// Tek örnek: yazı tipleri indikçe yalnızca onları bekleyen parça yeniden çizilir, bütün ağaç değil.
+const appTree = <AppTree />;
+
+export default function RootLayout() {
+  const [firstLoaded, firstError] = useFonts(FIRST_FACES);
+  const [othersLoaded, othersError] = useFonts(OTHER_FACES);
+  const [phoneList] = useState(opensOnPhoneList);
+  const firstReady = firstLoaded || Boolean(firstError);
+  const allReady = firstReady && (othersLoaded || Boolean(othersError));
+
+  useEffect(() => {
+    if (allReady) {
+      void SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [allReady]);
+
+  useEffect(() => {
+    return () => {
+      releaseSoundEffects();
+    };
+  }, []);
+
+  // Telefonda açılış görseli bütün yazı tipleri hazır olana kadar kalır. Web'de sağlayıcılar ve ekranlar
+  // hemen kurulur; kayıtlar okunurken yazı tipleri iner.
+  if (Platform.OS !== 'web' && !allReady) {
+    return null;
+  }
+
+  return (
+    <FontsReadyContext.Provider value={phoneList ? firstReady : allReady}>{appTree}</FontsReadyContext.Provider>
   );
 }
 

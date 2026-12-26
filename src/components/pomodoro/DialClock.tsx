@@ -3,6 +3,7 @@ import type { StyleProp, TextStyle } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { RollingText } from '@/components/ui/RollingText';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { DIAL_TEXT_MAX_SCALE } from '@/utils/dialSteps';
 import { moveEase, REWIND_MS } from '@/utils/dialTurn';
 
 /** Rakamlar `from` saniyesinden kurulu süreye akar. `id` değişince oynar. */
@@ -63,7 +64,7 @@ export function DialClock({ seconds, rewind, held, still, ghost, format, compact
   const measure = text.length > 5 ? compact : regular;
   return (
     <HeldInk held={held}>
-      <RollingText silent ghost={ghost} value={text} still={still || rewinding} height={measure.height}
+      <RollingText silent ghost={ghost} value={text} still={still || rewinding} height={measure.height} maxScale={DIAL_TEXT_MAX_SCALE}
         textStyle={[style, { fontSize: measure.fontSize }, measure.letterSpacing === undefined ? null : { letterSpacing: measure.letterSpacing }]} />
     </HeldInk>
   );

@@ -25,7 +25,10 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { MemoryCardIcon, ThemeConsoleIcon, TimerPixelIcon } from '@/components/icons/RetroIcons';
+import { keepTabInside } from '@/components/onboarding/dialogKeys';
+import { FirstFocusPage } from '@/components/onboarding/FirstFocusPage';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
+import { MascotOrbit } from '@/components/onboarding/MascotOrbit';
 import { getOnboardingScenes, type OnboardingScene } from '@/components/onboarding/onboardingData';
 import { SceneVisuals } from '@/components/onboarding/SceneVisuals';
 import { StoryProgressBar } from '@/components/onboarding/StoryProgressBar';
@@ -105,16 +108,9 @@ function LaunchFinale({ scene, compact, finishing }: { scene: OnboardingScene; c
   const { palette } = useAppTheme();
   const { t } = useI18n();
   const mascotName = useMascotName();
-  const size = compact ? 152 : 190;
   return (
     <View style={styles.finaleLayout}>
-      <View accessible accessibilityRole="image" accessibilityLabel={withMascotName(scene.mascotAccessibilityLabel, mascotName)}
-        style={[styles.finaleOrbit, { width: size, height: size, borderRadius: size / 2, borderColor: palette.borderSubtle }]}>
-        <View style={[styles.finaleHalo, { backgroundColor: palette.brand.primarySoft, borderColor: palette.borderSubtle, borderRadius: size / 2 }]} />
-        <View style={[styles.finalePixel, styles.finalePixelTop, { backgroundColor: palette.brand.primary }]} />
-        <View style={[styles.finalePixel, styles.finalePixelBottom, { backgroundColor: palette.brand.primary }]} />
-        <MascotAvatar scene="launch" size={compact ? 98 : 124} celebrating={finishing} />
-      </View>
+      <MascotOrbit label={withMascotName(scene.mascotAccessibilityLabel, mascotName)} size={compact ? 152 : 190} mascot={compact ? 98 : 124} celebrating={finishing} />
 
       <View style={styles.finaleCopy}>
         <Text style={[styles.eyebrow, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{scene.eyebrow}</Text>
@@ -192,20 +188,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
         else skipOnboarding();
         return;
       }
-      if (event.key !== 'Tab') return;
-      const root = storyRoot.current as unknown as HTMLElement | null;
-      if (!root) return;
-      const controls = Array.from(root.querySelectorAll<HTMLElement>(
-        'button, a[href], [tabindex="0"]'
-      )).filter((control) => control.tabIndex >= 0 && control.getClientRects().length > 0
-        && !control.hasAttribute('disabled') && control.getAttribute('aria-disabled') !== 'true');
-      const active = document.activeElement;
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      if (!first || !last || !root.contains(active) || (event.shiftKey ? active === first || active === root : active === last)) {
-        event.preventDefault();
-        (event.shiftKey ? last ?? root : first ?? root).focus({ preventScroll: true });
-      }
+      if (event.key === 'Tab') keepTabInside(storyRoot.current as unknown as HTMLElement | null, event);
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
@@ -355,7 +338,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
   const isFinalScene = currentIndex === lastIndex;
   const scene = scenes[currentIndex] ?? scenes[0];
   const offersTour = isFinalScene && (!isPreviewMode || isReplay);
-  const primaryLabel = offersTour ? t(`${mascotName} ile gez`, `Take the tour with ${mascotName}`) : scene.primaryLabel;
+  const primaryLabel = offersTour ? t(`${mascotName} ile kısa tur`, `Quick tour with ${mascotName}`) : scene.primaryLabel;
 
   const panGesture = useMemo(() => {
     const back = (velocity: number) => {
@@ -405,7 +388,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
       ref={storyRoot}
       role="dialog"
       aria-modal
-      accessibilityLabel={t('Butino tanıtımı', 'Butino tour')}
+      accessibilityLabel={t('Butino tanıtımı', 'Butino introduction')}
       accessibilityViewIsModal
       style={[
         StyleSheet.absoluteFill,
@@ -460,16 +443,22 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                 accessibilityRole="button"
                 accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 onPress={toggleThemeMode}
-                style={({ pressed }) => [
-                  styles.iconActionBtn,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.borderSubtle,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                ]}
+                style={[styles.topHit, styles.iconHit]}
               >
-                <ThemeConsoleIcon size={15} color={palette.inkMuted} />
+                {({ pressed }) => (
+                  <View
+                    style={[
+                      styles.iconActionBtn,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: palette.borderSubtle,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <ThemeConsoleIcon size={15} color={palette.inkMuted} />
+                  </View>
+                )}
               </Pressable>
               )}
 
@@ -478,29 +467,35 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                   accessibilityRole="button"
                   accessibilityLabel={
                     isReplay
-                      ? t('Tanıtımı kapat', 'Close tour')
+                      ? t('Tanıtımı kapat', 'Close introduction')
                       : isPreviewMode
                       ? t('Önizlemeyi kapat', 'Close preview')
-                      : t('Tanıtımı atla', 'Skip onboarding')
+                      : t('Tanıtımı atla', 'Skip introduction')
                   }
                   onPress={handleSkipOrClose}
-                  style={({ pressed }) => [
-                    styles.skipBtn,
-                    {
-                      backgroundColor: palette.surface,
-                      borderColor: palette.borderSubtle,
-                      opacity: pressed ? 0.75 : 1,
-                    },
-                  ]}
+                  style={styles.topHit}
                 >
-                  <Text
-                    style={[
-                      styles.skipText,
-                      { color: palette.inkMuted, fontFamily: FONTS.uiMedium, fontWeight: '500' },
-                    ]}
-                  >
-                    {isPreviewMode ? t('Kapat', 'Close') : t('Atla', 'Skip')}
-                  </Text>
+                  {({ pressed }) => (
+                    <View
+                      style={[
+                        styles.skipBtn,
+                        {
+                          backgroundColor: palette.surface,
+                          borderColor: palette.borderSubtle,
+                          opacity: pressed ? 0.75 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.skipText,
+                          { color: palette.inkMuted, fontFamily: FONTS.uiMedium, fontWeight: '500' },
+                        ]}
+                      >
+                        {isPreviewMode ? t('Kapat', 'Close') : t('Atla', 'Skip')}
+                      </Text>
+                    </View>
+                  )}
                 </Pressable>
               ) : null}
             </View>
@@ -546,7 +541,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
             <BevelButton
               accessibilityRole="button"
               accessibilityLabel={primaryLabel}
-              accessibilityState={{ busy: isFinishing }}
+              accessibilityState={{ busy: isFinishing }} aria-busy={isFinishing}
               disabled={isFinishing}
               onPress={offersTour ? () => { void startGuidedTour(); } : isFinalScene ? handleFinish : () => stepScene(1)}
               backgroundColor={palette.brand.primary}
@@ -701,8 +696,8 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
 }
 
 /**
- * Butino tam ekran, maskot rehberli etkileşimli tanıtım hikayesi.
- * `OnboardingContext` üzerinden otomatik veya geliştirici önizlemesiyle açılır.
+ * Rehberin tek kapısı: ilk açılışta tek sayfa ("İlk görevin ne?"), Ayarlar'dan dört sayfalık tanıtım ya da kısa tur.
+ * Hangisinin açılacağını `OnboardingContext` söyler.
  */
 export function OnboardingStoryModal() {
   const { isVisible, flow, guidedInitialStage, previewNonce, initialSceneIndex } = useOnboarding();
@@ -712,6 +707,7 @@ export function OnboardingStoryModal() {
   }
 
   if (flow === 'tour') return <GuidedTour key={previewNonce} initialStage={guidedInitialStage} />;
+  if (flow === 'first') return <FirstFocusPage />;
 
   return (
     <OnboardingStoryContent
@@ -757,8 +753,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   stepCounter: {
-    fontSize: 11,
-    letterSpacing: 0.4,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   previewTag: {
     paddingHorizontal: 7,
@@ -775,6 +771,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  // Düğmeler 30 piksel görünür; dokunma alanı 44'tür ve satırın yüksekliğini değiştirmez.
+  topHit: { minHeight: 44, minWidth: 44, marginVertical: -7, alignItems: 'center', justifyContent: 'center' },
+  iconHit: { marginHorizontal: -6 },
   iconActionBtn: {
     width: 32,
     height: 30,
@@ -815,28 +814,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 20,
   },
-  finaleOrbit: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  finaleHalo: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    bottom: 12,
-    left: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  finalePixel: {
-    position: 'absolute',
-    width: 7,
-    height: 7,
-    borderRadius: 1,
-    transform: [{ rotate: '45deg' }],
-  },
-  finalePixelTop: { right: 23, top: 23 },
-  finalePixelBottom: { left: 23, bottom: 23, opacity: 0.55 },
   finaleCopy: { alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   finaleTitle: { fontSize: 34, lineHeight: 39, letterSpacing: -0.85, textAlign: 'center', maxWidth: 360 },
   finaleTitleCompact: { fontSize: 28, lineHeight: 33, letterSpacing: -0.65 },
@@ -872,8 +849,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   eyebrow: {
-    fontSize: 11,
-    letterSpacing: 0.9,
+    fontSize: 12,
+    letterSpacing: 0.7,
     textTransform: 'uppercase',
   },
   title: {

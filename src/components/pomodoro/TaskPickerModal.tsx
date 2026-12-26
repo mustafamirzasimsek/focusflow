@@ -42,12 +42,14 @@ export function TaskPickerModal({
     <InteractiveBottomSheet
       visible={visible}
       onClose={onClose}
-      title={t('Görev Bağla', 'Link Task')}
+      title={t('Görev bağla', 'Link a task')}
       headerIcon={<MemoryCardIcon size={15} color={palette.inkMuted} />}
       maxWidth={460}
       maxHeightRatio={0.78}
     >
       <ScrollView
+        accessibilityRole={activeTodos.length > 0 ? 'radiogroup' : undefined}
+        accessibilityLabel={activeTodos.length > 0 ? t('Açık görevler', 'Open tasks') : undefined}
         style={styles.listScroll}
         contentContainerStyle={styles.listBody}
         showsVerticalScrollIndicator={false}
@@ -64,8 +66,8 @@ export function TaskPickerModal({
           >
             <Text style={[styles.emptyText, { color: palette.inkMuted, fontFamily: FONTS.mono }]}>
               {t(
-                'Aktif görev bulunmuyor. İstersen görev seçmeden de odak sayacını başlatabilirsin.',
-                'No active tasks right now. You can still start the focus timer without linking a task.'
+                'Açık görev yok. Sayacı görevsiz de başlatabilirsin.',
+                'No open tasks. You can start the timer without one.'
               )}
             </Text>
           </View>
@@ -79,7 +81,7 @@ export function TaskPickerModal({
               <TactilePressable
                 key={item.id}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: isSelected }}
+                accessibilityState={{ checked: isSelected }} aria-checked={isSelected}
                 accessibilityLabel={t(`Görev seç: ${item.title}`, `Select task: ${item.title}`)}
                 onPress={() => {
                   void triggerSelectHaptic(settings.hapticsEnabled);
@@ -133,7 +135,7 @@ export function TaskPickerModal({
                             style={[
                               styles.countPillText,
                               NUMERIC_TEXT_STYLE,
-                              { color: palette.warning, fontFamily: FONTS.numeric },
+                              { color: palette.text.warning, fontFamily: FONTS.numeric },
                             ]}
                           >
                             {item.pomodoroCount}×
@@ -153,7 +155,7 @@ export function TaskPickerModal({
         <View style={[styles.footer, { borderTopColor: palette.borderSubtle }]}>
           <BevelButton
             accessibilityRole="button"
-            accessibilityLabel={t('Görev bağlantısını kaldır', 'Unlink task')}
+            accessibilityLabel={t('Görevi ayır', 'Unlink task')}
             onPress={() => {
               void triggerSelectHaptic(settings.hapticsEnabled);
               onSelect(null);
@@ -164,7 +166,7 @@ export function TaskPickerModal({
             contentStyle={styles.clearBtn}
           >
             <Text style={[styles.clearText, { color: palette.inkMuted, fontFamily: FONTS.displayBold }]}>
-              {t('GÖREV BAĞLANTISINI KALDIR', 'UNLINK TASK')}
+              {t('Görevi ayır', 'Unlink task')}
             </Text>
           </BevelButton>
         </View>
@@ -229,7 +231,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   countPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
   footer: {
     paddingHorizontal: SPACING.lg,
@@ -237,8 +239,9 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   clearBtn: {
-    paddingVertical: 10,
+    minHeight: 42,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   clearText: {
     fontSize: 12,

@@ -82,3 +82,23 @@ test('touches layer over each other, an event fades them out instead of cutting 
   assert.equal(calls.filter((call) => call === 'stop').length, 2);
   assert.equal(calls.filter((call) => call === 'fade 0').length, 2);
 });
+
+test('a cue that could not be loaded is not asked for again at every tap', async () => {
+  const { ctx } = fixture();
+  let online = false, asked = 0, now = 0;
+  const player = createWebSoundPlayer(() => ctx, async () => {
+    asked += 1;
+    if (!online) throw new Error('offline');
+    return new ArrayBuffer(4);
+  }, () => now);
+  await player.unlock();
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  for (let tap = 0; tap < 5; tap += 1) { player.prepare([1, 2, 3]); await settle(); }
+  assert.equal(asked, 3);
+  online = true;
+  assert.equal(await player.play(1, () => true), true, 'a sound that is needed now is always tried');
+  now = 20_000; player.prepare([1, 2, 3]); await settle();
+  assert.equal(asked, 6);
+  now = 60_000; player.prepare([1, 2, 3]); await settle();
+  assert.equal(asked, 6);
+});

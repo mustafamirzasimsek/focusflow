@@ -72,7 +72,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
     toggleSubtask,
     deleteTodo,
     openSettings,
-    setFocusedTodoId,
+    switchFocusTask,
     focusedTodoId,
     showToast,
   } = useAppData();
@@ -161,13 +161,13 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
     (item: TodoItem, source: FlightNode | null) => {
       void triggerSelectHaptic(settings.hapticsEnabled);
       const navigate = () => {
-        setFocusedTodoId(item.id);
+        switchFocusTask(item.id);
         router.navigate('/pomodoro');
       };
       if (onFocusHandoff) onFocusHandoff(item, source, navigate);
       else navigate();
     },
-    [onFocusHandoff, settings.hapticsEnabled, setFocusedTodoId, router]
+    [onFocusHandoff, settings.hapticsEnabled, switchFocusTask, router]
   );
 
   const handleEditTodo = useCallback((todo: TodoItem) => {
@@ -302,7 +302,8 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
                 todos.length === 0 ? (
                   <EmptyStateCard
                     variant="empty"
-                    actionLabel={t('İlk Görevi Ekle', 'Add First Task')}
+                    isActive={isActive}
+                    actionLabel={t('İlk görevi ekle', 'Add first task')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       setEditingTodo(null);
@@ -312,7 +313,8 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
                 ) : hasActiveFilters ? (
                   <EmptyStateCard
                     variant="search_empty"
-                    actionLabel={t('Filtreyi Sıfırla', 'Reset Filters')}
+                    isActive={isActive}
+                    actionLabel={t('Filtreleri temizle', 'Clear filters')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       setQuery('');
@@ -325,7 +327,8 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
                 ) : (
                   <EmptyStateCard
                     variant="all_done"
-                    actionLabel={t('Yeni Görev Ekle', 'Add New Task')}
+                    isActive={isActive}
+                    actionLabel={t('Yeni görev ekle', 'Add new task')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       setEditingTodo(null);

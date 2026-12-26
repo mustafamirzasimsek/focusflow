@@ -82,7 +82,7 @@ export function LiveClock({ winding, windable, ended, live, running, held, rewin
       accessibilityRole={running ? 'timer' : 'button'}
       accessibilityLabel={running
         ? t(`Kalan süre ${time}`, `Time remaining ${time}`)
-        : t(`Süre ${time}, özel dakika belirlemek için dokunun`, `Duration ${time}, tap to set custom minutes`)}
+        : t(`Süre ${time}. Başka bir dakika yazmak için dokun.`, `Duration ${time}. Tap to type your own minutes.`)}
       style={({ pressed }) => [styles.overlay, !running && pressed ? styles.overlayPressed : null]}
     >
       {/* Süre seçerken basamaklar döner; sayaç işlerken her saniye dönmez, anında değişir. */}
@@ -105,7 +105,7 @@ export function LiveClock({ winding, windable, ended, live, running, held, rewin
 }
 
 /** Hazır süreler ve "Özel". Kol çevrilirken hiçbir hazır süre yanmaz, dakikayı "Özel" gösterir. */
-export function DurationChips({ winding, windable, presets, minutesOf, selected, custom, editing, onPreset, onCustom, style, chipStyle, customStyle, textStyle, ...tint }: {
+export function DurationChips({ winding, windable, presets, minutesOf, selected, custom, editing, asks, onPreset, onCustom, style, chipStyle, customStyle, textStyle, ...tint }: {
   winding: Winding;
   windable: boolean;
   presets: readonly PomodoroPreset[];
@@ -115,6 +115,8 @@ export function DurationChips({ winding, windable, presets, minutesOf, selected,
   /** Hazır sürelerden hiçbirine uymayan kurulu dakika. */
   custom: number | null;
   editing: boolean;
+  /** Bu tuşa ilk dokunuş süreyi değiştirmez, önce sorar; o zaman tuşun kendi sesi duyulur. */
+  asks: (preset: PomodoroPreset) => boolean;
   onPreset: (preset: PomodoroPreset) => void;
   onCustom: () => void;
   style: ComponentProps<typeof Animated.View>['style'];
@@ -133,7 +135,7 @@ export function DurationChips({ winding, windable, presets, minutesOf, selected,
         return (
           <SelectChip
             key={preset.id}
-            {...OWN_SOUND}
+            {...(asks(preset) ? {} : OWN_SOUND)}
             {...tint}
             rolls
             label={`${length} ${t('dk', 'min')}`}

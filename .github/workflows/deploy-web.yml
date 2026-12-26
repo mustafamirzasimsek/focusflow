@@ -69,6 +69,7 @@ jobs:
       - name: Prepare GitHub Pages SPA fallback and .nojekyll
         run: |
           node scripts/add-home-screen-icon.mjs dist
+          node scripts/add-launch-shell.mjs dist
           # Last change to the page: the offline worker checks every file against this build.
           node scripts/prepare-public-offline.mjs github-pages dist
           touch dist/.nojekyll

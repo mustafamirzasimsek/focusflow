@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   chevron: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 25, lineHeight: 29 },
   title: { flex: 1, gap: 2, alignItems: 'center' },
   themeName: { textAlign: 'center', fontSize: 14, fontFamily: FONTS.uiBold, fontWeight: '700' },
-  counter: { fontSize: 10, fontFamily: FONTS.monoSemiBold },
+  counter: { fontSize: 12, fontFamily: FONTS.monoSemiBold },
   finishes: { flexDirection: 'row', borderRadius: 13, borderWidth: 1, padding: 3, gap: 4 },
   choice: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   choiceLabel: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 13 },

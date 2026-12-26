@@ -41,6 +41,8 @@ export const MOTION_DURATIONS = {
   collapse: 260,
   roll: 380,
   reorder: 460,
+  /** Odak başlayınca seçeneklerin geri çekilmesi. */
+  quiet: 900,
 } as const;
 
 export type MotionDurationKey = keyof typeof MOTION_DURATIONS;

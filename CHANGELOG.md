@@ -4,6 +4,42 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-26
+
+### Türkçe
+
+- **Çalıştığın dakika kaybolmaz:** Odağı erken bitirince geçen dakikalar kaydedilir ve sıra molaya gelir. Sıfırla, süre ya da aşama değiştir: önce sorar, sonra “Kaydet” der. Tam oturum sayılmaz ama güne yazılır.
+- **Süre dolunca devam ettiysen:** Bitiş penceresi geçen dakikaları eklemeyi önerir, en çok bir saat. Sen dokunmadan eklemez.
+- **Nerede kaldın:** Biten odakta göreve tek satır yaz; o göreve dönünce Odak ekranında görünür.
+- **Seri dinlenmeye izin verir:** Haftada iki gün dinlenmek seriyi bozmaz. Dinlenilen gün grafikte boşluk değil, dinlenme olarak durur.
+- **Haftanın dağılımı:** Profil, haftanın dakikalarını görev görev gösterir.
+- **Mola gerçekten mola:** 2048 odak sürerken açılmaz, molada kalan süreyle açılır ve mola bitince oyunun yerinde kalır. Kadran her molada tek bir şey önerir: telefonu bırak, ayağa kalk, uzağa bak.
+- **Yedekten geri yükle:** Ayarlar’dan aldığın yedeği geri yükleyebilirsin. Yalnız eksik olanı ekler, hiçbir şeyi silmez; aynı yedek iki kez yüklenince bir şey değişmez.
+- **Telefonda bitiş bildirimi:** Telefona kurulan sürüm, ekran kapalıyken süre bitince haber verir; kalan süre kilit ekranında görünür. İzni ilk odak başladıktan sonra bir kez sorar. Web sürümü ve Expo Go bunun dışında.
+- **Ekran açık kalsın:** Ayarlar’dan açılır, sayaç işlerken ekran kararmaz.
+- **Dokunuş sesleri ayrı:** Tuşların ve kadranın küçük sesleri tek başına kapatılabilir. Bitiş sesleri kalır, sesler değişmedi.
+- **Daha kısa karşılama:** Yol arkadaşını seç, ilk işini yaz, başla. Tanıtım ve beş adımlık kısa tur Ayarlar’dan açılır.
+- **Web daha çabuk açılır:** Yavaş bağlantıda ilk görüntü hemen gelir, uygulama yaklaşık bir saniye daha erken hazır olur. Boşta duran liste pil harcamaz.
+- **Okunurluk ve erişilebilirlik:** Açık temalarda yazılar koyulaştı, dokunma alanları büyüdü, seçili ve açık durumlar tarayıcıdaki ekran okuyuculara da söylenir. Metinler sadeleşti.
+- **Küçük düzeltmeler:** Geri al düğmesi 8 saniye durur ve başka bir bildirim onu silmez. Uygulama arka planda kapansa da eklenen dakika ve yazı kalır. Android sürümü mikrofon izni istemez.
+
+### English
+
+- **Your minutes are never lost:** End a focus early and the minutes so far are saved before the break. Reset, or change the length or phase: it asks first, then offers “Save”. It does not count as a full session, but the day keeps it.
+- **If you kept going after the time was up:** The finish window offers to add those minutes, up to an hour. Nothing is added unless you tap.
+- **Where did you stop:** Leave one line on the task when a focus ends; it shows on the Focus screen when you come back to that task.
+- **Streaks allow rest:** You can rest two days a week and keep your streak. A rest day shows as rest in the chart, not as a gap.
+- **Where your week went:** Profile shows the week’s minutes task by task.
+- **Breaks are really breaks:** 2048 stays closed while you focus, opens on a break with the time left, and keeps your board when the break ends. The dial suggests one thing per break: phone down, stand up, look far away.
+- **Restore from backup:** A backup from Settings can be loaded again. It only adds what is missing and deletes nothing; loading the same one twice changes nothing.
+- **Finish notification on phones:** The installed app tells you when the time is up with the screen off, and the remaining time shows on the lock screen. It asks for permission once, after your first focus has started. The web version and Expo Go are not included.
+- **Keep the screen on:** A setting keeps the screen awake while timing.
+- **Touch sounds on their own switch:** The small sounds of keys and the dial can be turned off alone. Finish sounds stay, and no sound changed.
+- **A shorter welcome:** Pick a companion, write your first task, start. The introduction and a five-step quick tour open from Settings.
+- **The web opens sooner:** On a slow connection the first picture comes at once and the app is ready about a second earlier. A list at rest no longer uses the battery.
+- **Legibility and accessibility:** Text is darker in light themes, touch areas are larger, and browsers now tell screen readers what is selected or open. Wording is simpler.
+- **Smaller fixes:** Undo stays for 8 seconds and other notices no longer remove it. Added minutes and notes stay even if the app closes in the background. The Android build no longer asks for the microphone.
+
 ## [2.1.0] - 2026-12-26
 
 ### Türkçe
@@ -22,7 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Derinlik:** Bir pencere ya da alttan açılan sayfa gelince ekran geriye çekilir, sayfayı parmağınla indirirken yerine döner. Alt çubuktaki seçim iki sekme arasında uzayıp toplanır. Mat temalarda tuşlar kenarına gömülür.
 - **Daha akıcı:** Dokununca artık bütün ekran yeniden çizilmez. Sekme değiştirirken, kadranı çevirirken ve ayarları açarken yavaş telefonda hissedilen duraksama yarısından aza indi. Sayaç işlerken ekranda yalnızca sayacın kendisi çizilir.
 - **Tek hareket dili:** Açılan, kapanan ve yer değiştiren her şey aynı yayı kullanır: çabuk kalkar, yumuşak durur. Hareketi azaltma tercihi hepsinde geçerlidir.
-- **Parmağı izleyen anahtarlar:** Tümü, Aktif, Biten gibi seçimler dokunmanın yanında parmakla da kaydırılır.
+- **Parmağı izleyen anahtarlar:** Tümü, Açık, Biten gibi seçimler dokunmanın yanında parmakla da kaydırılır.
 - **Basılan yere cevap:** Mat ana tuş bastığın tarafa hafifçe yatar, camda ışık parmağının altında toplanır.
 - **Başlık pencereye gider:** Görevi düzenlerken başlığı satırından kalkıp yazı alanına oturur, vazgeçince geri döner (web).
 - **Listenin kenarları:** Kayan satırlar başlığın altına batar ve alttan doğar (bunu destekleyen tarayıcılarda).
@@ -69,7 +105,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Depth:** The screen steps back when a window or bottom sheet opens and returns as you pull the sheet down. The dock selection stretches between two tabs. Keys sink into their edge in matte themes.
 - **Smoother:** A tap no longer redraws the whole screen. The pause a slow phone showed when changing tabs, turning the dial or opening settings is less than half of what it was. While the timer runs, only the timer itself is redrawn.
 - **One motion language:** Everything that opens, closes or moves uses the same spring: quick to leave, soft to stop. The reduced motion preference applies to all of it.
-- **Switches that follow your finger:** Choices such as All, Active and Done can be dragged as well as tapped.
+- **Switches that follow your finger:** Choices such as All, Open and Done can be dragged as well as tapped.
 - **Keys answer where you press:** The matte main key leans slightly to the side you press; on glass, light gathers under your finger.
 - **The title travels to the window:** When you edit a task its title lifts off the row and settles in the text field, and returns if you cancel (web).
 - **List edges:** Scrolling rows sink under the header and rise from below (in browsers that support it).

@@ -47,6 +47,8 @@ export interface TodoItem {
   id: string;
   title: string;
   note?: string;
+  /** Odak bitince yazılan "nerede kaldın" satırı. */
+  resumeNote?: string;
   starterTextCustomized?: true;
   category: CategoryId;
   priority: PriorityLevel;
@@ -55,6 +57,8 @@ export interface TodoItem {
   completedAt?: number;
   pomodoroCount?: number;
   lastPomodoroReceiptId?: string;
+  /** Son sayılan oturumlar; biri iki kez sayılmasın diye. */
+  receiptIds?: string[];
   subtasks?: TodoSubtask[];
   schedule?: TodoSchedule;
   /** The day "tomorrow" was chosen on. */
@@ -130,6 +134,10 @@ export interface SystemSettings {
   crtEnabled: boolean;
   hapticsEnabled: boolean;
   soundEnabled: boolean;
+  /** Tuş ve kadran sesleri. Eski kayıtta yoktur; yoksa açıktır. */
+  touchSoundsEnabled?: boolean;
+  /** Sayaç işlerken ekran kararmaz. Eski kayıtta yoktur; yoksa kapalıdır. */
+  keepScreenOn?: boolean;
   motionMode: MotionMode;
   language: 'tr' | 'en';
 }
@@ -151,6 +159,7 @@ export interface PomodoroPreset {
 
 export interface PomodoroDailyStats {
   lastPomodoroReceiptId?: string;
+  receiptIds?: string[];
   dateKey: string;
   completedSessions: number;
   totalFocusMinutes: number;

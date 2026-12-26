@@ -166,7 +166,9 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
               ref={item.ref}
               accessibilityRole={role}
               accessibilityState={{ selected }}
+              // Web, accessibilityState'i taşımaz: sekme "seçili", düğme "basılı" der.
               aria-selected={role === 'tab' ? selected : undefined}
+              aria-pressed={role === 'button' ? selected : undefined}
               accessibilityLabel={item.accessibilityLabel}
               onPress={() => choose(item.id)}
               onPressIn={() => { if (selected) press.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn, easing: MOTION_CURVES.enter })); }}

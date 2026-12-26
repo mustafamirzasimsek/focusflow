@@ -126,7 +126,7 @@ export function FocusTaskFlight({ title, tint, source, destination, copy, onLand
 /** Görev kartında başlığın yeri: kenar çizgisi, kutu ve boşlukları. */
 const CARD = { left: 53, middle: 24.5 };
 /** Odak satırında başlığın yeri: nokta, boşluk ve üstündeki küçük yazı. */
-const LANDED = { left: 26, fromMiddle: 8.5, scale: 0.9 };
+const LANDED = { left: 26, fromMiddle: 9, scale: 0.9 };
 
 const styles = StyleSheet.create({
   plane: { ...StyleSheet.absoluteFill, zIndex: 48 },
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   // Odak satırındaki onay kutusunun yeri; satır devralınca kutu birden belirmez.
   box: { position: 'absolute', right: 21, top: '50%', marginTop: -12 },
   dot: { position: 'absolute', left: 11, top: '50%', marginTop: -3.5, width: 7, height: 7, borderRadius: 1.5 },
-  eyebrow: { position: 'absolute', left: LANDED.left, top: '50%', marginTop: -18, fontSize: 11, letterSpacing: 0.4, fontFamily: FONTS.uiSemiBold, fontWeight: '500' },
+  eyebrow: { position: 'absolute', left: LANDED.left, top: '50%', marginTop: -18.5, fontSize: 12, letterSpacing: 0.2, fontFamily: FONTS.uiSemiBold, fontWeight: '500' },
   words: { position: 'absolute', height: 21, justifyContent: 'center', transformOrigin: 'left center' },
   title: { fontSize: 15, lineHeight: 21, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
 });

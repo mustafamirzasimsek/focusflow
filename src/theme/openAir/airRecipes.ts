@@ -12,7 +12,7 @@ export function airRecipes(dark: boolean, shadeRgb: string): SurfaceRecipes {
   if (dark) {
     const water = '100, 255, 224';
     const accent = {
-      light: `radial-gradient(ellipse 72% 62% at 50% 108%, rgba(244, 255, 198, 0.9) 0%, rgba(190, 255, 206, 0.4) 48%, rgba(190, 255, 206, 0) 100%), `
+      light: `radial-gradient(ellipse 72% 56% at 50% 108%, rgba(244, 255, 198, 0.9) 0%, rgba(190, 255, 206, 0.4) 48%, rgba(190, 255, 206, 0) 100%), `
         + `linear-gradient(180deg, ${white(0.74)} 0%, ${white(0.4)} 26%, ${white(0.22)} 49%, rgba(0, 74, 84, 0.2) 51%, rgba(0, 74, 84, 0.04) 78%, ${white(0.2)} 100%)`,
       shadow: `inset 0px 1px 0px ${white(0.95)}, 0px 0px 22px -5px ${rgba(water, 0.55)}, 0px 8px 16px -8px ${shade(0.9)}`,
     };
@@ -47,7 +47,7 @@ export function airRecipes(dark: boolean, shadeRgb: string): SurfaceRecipes {
   }
   const sky = '96, 206, 255';
   const accent = {
-    light: `radial-gradient(ellipse 74% 62% at 50% 108%, rgba(168, 255, 255, 0.86) 0%, rgba(108, 226, 255, 0.42) 48%, rgba(108, 226, 255, 0) 100%), `
+    light: `radial-gradient(ellipse 74% 52% at 50% 108%, rgba(168, 255, 255, 0.86) 0%, rgba(108, 226, 255, 0.42) 48%, rgba(108, 226, 255, 0) 100%), `
       + `linear-gradient(180deg, ${white(0.66)} 0%, ${white(0.3)} 22%, ${white(0.12)} 36%, ${white(0.08)} 49%, rgba(0, 30, 90, 0.16) 51%, rgba(0, 30, 90, 0) 76%, ${white(0.14)} 100%)`,
     shadow: `inset 0px 1px 0px ${white(0.92)}, inset 0px 0px 0px 1px ${white(0.22)}, 0px 8px 16px -7px rgba(0, 62, 142, 0.68)`,
   };
@@ -82,8 +82,8 @@ export function airRecipes(dark: boolean, shadeRgb: string): SurfaceRecipes {
 
 /** Yüzeylerin ne kadar gökyüzü geçirdiği. Yazı, dünyanın en koyu ve en parlak yerinin üstünde de okunur. */
 export const AIR_BODY = {
-  light: { surface: 0.68, surfaceSecondary: 0.6, surfaceAlt: 0.58, bgSecondary: 0.6, divider: 0.8, borderSubtle: 0.72 },
-  dark: { surface: 0.7, surfaceSecondary: 0.66, surfaceAlt: 0.62, bgSecondary: 0.6, divider: 0.7, borderSubtle: 0.72 },
+  light: { surface: 0.8, surfaceSecondary: 0.8, surfaceAlt: 0.78, bgSecondary: 0.82, divider: 0.8, borderSubtle: 0.72 },
+  dark: { surface: 0.82, surfaceSecondary: 0.82, surfaceAlt: 0.78, bgSecondary: 0.7, divider: 0.7, borderSubtle: 0.72 },
 } as const;
 
 /** Rakamların ve durum yazısının rengi: suyun ve camın üstünde gündüz de gece de lacivert. */

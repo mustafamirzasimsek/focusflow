@@ -9,10 +9,12 @@ const ROOM = 400;
  * Yerinde değişen kısa yazı: eskisi yukarı çıkar, yenisi alttan gelir. `fit` verilirse kutu yeni yazının
  * genişliğine birlikte kayar; yanındaki simge sıçramaz.
  */
-export function RollLabel({ text, textStyle, height, fit = false, quick = false, align = 'center', style }: {
+export function RollLabel({ text, textStyle, height, maxScale, fit = false, quick = false, align = 'center', style }: {
   text: string;
   textStyle?: StyleProp<TextStyle>;
   height: number;
+  /** Sabit boyutlu bir kabın içindeyse yazının büyüyebileceği sınır. */
+  maxScale?: number;
   fit?: boolean;
   /** Parmağın altında değişen yazı: beklemeden döner. */
   quick?: boolean;
@@ -21,7 +23,7 @@ export function RollLabel({ text, textStyle, height, fit = false, quick = false,
 }) {
   const { reducedMotion } = useMotionPreference();
   const { fontScale } = useWindowDimensions();
-  const tall = height * fontScale;
+  const tall = height * Math.min(fontScale, maxScale ?? fontScale);
   const [state, setState] = useState({ text, previous: '', turn: 0 });
   if (state.text !== text) setState({ text, previous: state.text, turn: state.turn + 1 });
   const { previous, turn } = state;
@@ -52,10 +54,10 @@ export function RollLabel({ text, textStyle, height, fit = false, quick = false,
   if (!fit) {
     return (
       <View style={[{ height: tall, alignItems: align, overflow: 'hidden' }, style]}>
-        <Animated.View style={incoming}><Text numberOfLines={1} style={line}>{text}</Text></Animated.View>
+        <Animated.View style={incoming}><Text maxFontSizeMultiplier={maxScale} numberOfLines={1} style={line}>{text}</Text></Animated.View>
         {previous !== '' ? (
           <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.over, { alignItems: align }, outgoing]}>
-            <Text numberOfLines={1} style={line}>{previous}</Text>
+            <Text maxFontSizeMultiplier={maxScale} numberOfLines={1} style={line}>{previous}</Text>
           </Animated.View>
         ) : null}
       </View>
@@ -63,15 +65,15 @@ export function RollLabel({ text, textStyle, height, fit = false, quick = false,
   }
   return (
     <Animated.View style={[{ height: tall }, box, style]}>
-      {measured ? null : <Text aria-hidden style={[line, styles.sizer]}>{text}</Text>}
+      {measured ? null : <Text maxFontSizeMultiplier={maxScale} aria-hidden style={[line, styles.sizer]}>{text}</Text>}
       {/* Yazı yalnız üstten ve alttan kesilir; kutu genişlerken son harfi yarım görünmez. */}
       <View style={[styles.room, { height: tall }]}>
         <Animated.View style={incoming}>
-          <Text onLayout={(event) => measure(event.nativeEvent.layout.width)} style={line}>{text}</Text>
+          <Text maxFontSizeMultiplier={maxScale} onLayout={(event) => measure(event.nativeEvent.layout.width)} style={line}>{text}</Text>
         </Animated.View>
         {previous !== '' ? (
           <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.over, styles.start, outgoing]}>
-            <Text style={line}>{previous}</Text>
+            <Text maxFontSizeMultiplier={maxScale} style={line}>{previous}</Text>
           </Animated.View>
         ) : null}
       </View>

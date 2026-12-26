@@ -9,13 +9,14 @@ const CARRY_MS = 26;
 /** Eş genişlikli rakam yazısında bir hanenin yazı boyuna oranı. */
 const MONO_ADVANCE = 0.6;
 
-function Glyph({ char, order, direction, lineHeight, height, style, still, ghost, quick, width }: {
+function Glyph({ char, order, direction, lineHeight, height, maxScale, style, still, ghost, quick, width }: {
   char: string;
   /** Sağdan kaçıncı basamak. */
   order: number;
   direction: 1 | -1;
   lineHeight: number;
   height: number;
+  maxScale: number | undefined;
   style: StyleProp<TextStyle>;
   still: boolean;
   ghost: boolean;
@@ -57,13 +58,13 @@ function Glyph({ char, order, direction, lineHeight, height, style, still, ghost
 
   return (
     <Animated.View aria-hidden style={[{ height }, frame]}>
-      {ghost && /\d/.test(char) ? <Text style={[style, styles.ghost, { lineHeight }]}>8</Text> : null}
+      {ghost && /\d/.test(char) ? <Text maxFontSizeMultiplier={maxScale} style={[style, styles.ghost, { lineHeight }]}>8</Text> : null}
       <Animated.View style={incoming}>
-        <Text style={[style, { lineHeight }]}>{char}</Text>
+        <Text maxFontSizeMultiplier={maxScale} style={[style, { lineHeight }]}>{char}</Text>
       </Animated.View>
       {previous !== '' && !still ? (
         <Animated.View style={[styles.outgoing, outgoing]}>
-          <Text style={[style, { lineHeight }]}>{previous}</Text>
+          <Text maxFontSizeMultiplier={maxScale} style={[style, { lineHeight }]}>{previous}</Text>
         </Animated.View>
       ) : null}
     </Animated.View>
@@ -74,9 +75,11 @@ function Glyph({ char, order, direction, lineHeight, height, style, still, ghost
  * Mekanik sayaç: yalnızca değişen basamak döner. Eş genişlikli rakam yazı tipiyle kullanılır.
  * Ekran okuyucu tek bir metin duyar.
  */
-export function RollingText({ value, height, textStyle, style, still = false, silent = false, ghost = false, quick = false, cells, testID }: {
+export function RollingText({ value, height, maxScale, textStyle, style, still = false, silent = false, ghost = false, quick = false, cells, testID }: {
   value: string;
   height: number;
+  /** Sabit boyutlu bir kabın içindeyse yazının büyüyebileceği sınır. */
+  maxScale?: number;
   textStyle?: StyleProp<TextStyle>;
   style?: StyleProp<ViewStyle>;
   /** Sürekli akan sayaçta dönüşü kapatır; rakam anında değişir. */
@@ -95,7 +98,7 @@ export function RollingText({ value, height, textStyle, style, still = false, si
   // Sistem yazı boyutu satır yüksekliğini büyütür; pencere de aynı oranda büyür, basamak kesilmez.
   const { fontScale } = useWindowDimensions();
   const size = StyleSheet.flatten(textStyle)?.fontSize;
-  const width = cells !== undefined && size ? size * MONO_ADVANCE * fontScale : undefined;
+  const width = cells !== undefined && size ? size * MONO_ADVANCE * Math.min(fontScale, maxScale ?? fontScale) : undefined;
   const [track, setTrack] = useState<{ value: string; direction: 1 | -1 }>({ value, direction: 1 });
   if (track.value !== value) setTrack({ value, direction: rollDirection(track.value, value) });
   return (
@@ -103,7 +106,7 @@ export function RollingText({ value, height, textStyle, style, still = false, si
       testID={testID} style={[styles.row, style]}>
       {toRollingSlots(value, width === undefined ? 0 : cells).map((slot) => (
         <Glyph key={slot.key} char={slot.char} order={slot.key} direction={track.direction}
-          lineHeight={height} height={height * fontScale} style={textStyle}
+          lineHeight={height} height={height * Math.min(fontScale, maxScale ?? fontScale)} maxScale={maxScale} style={textStyle}
           still={still || reducedMotion} ghost={ghost} quick={quick} width={width} />
       ))}
     </View>
