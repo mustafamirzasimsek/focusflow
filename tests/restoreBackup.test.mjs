@@ -112,10 +112,11 @@ test('a file from version 1.0 restores without countdowns', async () => {
 
 test('a file that is no readable backup is refused with its reason', () => {
   for (const text of ['', '{', '%PDF-1.7', file().slice(0, -20)]) assert.equal(readBackup(text), 'damaged', text.slice(0, 9));
-  for (const text of ['null', '5', '[]', '{}', '{"app":"Butino"}', file({ app: 'Other' }), file({ version: '9.0' }), file({ version: 1.1 })]) {
+  for (const text of ['null', '5', '[]', '{}', '{"app":"Butino"}', file({ app: 'Other' }), file({ version: 1.1 }), file({ version: '0.9' }), file({ version: 'new' }), file({ app: 'Other', version: '9.0' })]) {
     assert.equal(readBackup(text), 'notBackup', text.slice(0, 40));
   }
-  assert.equal(readBackup(' '.repeat(MAX_BACKUP_SIZE + 1)), 'notBackup');
+  for (const version of ['1.2', '1.10', '2.0', '9.0']) assert.equal(readBackup(file({ version })), 'newer', version);
+  assert.equal(readBackup(' '.repeat(MAX_BACKUP_SIZE + 1)), 'tooLarge');
   assert.equal(typeof readBackup(`\uFEFF\n${file()}\n`), 'object', 'an editor may have added a mark or a line');
   assert.equal(readBackup('{"app":"Butino","version":"1.1","todos":[null],"sessionLog":5}'), 'damaged', 'nothing in it can be used');
 });

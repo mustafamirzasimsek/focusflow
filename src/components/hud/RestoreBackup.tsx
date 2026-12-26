@@ -63,7 +63,12 @@ export function RestoreBackup({ onAdded }: { onAdded: () => void }) {
   const [found, setFound] = useState<Found | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const limit = `${MAX_BACKUP_SIZE / 1024 / 1024} MB`;
   const notice = failed.length ? describeFailure(failed, lang)
+    : problem === 'newer' ? t('Bu yedek daha yeni bir Butino’dan. Önce uygulamayı güncelle.', 'This backup is from a newer Butino. Update the app first.')
+    : problem === 'tooLarge' ? WEB
+      ? t(`Bu dosya çok büyük. Butino en fazla ${limit} okur.`, `This file is too large. Butino reads up to ${limit}.`)
+      : t(`Bu metin çok uzun. Butino en fazla ${limit} okur.`, `This text is too long. Butino reads up to ${limit}.`)
     : problem === 'notBackup' ? WEB
       ? t('Bu bir Butino yedeği değil. Başka dosya seç.', 'This isn’t a Butino backup. Choose another file.')
       : t('Bu bir Butino yedeği değil. Başka metin yapıştır.', 'This isn’t a Butino backup. Paste another text.')
@@ -195,7 +200,7 @@ export function RestoreBackup({ onAdded }: { onAdded: () => void }) {
             if (!file) return;
             if (file.size > MAX_BACKUP_SIZE) {
               reset();
-              refuse('notBackup');
+              refuse('tooLarge');
             } else void read(file.text());
           }}
         />

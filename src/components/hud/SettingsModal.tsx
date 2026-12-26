@@ -55,6 +55,7 @@ import { SHOW_SUBSCRIPTIONS, type SubscriptionTier } from '@/types/subscription'
 import { isProThemeMode, THEME_MODES, type ThemeMode } from '@/types/todo';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
+import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { playSoundEffect, type SoundEffectKey } from '@/utils/soundEffects';
 import { useCanKeepScreenOn } from '@/utils/useKeepScreenOn';
@@ -336,7 +337,8 @@ export function SettingsModal({
     {
       id: 'touchSounds',
       title: t('Dokunuş sesleri', 'Touch sounds'),
-      description: t('Tuşların ve kadranın küçük sesleri', 'The small sounds of keys and the dial'),
+      description: settings.soundEnabled ? t('Tuşların ve kadranın küçük sesleri', 'The small sounds of keys and the dial')
+        : t('Önce ses efektlerini aç.', 'Turn on sound effects first.'),
       enabled: settings.touchSoundsEnabled !== false,
       disabled: !settings.soundEnabled,
       onPress: toggleTouchSounds,
@@ -402,7 +404,7 @@ export function SettingsModal({
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `butino-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+        link.download = `butino-yedek-${getLocalDateKey()}.json`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
