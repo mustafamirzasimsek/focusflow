@@ -44,7 +44,7 @@ import {
 } from '@/theme/motion';
 import { sceneDepth } from '@/theme/sceneDepth';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { airRadius, FONTS, MIN_TOUCH_TARGET, RADIUS, SHEET_RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { airRadius, FONTS, MIN_TOUCH_TARGET, SHEET_RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { useStableCallback } from '@/utils/useStableCallback';
 

@@ -5,7 +5,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { lightLayer } from '@/theme/material';
 import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { airRadius, FONTS, RADIUS, tracking } from '@/theme/tokens';
+import { airRadius, FONTS, tracking } from '@/theme/tokens';
 import { isOpenAir } from '@/types/todo';
 
 const TRACK = 44;

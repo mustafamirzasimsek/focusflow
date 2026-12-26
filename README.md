@@ -17,7 +17,7 @@ Görev takibi, odak sayacı ve önemli tarihler için ayrı araçlar arasında g
 | Alan | Yenilikler |
 | --- | --- |
 | **Geri Sayım** | Sınav, teslim veya etkinlik için tarih ve saat seç. Kalan süreyi gün, saat ve dakika olarak gör. |
-| **Görünüm** | Sekiz renk paletinde Mat ve Cam yüzeyler; ayrı Açık ve Koyu **Ultra Liquid Glass** temaları. |
+| **Görünüm** | Sekiz renk paletinde Mat ve Cam yüzeyler; ayrı Açık ve Koyu **Ultra Liquid Glass** temaları; Ayarlar’dan geçilen, gökyüzü ve su dolu **Açık Hava** modu. |
 | **Maskot ve tanıtım** | Buti, Luma, Miso veya Orbit'i seç. İlk işini yazıp hemen başla; tanıtım ve beş adımlık kısa tur Ayarlar’da. |
 | **Odak ve mola** | 24 dilimli Pomodoro ve turlu kronometre korunuyor. Erken bitirdiğin odağın dakikaları kaydediliyor. 2048 molada açılıyor. |
 | **Profil** | Yedi günlük odak grafiği, haftanın görevlere dağılımı, dinlenmeye izin veren seri ve son oturumlar. |

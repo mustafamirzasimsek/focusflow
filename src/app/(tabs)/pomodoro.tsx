@@ -1369,7 +1369,7 @@ const styles = StyleSheet.create({
   // Açık Hava: gövde yok, küre doğrudan gökyüzünde durur.
   airTitle: { fontSize: 21, letterSpacing: -0.1, lineHeight: 25 },
   airSubtitle: { fontSize: 12.5, letterSpacing: 0, lineHeight: 16 },
-  airSubtitleSmall: { fontSize: 11.5 },
+  airSubtitleSmall: { fontSize: 12, letterSpacing: -0.15 },
   airHero: { gap: 12 },
   airWell: { alignItems: 'center', paddingVertical: 2 },
   airDigits: { letterSpacing: -0.6 },

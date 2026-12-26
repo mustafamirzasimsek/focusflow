@@ -21,7 +21,7 @@ You can turn a task into a focus session, check how long you have until a deadli
 | Area | What's new |
 | --- | --- |
 | **Countdowns** | A dedicated tab for exams, deadlines, and events, with a local date and time picker and days, hours, and minutes remaining. |
-| **Themes** | Matte and Glass finishes for the standard palettes. Ultra Liquid Glass has separate Light (pearl and ice blue) and Dark (obsidian) options. |
+| **Themes** | Matte and Glass finishes for the standard palettes. Ultra Liquid Glass has separate Light (pearl and ice blue) and Dark (obsidian) options. **Open air**, a separate look of sky, grass and water, opens from Settings. |
 | **Mascots and onboarding** | Choose Buti, Luma, Miso, or Orbit. Write your first task and start right away; the introduction and a five-step quick tour are in Settings. |
 | **Focus and breaks** | The 24-segment Pomodoro and lap stopwatch remain. Minutes from a focus you end early are kept. 2048 opens on breaks. |
 | **Profile** | Seven-day focus chart, the week split by task, a streak that allows rest days, and recent sessions. |

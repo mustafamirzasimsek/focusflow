@@ -42,6 +42,10 @@ jobs:
   capture:
     if: ${{ !contains(github.event.head_commit.message, '[no-capture]') }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['^gun', '^gece', '^(n-gun|kapi|m-)', '^n-gece']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,7 +61,7 @@ jobs:
           EXPO_NO_DOTENV: '1'
           EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
         run: npx expo export --platform web
-      - run: SCENES=./aero.mjs node scripts/visual/capture.mjs dist /tmp/pack "$(cat scripts/visual/only.txt 2>/dev/null)" || echo "RESULT capture failed"
+      - run: SCENES=./aero.mjs node scripts/visual/capture.mjs dist /tmp/pack "$(cat scripts/visual/only.txt 2>/dev/null)" "${{ matrix.part }}" || echo "RESULT capture failed"
         timeout-minutes: 14
       - name: Pictures as text
         run: |

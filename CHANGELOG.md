@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Türkçe
 
+- **Açık Hava:** Ayarlar’ın en üstünde yeni bir kapı var. Basınca parlak gökyüzü, çimen ve suyla dolu ayrı bir Butino’ya geçersin: kadran içinde su olan bir küre olur, odak başlayınca ekran suyun altına iner, bitince güneş ve gökkuşağı çıkar. Gecesi kuzey ışıklarıdır. Aynı yerden önceki temana dönersin.
+- **Yeni simge:** Butino’nun simgesi artık küçük bir cep konsolu.
 - **Çalıştığın dakika kaybolmaz:** Odağı erken bitirince geçen dakikalar kaydedilir ve sıra molaya gelir. Sıfırla, süre ya da aşama değiştir: önce sorar, sonra “Kaydet” der. Tam oturum sayılmaz ama güne yazılır.
 - **Süre dolunca devam ettiysen:** Bitiş penceresi geçen dakikaları eklemeyi önerir, en çok bir saat. Sen dokunmadan eklemez.
 - **Nerede kaldın:** Biten odakta göreve tek satır yaz; o göreve dönünce Odak ekranında görünür.
@@ -25,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### English
 
+- **Open air:** There is a new door at the top of Settings. Step through it into a separate Butino full of bright sky, grass and water: the dial becomes a globe with water inside, starting a focus takes the screen under the surface, and the sun and a rainbow come out when you finish. Its night has northern lights. The same door brings you back to the theme you left.
+- **New icon:** Butino’s icon is now a small pocket console.
 - **Your minutes are never lost:** End a focus early and the minutes so far are saved before the break. Reset, or change the length or phase: it asks first, then offers “Save”. It does not count as a full session, but the day keeps it.
 - **If you kept going after the time was up:** The finish window offers to add those minutes, up to an hour. Nothing is added unless you tap.
 - **Where did you stop:** Leave one line on the task when a focus ends; it shows on the Focus screen when you come back to that task.

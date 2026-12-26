@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { airRadius, FONTS, NUMERIC_TEXT_STYLE, RADIUS, tracking } from '@/theme/tokens';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE, tracking } from '@/theme/tokens';
 import { SHOW_SUBSCRIPTIONS } from '@/types/subscription';
 
 export interface ProBadgeProps {

@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 
-const [dist, out, only = ''] = process.argv.slice(2);
+const [dist, out, only = '', part = ''] = process.argv.slice(2);
 const PORT = 8137, HOST = 'http://butino.test:' + PORT;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await mkdir(out, { recursive: true });
@@ -99,7 +99,7 @@ const PROBE = `;(()=>{const T=window.__tl=[];const at=(k,v)=>T.push([Math.round(
     if(now!==last){last=now;at('look',now)}requestAnimationFrame(tick)};addEventListener('load',()=>requestAnimationFrame(tick))})()`;
 const report = { errors: [], audits: {}, failures: [], fps: {} };
 async function scene(name, options, run) {
-  if (only && !name.match(new RegExp(only))) return;
+  if ((only && !name.match(new RegExp(only))) || (part && !name.match(new RegExp(part)))) return;
   const { browserContextId } = await send('Target.createBrowserContext');
   const [W, H] = options.size ?? [390, 844];
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId, width: W, height: H });
