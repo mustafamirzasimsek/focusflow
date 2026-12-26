@@ -3,6 +3,7 @@ import { createStoredList } from './guardedJson.ts';
 import { salvageTodos } from './todoRecords.ts';
 import { isValidLanguage, type AppLanguage } from '@/i18n/core';
 import {
+  normalizeHomeTheme,
   THEME_MODES,
   normalizeMotionMode,
   normalizeGlassFinish,
@@ -90,6 +91,7 @@ export async function loadSettings(): Promise<SystemSettings> {
       themeMode,
       liquidGlass,
       themeFinishHistory: normalizeThemeFinishHistory(parsed.themeFinishHistory, themeMode, liquidGlass),
+      ...(parsed.homeTheme === undefined ? {} : { homeTheme: normalizeHomeTheme(parsed.homeTheme) }),
       crtEnabled: typeof parsed.crtEnabled === 'boolean' ? parsed.crtEnabled : true,
       hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,

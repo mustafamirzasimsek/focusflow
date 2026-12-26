@@ -73,6 +73,14 @@ export const BRAND_ACCENT = {
     primary: '#134A9C', primaryHover: '#053D8B', primaryPressed: '#00357F',
     primarySoft: '#E0EAFB', onPrimary: '#F9FBFE', primaryBorder: '#93B3E4', primaryMuted: '#3761A3',
   } satisfies BrandAccentTokens,
+  air: {
+    primary: '#0A62BC', primaryHover: '#0957A8', primaryPressed: '#084D96',
+    primarySoft: '#D6EEFC', onPrimary: '#FAFEFF', primaryBorder: '#5FAEE6', primaryMuted: '#1E6FB8',
+  } satisfies BrandAccentTokens,
+  airNight: {
+    primary: '#7DEBD2', primaryHover: '#96F2DD', primaryPressed: '#5FD6BC',
+    primarySoft: '#124459', onPrimary: '#04203E', primaryBorder: '#3FA79C', primaryMuted: '#A6F5E2',
+  } satisfies BrandAccentTokens,
   rose: {
     primary: '#972954', primaryHover: '#871C48', primaryPressed: '#7D1140',
     primarySoft: '#F9E3E8', onPrimary: '#FFF9FB', primaryBorder: '#DE9BAE', primaryMuted: '#A44C69',
@@ -379,6 +387,38 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     display: { face: 'rgba(196, 213, 238, 0.55)', ink: '#14233D', idle: '#3C5680', glow: 'transparent', texture: 'none' },
     ambient: ['#B9C6FA', '#A9E2F0', '#E0C8F6'], shade: '28, 52, 96',
   },
+  'open-air': {
+    ...HARDWARE_PALETTES.klasik,
+    mode: 'open-air', label: 'Açık Hava', shortTag: 'AÇIK HAVA', isDark: false,
+    bg: '#A9DDF9', bgSecondary: '#B4DDF3', surface: '#F6FCFF', surfaceAlt: '#DDF1FB',
+    surfaceSecondary: '#EBF7FE', surfaceElevated: '#FCFEFF', surfaceInteractive: '#CFE9F8',
+    surfacePressed: '#C6E4F6', borderSubtle: '#8ABDDD', divider: '#B4D7EA',
+    bevelLight: '#FFFFFF', bevelDark: '#6FA6CB', bevelOutline: '#7FB4D8',
+    glowSoft: 'rgba(24, 136, 214, .16)', ink: '#06284A', inkMuted: '#0C3357', inkSubtle: '#103A60',
+    brand: BRAND_ACCENT.air, primary: BRAND_ACCENT.air.primary,
+    primarySoft: BRAND_ACCENT.air.primarySoft, primaryText: BRAND_ACCENT.air.onPrimary,
+    success: '#2B7A14', successSoft: '#E1F6CE', warning: '#8A4E06', warningSoft: '#FFEFC9',
+    danger: '#BE2439', dangerSoft: '#FFE2E5', violet: '#6442C0', violetSoft: '#EBE5FC',
+    crtLine: 'transparent', scrim: 'rgba(5, 66, 118, .42)',
+    display: { face: 'rgba(214, 240, 252, 0.72)', ink: '#06284A', idle: '#2C6C9C', glow: 'transparent', texture: 'none' },
+    ambient: ['#8FD3F9', '#BFE8FC', '#DDF6FE'], shade: '6, 62, 116',
+  },
+  'open-air-night': {
+    ...HARDWARE_PALETTES.bios,
+    mode: 'open-air-night', label: 'Açık Hava · Gece', shortTag: 'AÇIK HAVA', isDark: true,
+    bg: '#0B2147', bgSecondary: '#071A3A', surface: '#143A66', surfaceAlt: '#10315A',
+    surfaceSecondary: '#17406D', surfaceElevated: '#1A4674', surfaceInteractive: '#255A8A',
+    surfacePressed: '#215482', borderSubtle: '#4F86AE', divider: '#33658E',
+    bevelLight: '#BFE6FA', bevelDark: '#041230', bevelOutline: '#5E95BC',
+    glowSoft: 'rgba(110, 255, 226, .16)', ink: '#F2FAFF', inkMuted: '#D3E8F7', inkSubtle: '#C2DDEF',
+    brand: BRAND_ACCENT.airNight, primary: BRAND_ACCENT.airNight.primary,
+    primarySoft: BRAND_ACCENT.airNight.primarySoft, primaryText: BRAND_ACCENT.airNight.onPrimary,
+    success: '#B4F07A', successSoft: '#23503A', warning: '#FFD37A', warningSoft: '#4A3D2A',
+    danger: '#FFA9B6', dangerSoft: '#4C2A44', violet: '#D3C2FF', violetSoft: '#352F63',
+    crtLine: 'transparent', scrim: 'rgba(2, 12, 34, .68)',
+    display: { face: 'rgba(8, 30, 66, 0.52)', ink: '#F2FAFF', idle: '#9CCBE6', glow: 'transparent', texture: 'none' },
+    ambient: ['#12507A', '#0F5F70', '#1B3F86'], shade: '1, 10, 34',
+  },
 };
 
 const UI_SANS_REGULAR =
@@ -395,19 +435,26 @@ const UI_SANS_MEDIUM =
     default: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   }) ?? 'System';
 
+/**
+ * Piksel ve sabit genişlikli yazılar web'de birer değişkendir: Açık Hava kendi yazısını `--butino-face-…` ile
+ * verir. Telefonda yazı tipi sabittir.
+ */
+const face = (name: string, role: 'title' | 'digits' | 'text') =>
+  Platform.select({ web: `var(--butino-face-${role}, ${name})`, default: name }) ?? name;
+
 export const FONTS = {
-  display: 'PixelifySans_500Medium',
-  displayBold: 'PixelifySans_700Bold',
+  display: face('PixelifySans_500Medium', 'title'),
+  displayBold: face('PixelifySans_700Bold', 'title'),
   ui: UI_SANS_REGULAR,
   uiMedium: UI_SANS_MEDIUM,
   uiSemiBold: UI_SANS_MEDIUM,
   uiBold: UI_SANS_REGULAR,
-  mono: 'IBMPlexMono_400Regular',
-  monoMedium: 'IBMPlexMono_500Medium',
-  monoSemiBold: 'IBMPlexMono_600SemiBold',
-  monoBold: 'IBMPlexMono_700Bold',
-  numeric: 'IBMPlexMono_600SemiBold',
-  numericBold: 'IBMPlexMono_700Bold',
+  mono: face('IBMPlexMono_400Regular', 'text'),
+  monoMedium: face('IBMPlexMono_500Medium', 'text'),
+  monoSemiBold: face('IBMPlexMono_600SemiBold', 'text'),
+  monoBold: face('IBMPlexMono_700Bold', 'text'),
+  numeric: face('IBMPlexMono_600SemiBold', 'digits'),
+  numericBold: face('IBMPlexMono_700Bold', 'digits'),
 } as const;
 
 export const NUMERIC_TEXT_STYLE: Pick<TextStyle, 'fontVariant'> = {

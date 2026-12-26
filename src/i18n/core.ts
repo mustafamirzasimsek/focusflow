@@ -90,6 +90,8 @@ const THEME_LABELS: Record<
     liquid: { label: 'Kristal', desc: 'Soğuk kristal tonları', badge: 'KRİSTAL' },
     'ultra-liquid': { label: 'Ultra Liquid Glass · Koyu', desc: 'Obsidyen ve prizmatik kristal', badge: 'ULTRA CAM' },
     'ultra-liquid-light': { label: 'Ultra Liquid Glass · Açık', desc: 'İnci beyazı ve buz mavisi', badge: 'ULTRA CAM' },
+    'open-air': { label: 'Açık Hava', desc: 'Gökyüzü, su ve çimen', badge: 'AÇIK HAVA' },
+    'open-air-night': { label: 'Açık Hava · Gece', desc: 'Kuzey ışığı', badge: 'AÇIK HAVA' },
   },
   en: {
     klasik: { label: 'Warm Ivory', desc: 'Warm neutral', badge: 'IVORY' },
@@ -102,6 +104,8 @@ const THEME_LABELS: Record<
     liquid: { label: 'Crystal', desc: 'Cool crystal tones', badge: 'CRYSTAL' },
     'ultra-liquid': { label: 'Ultra Liquid Glass · Dark', desc: 'Obsidian and prismatic crystal', badge: 'ULTRA GLASS' },
     'ultra-liquid-light': { label: 'Ultra Liquid Glass · Light', desc: 'Pearl white and ice blue', badge: 'ULTRA GLASS' },
+    'open-air': { label: 'Open Air', desc: 'Sky, water and grass', badge: 'OPEN AIR' },
+    'open-air-night': { label: 'Open Air · Night', desc: 'Northern lights', badge: 'OPEN AIR' },
   },
 };
 

@@ -6,13 +6,25 @@ export type StatusFilter = 'tumu' | 'aktif' | 'tamamlanan';
 
 export type SortOrder = 'oncelik' | 'tarih';
 
-export const THEME_MODES = ['klasik', 'bios', 'amber', 'sage', 'lilac', 'peach', 'rose', 'liquid', 'ultra-liquid', 'ultra-liquid-light'] as const;
+export const THEME_MODES = ['klasik', 'bios', 'amber', 'sage', 'lilac', 'peach', 'rose', 'liquid', 'ultra-liquid', 'ultra-liquid-light', 'open-air', 'open-air-night'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
 
 export const ULTRA_THEME_MODES = ['ultra-liquid', 'ultra-liquid-light'] as const;
 
 export function isUltraTheme(mode: ThemeMode): mode is (typeof ULTRA_THEME_MODES)[number] {
   return mode === 'ultra-liquid' || mode === 'ultra-liquid-light';
+}
+
+export const OPEN_AIR_MODES = ['open-air', 'open-air-night'] as const;
+
+/** Açık Hava: ayarlardaki kendi kapısından girilen ayrı dünya. Gündüzü ve gecesi vardır, öbür temaların rafında durmaz. */
+export function isOpenAir(mode: ThemeMode): mode is (typeof OPEN_AIR_MODES)[number] {
+  return mode === 'open-air' || mode === 'open-air-night';
+}
+
+/** Tek bir yüzeyle gelen temalar: mat ya da cam diye ikiye ayrılmazlar ve zeminleri hep görünür. */
+export function hasOwnFinish(mode: ThemeMode): boolean {
+  return isUltraTheme(mode) || isOpenAir(mode);
 }
 
 export const PRO_THEME_MODES: readonly ThemeMode[] = ['amber', 'sage'] as const;
@@ -77,12 +89,12 @@ export function normalizeThemeFinishHistory(value: unknown, mode: ThemeMode, fin
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const stored = value as Record<string, unknown>;
     for (const key of THEME_MODES) {
-      if (!isUltraTheme(key) && Object.prototype.hasOwnProperty.call(stored, key) && typeof stored[key] === 'boolean') {
+      if (!hasOwnFinish(key) && Object.prototype.hasOwnProperty.call(stored, key) && typeof stored[key] === 'boolean') {
         result[key] = stored[key];
       }
     }
   }
-  if (!isUltraTheme(mode)) result[mode] = finish;
+  if (!hasOwnFinish(mode)) result[mode] = finish;
   return result;
 }
 
@@ -90,8 +102,11 @@ export function normalizeThemeFinishHistory(value: unknown, mode: ThemeMode, fin
 export function applyThemeFinish(previous: SystemSettings, mode: ThemeMode, requested?: boolean): SystemSettings {
   const from = previous.themeMode;
   const existing = previous.themeFinishHistory;
-  const history = isUltraTheme(from) || existing?.[from] === previous.liquidGlass
+  const history = hasOwnFinish(from) || existing?.[from] === previous.liquidGlass
     ? existing : { ...existing, [from]: previous.liquidGlass };
+  if (isOpenAir(mode)) {
+    return { ...previous, themeMode: mode, themeFinishHistory: history, homeTheme: isOpenAir(from) ? previous.homeTheme : from };
+  }
   if (isUltraTheme(mode)) return { ...previous, themeMode: mode, themeFinishHistory: history };
   const liquidGlass = requested ?? history?.[mode] ?? previous.liquidGlass;
   return {
@@ -100,10 +115,18 @@ export function applyThemeFinish(previous: SystemSettings, mode: ThemeMode, requ
   };
 }
 
+/** Açık Hava'dan dönülecek tema. Kayıt bozuksa ya da yoksa Fildişi. */
+export function normalizeHomeTheme(value: unknown): ThemeMode {
+  const known = THEME_MODES.find((mode) => mode === value);
+  return known && !isOpenAir(known) ? known : 'klasik';
+}
+
 export interface SystemSettings {
   liquidGlass: boolean;
   themeMode: ThemeMode;
   themeFinishHistory?: ThemeFinishHistory;
+  /** Açık Hava'ya çıkmadan önceki tema; dönüşte buraya gelinir. */
+  homeTheme?: ThemeMode;
   crtEnabled: boolean;
   hapticsEnabled: boolean;
   soundEnabled: boolean;
