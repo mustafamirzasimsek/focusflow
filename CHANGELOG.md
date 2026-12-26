@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Ekran açık kalsın:** Ayarlar’dan açılır, sayaç işlerken ekran kararmaz.
 - **Dokunuş sesleri ayrı:** Tuşların ve kadranın küçük sesleri tek başına kapatılabilir. Bitiş sesleri kalır, sesler değişmedi.
 - **Daha kısa karşılama:** Yol arkadaşını seç, ilk işini yaz, başla. Tanıtım ve beş adımlık kısa tur Ayarlar’dan açılır.
-- **Web daha çabuk açılır:** Yavaş bağlantıda ilk görüntü hemen gelir, uygulama yaklaşık beşte bir daha erken hazır olur. Boşta duran liste pil harcamaz.
+- **Web daha çabuk açılır:** Yavaş bağlantıda ilk görüntü hemen gelir, uygulama yaklaşık bir saniye daha erken hazır olur. Boşta duran liste pil harcamaz.
 - **Okunurluk ve erişilebilirlik:** Açık temalarda yazılar koyulaştı, dokunma alanları büyüdü, seçili ve açık durumlar tarayıcıdaki ekran okuyuculara da söylenir. Metinler sadeleşti.
 - **Küçük düzeltmeler:** Geri al düğmesi 8 saniye durur ve başka bir bildirim onu silmez. Uygulama arka planda kapansa da eklenen dakika ve yazı kalır. Android sürümü mikrofon izni istemez.
 
@@ -36,7 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Keep the screen on:** A setting keeps the screen awake while timing.
 - **Touch sounds on their own switch:** The small sounds of keys and the dial can be turned off alone. Finish sounds stay, and no sound changed.
 - **A shorter welcome:** Pick a companion, write your first task, start. The introduction and a five-step quick tour open from Settings.
-- **The web opens sooner:** On a slow connection the first picture comes at once and the app is ready about a fifth earlier. A list at rest no longer uses the battery.
+- **The web opens sooner:** On a slow connection the first picture comes at once and the app is ready about a second earlier. A list at rest no longer uses the battery.
 - **Legibility and accessibility:** Text is darker in light themes, touch areas are larger, and browsers now tell screen readers what is selected or open. Wording is simpler.
 - **Smaller fixes:** Undo stays for 8 seconds and other notices no longer remove it. Added minutes and notes stay even if the app closes in the background. The Android build no longer asks for the microphone.
 

@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { extname, join } from 'node:path';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const builds = ['before', 'after'].filter((n) => existsSync(`/tmp/${n}/index.html`));
+const builds = ['before', 'after', 'nopre'].filter((n) => existsSync(`/tmp/${n}/index.html`));
 const RUNS = Number(process.env.RUNS ?? 7);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.wav': 'audio/wav', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const packed = new Map();
@@ -57,6 +57,7 @@ for (let i = 0; i < RUNS; i++) for (const b of i % 2 ? [...builds].reverse() : b
   loads[b].push({ ...m, ...p.traffic() }); if (!ok || p.errors.length) console.log('load problem', b, ok, p.errors.slice(0, 2)); await p.close();
 }
 for (const b of builds) console.log('LOAD', b, JSON.stringify(summary(loads[b])));
+if (process.env.LOADS_ONLY) { chrome.kill(); process.exit(0); }
 const scenes = {
   'idle list': async (b) => { const p = await page(b); await p.ready(); await sleep(2500); const r = await p.work(4000); await p.close(); return r; },
   'timer running, focus': async (b) => { const p = await page(b, { path: '/pomodoro' }); await p.ready().catch(() => {}); await sleep(2500); await p.tap('Sayacı başlat', 2500); const r = await p.work(6000); await p.close(); return r; },

@@ -77,7 +77,12 @@ jobs:
             git stash -u -q 2>/dev/null; git checkout -q fdea5c6 && build before; git checkout -q -;; esac
           exit 0
       - name: Measure
-        run: timeout 780 node /tmp/bench/bench.mjs || echo "RESULT bench failed"
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          case "$MESSAGE" in *'[loads]'*)
+            export LOADS_ONLY=1 RUNS=11; cp -r /tmp/after /tmp/nopre; sed -i '/rel="preload" as="font"/d' /tmp/nopre/index.html; grep -c preload /tmp/after/index.html /tmp/nopre/index.html;; esac
+          timeout 780 node /tmp/bench/bench.mjs || echo "RESULT bench failed"
 
   build:
     if: ${{ !contains(github.event.head_commit.message, '[no-stress]') }}
