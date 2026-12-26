@@ -35,6 +35,18 @@ html,body{width:390px;height:844px;overflow:hidden;font-family:Roboto,"Noto Sans
 .dock .on{background:radial-gradient(80% 90% at 50% 116%,rgba(120,236,255,.9),transparent),linear-gradient(180deg,rgba(255,255,255,.95),rgba(224,245,255,.65) 48%,rgba(166,222,250,.62) 52%,rgba(226,250,255,.9));box-shadow:0 0 0 1px rgba(26,110,176,.4),inset 0 1px 0 #fff}
 .dew{position:absolute;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0 12%,rgba(255,255,255,.2) 26%,rgba(140,216,250,.20) 58%,rgba(20,110,180,.40) 92%,rgba(255,255,255,.7) 100%);box-shadow:0 2px 3px rgba(4,60,110,.35),inset 0 -2px 3px rgba(255,255,255,.95)}
 .bub{position:absolute;border-radius:50%;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.95) 0 7%,rgba(255,255,255,.0) 20%),radial-gradient(circle at 68% 78%,rgba(255,255,255,.55) 0,transparent 24%),radial-gradient(circle,transparent 56%,rgba(255,255,255,.28) 78%,rgba(255,255,255,.75) 96%);box-shadow:inset 0 0 12px rgba(255,200,250,.45),inset 4px -4px 14px rgba(140,255,240,.45),0 0 0 .5px rgba(255,255,255,.6)}
+
+.dark{color:#F2FAFF}
+.dark .glass{border-color:rgba(190,240,255,.45);background:radial-gradient(120% 44px at 50% 0,rgba(210,245,255,.34),rgba(210,245,255,0) 100%),linear-gradient(180deg,rgba(40,92,146,.62),rgba(14,46,92,.62) 48%,rgba(18,74,118,.62));box-shadow:inset 0 -14px 22px -14px rgba(90,255,220,.40),0 0 0 1px rgba(2,14,40,.55),0 12px 22px -12px rgba(0,6,24,.9)}
+.dark .gel{color:#EAF8FF;background:radial-gradient(70% 60% at 50% 108%,rgba(110,255,230,.55),transparent),linear-gradient(180deg,#5C8FBE 0,#2F5F95 47%,#173F72 50%,#1C527F 100%);box-shadow:0 0 0 1px rgba(3,18,48,.9),inset 0 1px 0 rgba(255,255,255,.65),0 4px 8px -3px rgba(0,8,30,.8)}
+.dark .gel svg [stroke="#0b4a84"]{stroke:#EAF8FF}.dark .gel svg{color:#EAF8FF}.dark .gel svg[stroke]{stroke:#EAF8FF}.dark .gel svg[fill="#0b4a84"],.dark .gel svg path[fill="#0b4a84"]{fill:#EAF8FF}
+.dark .gel.go{color:#04203E;text-shadow:0 1px 0 rgba(255,255,255,.5);background:radial-gradient(70% 60% at 50% 108%,rgba(230,255,190,.95),rgba(150,255,190,.5) 46%,transparent 100%),linear-gradient(180deg,#C9FFF0 0,#7FEBD2 47%,#35C9AE 50%,#3FD6B8 78%,#8CF5CF 100%);box-shadow:0 0 0 1px #0A5C5A,inset 0 1px 0 #fff,0 0 26px -4px rgba(90,255,220,.65)}
+.dark .gel.go svg{fill:#04203E}
+.dark .seg{background:linear-gradient(180deg,rgba(2,14,40,.66),rgba(20,70,120,.40));box-shadow:inset 0 2px 5px rgba(0,6,24,.8),0 1px 0 rgba(170,230,255,.35)}
+.dark .seg>div{color:#CFE8F8}.dark .seg .on{color:#fff;background:linear-gradient(180deg,#6FA3CF,#3C70A6 48%,#235385 51%,#2F7197);box-shadow:0 0 0 1px rgba(3,18,48,.8),inset 0 1px 0 rgba(255,255,255,.6)}
+.dark .chip.on{color:#04203E;text-shadow:none;background:radial-gradient(70% 70% at 50% 112%,rgba(240,255,190,.9),transparent),linear-gradient(180deg,#C9FFF0,#6FE3CC 48%,#35C9AE 51%,#63E6C2)}
+.dark .dock>div{color:#E4F4FF}.dark .dock .on{background:radial-gradient(80% 90% at 50% 116%,rgba(110,255,226,.75),transparent),linear-gradient(180deg,rgba(150,205,240,.75),rgba(60,120,170,.55) 48%,rgba(26,80,130,.6) 52%,rgba(50,150,170,.7))}
+.dark .head h1,.dark .head small{color:#F2FAFF;text-shadow:0 1px 4px rgba(0,10,40,.8)}
 `;
 const I = {
   // Renkli, parlak küçük nesneler: sekme ve düğme simgeleri.
@@ -96,7 +108,7 @@ const world = (kind) => kind === 'under' ? `<div class="world under"><div class=
   ${kind === 'night' ? '' : '<img src="cloud-a.webp" style="left:20px;top:58px;width:470px"><img src="cloud-b.webp" style="left:-120px;top:300px;width:300px;opacity:.95"><img src="cloud-b.webp" style="left:250px;top:420px;width:230px;opacity:.85">'}
   <img src="meadow.webp" style="left:-60px;bottom:0;width:560px;${kind === 'night' ? 'filter:brightness(.34) saturate(.9) hue-rotate(28deg)' : ''}"></div>`;
 const dock = (on) => `<div class="dock glass">${[['Liste', I.list()], ['Odak', I.globe()], ['Geri Sayım', I.hour()], ['Profil', I.me()]].map(([l, i], n) => `<div class="${n === on ? 'on' : ''}">${i}<span>${l}</span></div>`).join('')}</div>`;
-const page = (body) => `<!doctype html><meta charset="utf-8"><style>${css}</style>${body}`;
+const page = (body, night = false) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><body class="${night ? 'dark' : ''}">${body}`;
 const at = (x, y, w, h, extra = '') => `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}`;
 const focus = (kind, g, label, icon) => page(`${world(kind)}
   <div class="head">${I.globe(40)}<div style="flex:1"><h1>Butino</h1><small>Odak zamanlayıcı</small></div><div class="gel ib">${I.grid}</div><div class="gel ib">${I.moon}</div><div class="gel ib">${I.gear}</div></div>
@@ -107,7 +119,7 @@ const focus = (kind, g, label, icon) => page(`${world(kind)}
   <div style="${at(16, 524, 358, 42)}display:flex;gap:8px">${['15 dk', '25 dk', '50 dk', 'Özel'].map((t, i) => `<div class="gel chip ${i === 1 ? 'on' : ''}" style="flex:${i === 3 ? 1.5 : 1}">${t}</div>`).join('')}</div>
   <div class="glass" style="${at(16, 576, 358, 40)}border-radius:20px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:13px;font-weight:600"><span>2 / 4 tur</span><span>Bugün · <b>50 dk</b></span></div>
   <div style="${at(16, 690, 358, 56)}display:flex;gap:10px"><div class="gel" style="width:56px">${I.back}</div><div class="gel go" style="flex:1;gap:9px">${icon}<span>${label}</span></div><div class="gel" style="width:56px">${I.next}</div></div>
-  ${dock(1)}`);
+  ${dock(1)}`, kind === 'night');
 const row = (y, h, title, note, meta, color, done) => `<div class="glass" style="${at(16, y, 358, h)}border-radius:20px;display:flex;align-items:center;gap:12px;padding:0 12px 0 14px;${done ? 'opacity:.86;' : ''}">
   <div style="width:28px;height:28px;flex:none;border-radius:14px;${done ? 'background:radial-gradient(80% 80% at 50% 110%,#F0FFA6,#84D63A 50%,#2E8E16);box-shadow:0 0 0 1px #2C7A12,inset 0 1px 0 #fff' : 'background:radial-gradient(circle at 34% 28%,#fff 0 14%,rgba(255,255,255,.35) 34%,rgba(150,214,246,.35));box-shadow:0 0 0 1.500px rgba(16,92,156,.65),inset 0 -3px 5px rgba(255,255,255,.95),inset 0 2px 4px rgba(16,92,156,.28)'};display:flex;align-items:center;justify-content:center">${done ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>' : ''}</div>
   <div style="flex:1;min-width:0"><div style="font-size:15.500px;font-weight:700;${done ? 'text-decoration:line-through;opacity:.72' : ''}">${title}</div>${note ? `<div style="font-size:13px;color:#1d4469;margin-top:2px">${note}</div>` : ''}<div style="font-size:12px;font-weight:600;color:#1d4469;margin-top:4px;display:flex;align-items:center;gap:6px"><i style="width:9px;height:9px;border-radius:5px;background:radial-gradient(circle at 50% 110%,#fff,${color} 62%);box-shadow:0 0 0 .8px ${color}"></i>${meta}</div></div>
