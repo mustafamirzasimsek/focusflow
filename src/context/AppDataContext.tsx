@@ -39,6 +39,7 @@ import {
   type TodoItem,
   type TodoSchedule,
   type TodoSubtask,
+  hasOwnFinish,
   isUltraTheme,
 } from '@/types/todo';
 import { createBackup } from '@/utils/backup';
@@ -960,7 +961,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           ? remainingSeconds
           : getPhaseDurationSeconds(phase, preset, customDurationMinutes);
       const fresh = safeRemaining >= getPhaseDurationSeconds(phase, preset, customDurationMinutes);
-      feel(!fresh ? 'resume' : isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
+      feel(!fresh ? 'resume' : hasOwnFinish(settings.themeMode) ? 'startGlass' : 'start', settings);
       endTimestampRef.current = resumeDeadline(safeRemaining, spareMs.current, now);
       spareMs.current = null;
       setRemainingSeconds(safeRemaining);
@@ -996,7 +997,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     endTimestampRef.current = Date.now() + seconds * 1000;
     setRemainingSeconds(seconds);
     setIsRunning(true);
-    feel(isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
+    feel(hasOwnFinish(settings.themeMode) ? 'startGlass' : 'start', settings);
     offerAlerts();
     return true;
   }, [commitTodos, isRunning, offerAlerts, settings, timerReady, setRemainingSeconds]);
@@ -1203,7 +1204,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     endTimestampRef.current = Date.now() + duration * 1000;
     setRemainingSeconds(duration);
     setIsRunning(true);
-    feel(isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
+    feel(hasOwnFinish(settings.themeMode) ? 'startGlass' : 'start', settings);
   }, [completedSessionPrompt, settings, timerReady, setRemainingSeconds]);
 
   const exportBackupJson = useCallback(async () => {

@@ -1,6 +1,7 @@
 import { ThemeCurtain } from '@/components/ui/ThemeCurtain';
 import { useOpticalDemo } from '@/theme/OpticalDemoContext';
-import { isUltraTheme } from '@/types/todo';
+import { OpenAirGate } from '@/components/openAir/OpenAirGate';
+import { hasOwnFinish, isOpenAir, isUltraTheme } from '@/types/todo';
 import Constants from 'expo-constants';
 import { ThemeSwatch } from '@/components/hud/ThemeSwatch';
 import { useMaterial } from '@/theme/material';
@@ -69,11 +70,11 @@ import {
 import type { NativePomodoroAlertState } from '@/utils/nativePomodoroAlertTypes';
 import { getWebPomodoroNotifications, requestWebPomodoroNotifications } from '@/utils/webPomodoroAlert';
 
-/** Seçicideki sıra: iki temel tema, ardından Ultra, sonra renkler. Kayıtlı tema kimlikleri değişmez. */
+/** Seçicideki sıra: iki temel tema, ardından Ultra, sonra renkler. Kayıtlı tema kimlikleri değişmez. Açık Hava kendi kapısındadır. */
 const THEME_SHELF: readonly ThemeMode[] = [
   ...THEME_MODES.slice(0, 2),
   ...THEME_MODES.filter((mode) => isUltraTheme(mode)),
-  ...THEME_MODES.slice(2).filter((mode) => !isUltraTheme(mode)),
+  ...THEME_MODES.slice(2).filter((mode) => !hasOwnFinish(mode)),
 ];
 
 type Section = 'appearance' | 'language' | 'experience' | 'data';
@@ -312,13 +313,19 @@ export function SettingsModal({
     onClose();
   };
 
+  // Dünya baloncuğun içinde görünsün diye pencere, geçiş başladıktan hemen sonra kapanır.
+  const gone = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (gone.current) clearTimeout(gone.current); }, []);
+
   const canKeepScreenOn = useCanKeepScreenOn();
   const toggleItems = [
     {
       id: 'crt',
       title: t('Ekran dokusu', 'Screen texture'),
-      description: t('Sayaç ekranında temaya özel ince doku', 'A fine texture on the timer, different in each theme'),
+      description: isOpenAir(settings.themeMode) ? t('Açık Hava’da su küresi dokusuzdur.', 'The water globe in Open Air has no texture.')
+        : t('Sayaç ekranında temaya özel ince doku', 'A fine texture on the timer, different in each theme'),
       enabled: settings.crtEnabled,
+      disabled: isOpenAir(settings.themeMode),
       onPress: toggleCrt,
     },
     {
@@ -552,7 +559,7 @@ export function SettingsModal({
                       { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                     ]}
                   >
-                    {getThemeDisplay(settings.themeMode, lang).badge}
+                    {getThemeDisplay(settings.themeMode, lang)[isOpenAir(settings.themeMode) ? 'label' : 'badge']}
                   </Text>
                 </View>
               </View>
@@ -585,6 +592,7 @@ export function SettingsModal({
               style={styles.bodyScroll}
               contentContainerStyle={styles.body}
             >
+              <OpenAirGate ready={whole} onEnter={() => { gone.current = setTimeout(handleClose, 120); }} />
               <View role="group" accessibilityLabel={t('Ayarlar bölümleri', 'Settings sections')} style={styles.sectionLinks}>
                 {(Object.keys(sectionNames) as Section[]).map((id) => (
                   <TactilePressable key={id} accessibilityRole="button"

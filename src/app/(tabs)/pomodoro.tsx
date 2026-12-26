@@ -1,4 +1,5 @@
-import { isUltraTheme } from '@/types/todo';
+import { GLOBE_ASK, GLOBE_INK } from '@/theme/openAir/airRecipes';
+import { hasOwnFinish, isOpenAir } from '@/types/todo';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor, useTourVisit } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
@@ -72,6 +73,7 @@ import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/mo
 import { useMaterial } from '@/theme/material';
 import { darken } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useGel } from '@/theme/openAir/gel';
 import {
   FONTS,
   NUMERIC_TEXT_STYLE,
@@ -142,6 +144,8 @@ const PHASE_TABS: {
 
 type FocusInstrumentMode = 'pomodoro' | 'stopwatch';
 const PANEL_ID: Record<FocusInstrumentMode, string> = { pomodoro: 'pomodoro-motion-panel', stopwatch: 'stopwatch-motion-panel' };
+/** Küreyi saran gövde kalkınca kazanılan boy. */
+const GLOBE_ROOM = 30;
 /** Giden sayaç bu sürede söner; gelenin yazıları ondan sonra belirir. */
 const LEAVING_MS = 100;
 
@@ -171,12 +175,14 @@ export default function PomodoroScreen({
   onCaptured?: (title: string, spot: FlightRect) => void;
 }) {
   const { palette, settings, toggleThemeMode } = useAppTheme();
-  const ultra = isUltraTheme(settings.themeMode);
+  const ultra = hasOwnFinish(settings.themeMode);
+  const air = isOpenAir(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
   const seeThrough = settings.liquidGlass || ultra;
   const { height: liveHeight, width: windowWidth, fontScale } = useWindowDimensions();
   const material = useMaterial();
   const { display } = palette;
+  const gel = useGel();
   const matte = !settings.liquidGlass && !ultra;
   const modeAnchor = useTourAnchor('focus-mode');
   const watchAnchor = useTourAnchor('stopwatch');
@@ -221,7 +227,8 @@ export default function PomodoroScreen({
     setRest({ width: windowWidth, height: liveHeight });
   }
   const windowHeight = rest.height;
-  const dialSize = fitDial(windowHeight, liquidWeb);
+  // Açık Hava'da kadranın çevresinde gövde yoktur; kalan yer küreye gider.
+  const dialSize = air ? fitDial(windowHeight, liquidWeb, GLOBE_ROOM) : fitDial(windowHeight, liquidWeb);
   const sideways = windowWidth >= 640 && windowHeight < 480;
   const digitScale = dialSize / 224;
 
@@ -700,14 +707,15 @@ export default function PomodoroScreen({
         <ModuleBadge kind="focus" palette={palette} accent={phaseAccent} running={isRunning} />
         {/* Çok dar ekranda ad iki satıra bölünmez; simge ve altta yanan sekme yeter. */}
         {windowWidth / fontScale < 300 ? null : <View style={styles.titleBlock}>
-          <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
-            BUTINO
+          <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }, air && styles.airTitle]}>
+            {air ? 'Butino' : 'BUTINO'}
           </Text>
           <Text
             numberOfLines={1}
             style={[
               styles.subtitleTag,
               { color: palette.inkSubtle, fontFamily: FONTS.monoMedium },
+              air && styles.airSubtitle,
             ]}
           >
             {instrumentMode === 'stopwatch'
@@ -810,7 +818,7 @@ export default function PomodoroScreen({
               ? t(`Odak görevi: ${focusedTodo.title}. Kaldığın yer: ${leftOff}. Değiştir.`, `Focus task: ${focusedTodo.title}. Left off: ${leftOff}. Change task.`)
               : t(`Odak görevi: ${focusedTodo.title}. Değiştir.`, `Focus task: ${focusedTodo.title}. Change task.`)}
             onPress={openManualPicker} style={styles.focusTextHit}>
-            <View style={[styles.catDot, { backgroundColor: focusedAccent }]} />
+            <View style={[styles.catDot, gel.dot, { backgroundColor: focusedAccent }]} />
             <View style={styles.focusCopy}>
             <Text numberOfLines={1} style={[styles.focusEyebrow, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '500' }]}>
               {leftOff ? t(`Kaldığın yer: ${leftOff}`, `Left off: ${leftOff}`) : t('ODAK GÖREVİ', 'FOCUS TASK')}
@@ -856,8 +864,8 @@ export default function PomodoroScreen({
   );
   // Mat Grafit / Fildişi donanım kadran gövdesi
   const hero = (
-    <Animated.View {...ultraSurface(palette.mode, 'hero')}
-      style={[
+    <Animated.View {...(air ? null : ultraSurface(palette.mode, 'hero'))}
+      style={air ? [styles.airHero, heroGlide] : [
         styles.heroChassis,
         heroGlide,
         material.card,
@@ -868,17 +876,17 @@ export default function PomodoroScreen({
       ]}
     >
       {/* Gömülü Mat Kadran Kuyusu (bgSecondary inside surface) */}
-      <View {...ultraSurface(palette.mode, 'recessed')}
-        style={[
+      <View {...(air ? null : ultraSurface(palette.mode, 'recessed'))}
+        style={air ? styles.airWell : [
           styles.dialWell,
           material.well,
           { backgroundColor: display.face },
         ]}
       >
-        {settings.crtEnabled && <ScreenTexture display={display} radius={insetRadius('lg', 6)} />}
+        {settings.crtEnabled && !air && <ScreenTexture display={display} radius={insetRadius('lg', 6)} />}
         <View ref={holdDial} collapsable={false} style={[styles.dialContainer, { width: dialSize, height: dialSize }]}>
           {/* Çalışırken sade, neon parıltısız hassas çevre halkası */}
-          <Animated.View
+          {!air && <Animated.View
             pointerEvents="none"
             style={[
               styles.dialPerimeterRing,
@@ -886,7 +894,7 @@ export default function PomodoroScreen({
               dialPerimeterStyle,
               { borderColor: phaseAccent },
             ]}
-          />
+          />}
 
           <Animated.View style={[styles.dialRingWrap, dialPulseStyle]}>
             <LiveRing
@@ -915,17 +923,17 @@ export default function PomodoroScreen({
             running={isRunning}
             held={held}
             rewind={rewind}
-            ghost={settings.crtEnabled && display.texture === 'ghost'}
+            ghost={settings.crtEnabled && !air && display.texture === 'ghost'}
             scale={digitScale}
-            digits={[styles.clockDigits, NUMERIC_TEXT_STYLE, material.digits, { color: display.ink, fontFamily: FONTS.numericBold }]}
+            digits={[styles.clockDigits, NUMERIC_TEXT_STYLE, material.digits, { color: air ? GLOBE_INK : display.ink, fontFamily: FONTS.numericBold }, air && styles.airDigits]}
             faceStyle={digitsStyle}
             onPress={handleClockPress}
           >
             <RollLabel
-              height={15} maxScale={DIAL_TEXT_MAX_SCALE}
+              height={air ? 19 : 15} maxScale={DIAL_TEXT_MAX_SCALE}
               style={{ minWidth: Math.round(dialSize * 0.62) }}
               text={lineTexts[line]}
-              textStyle={[
+              textStyle={air ? [styles.airStatus, { color: resetConfirming ? GLOBE_ASK : GLOBE_INK, fontFamily: FONTS.monoSemiBold }] : [
                 styles.statusTag,
                 line === 'tip' || line === 'gameLocked' ? { letterSpacing: 0 } : null,
                 // Harf arası kapanır: en küçük kadranda da soru dilimlere değmez.
@@ -944,7 +952,7 @@ export default function PomodoroScreen({
             color={phaseAccent}
             blendKey={stage}
             available={windable}
-            absorbMs={isRunning && !reducedMotion ? lapArrivalMs(setMinutes, ultra) : null}
+            absorbMs={isRunning && !reducedMotion ? lapArrivalMs(setMinutes, ultra && !air) : null}
             parked={parked}
             rewind={rewind}
             onTurn={handleTurn}
@@ -1063,10 +1071,11 @@ export default function PomodoroScreen({
           ) : null}
       </Collapsible>
 
-      <View style={[styles.chassisDivider, { backgroundColor: palette.divider }]} />
+      {!air && <View style={[styles.chassisDivider, { backgroundColor: palette.divider }]} />}
 
       {/* 4'lü Mimari Döngü Kuleleri + Bugünkü Süre */}
-      <View style={styles.cycleFooter}>
+      <View {...(air ? ultraSurface(palette.mode, 'card') : null)}
+        style={[styles.cycleFooter, air && [styles.airFooter, material.row, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]]}>
         <View style={styles.towersWrap}>
           <CycleTowers
             completed={shownTotals.cycle}
@@ -1349,6 +1358,14 @@ const styles = StyleSheet.create({
   modePanelHidden: {
     display: 'none',
   },
+  // Açık Hava: gövde yok, küre doğrudan gökyüzünde durur.
+  airTitle: { fontSize: 21, letterSpacing: -0.1, lineHeight: 25 },
+  airSubtitle: { fontSize: 12.5, letterSpacing: 0, lineHeight: 16 },
+  airHero: { gap: 12 },
+  airWell: { alignItems: 'center', paddingVertical: 2 },
+  airDigits: { letterSpacing: -0.6 },
+  airStatus: { fontSize: 13.5, letterSpacing: 0 },
+  airFooter: { minHeight: 42, borderWidth: 1, borderRadius: 21, paddingHorizontal: 16, paddingVertical: 6 },
   heroChassis: {
     borderWidth: 1,
     borderRadius: RADIUS.lg,

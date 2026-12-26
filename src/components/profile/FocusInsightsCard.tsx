@@ -33,6 +33,7 @@ import {
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useGel } from '@/theme/openAir/gel';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
@@ -84,10 +85,11 @@ function RhythmBar({ height, order, color, visible, reducedMotion, rest = false 
   const growthStyle = useAnimatedStyle(() => ({
     transform: [{ scaleY: reducedMotion ? (height > 0 ? 1 : 0) : currentHeight.get() / Math.max(1, height) }],
   }), [height, reducedMotion]);
+  const gel = useGel();
   return (
     <Animated.View
       testID={rest ? 'weekly-rest-day' : 'weekly-rhythm-bar'}
-      style={[styles.barFill, rest ? REST_SEGMENT : BAR_LIGHT, { backgroundColor: color, height: Math.max(1, height) }, growthStyle]}
+      style={[styles.barFill, rest ? REST_SEGMENT : gel.tube ?? BAR_LIGHT, { backgroundColor: color, height: Math.max(1, height) }, growthStyle]}
     />
   );
 }

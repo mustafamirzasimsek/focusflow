@@ -11,6 +11,7 @@ import { getCategoryLabel } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useGel } from '@/theme/openAir/gel';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
@@ -32,6 +33,7 @@ export function TaskPickerModal({
 }: TaskPickerModalProps) {
   const { palette, settings } = useAppTheme();
   const material = useMaterial();
+  const gel = useGel();
   const { lang, t } = useI18n();
   // Seçim yapılınca sayfa kapanırken içeriği değişmez; alt düğme belirip sayfayı zıplatmaz.
   const [selectedId, setSelectedId] = useState(linkedId);
@@ -100,7 +102,7 @@ export function TaskPickerModal({
                   {isSelected ? (
                     <CursorTriangleIcon size={9} color={palette.brand.primary} />
                   ) : (
-                    <View style={[styles.dot, { backgroundColor: accent }]} />
+                    <View style={[styles.dot, gel.dot, { backgroundColor: accent }]} />
                   )}
                   <View style={styles.itemTextWrap}>
                     <Text

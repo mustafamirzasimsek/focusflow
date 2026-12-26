@@ -12,17 +12,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  mock:
-    if: contains(github.event.head_commit.message, '[mock]')
+  checks:
+    if: ${{ !contains(github.event.head_commit.message, '[no-checks]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get install -y -q fonts-roboto > /tmp/apt.txt 2>&1 || (sudo apt-get update -q && sudo apt-get install -y -q fonts-roboto) > /tmp/apt.txt 2>&1 || true
-      - run: node scripts/visual/shot.mjs "$PWD/scripts/visual/mock" /tmp/pack
-        timeout-minutes: 3
-      - run: |
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/visual/compiled.cjs || true
+      - name: Typecheck, lint and tests
+        run: |
+          set +e
+          npx tsc --noEmit; a=$?
+          npx eslint . --ignore-pattern 'scripts/visual/**' --max-warnings=0; b=$?
+          npm test > /tmp/tests.txt 2>&1; c=$?
+          grep -E '^(not ok|# (tests|pass|fail))' /tmp/tests.txt
+          [ $c = 0 ] || grep -B2 -A30 '^not ok' /tmp/tests.txt | head -260
+          echo "RESULT tsc=$a eslint=$b tests=$c"
+      - name: Native bundle
+        if: contains(github.event.head_commit.message, '[native]')
+        run: |
+          EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 npx expo export --platform android --platform ios --output-dir /tmp/native > /tmp/n.txt 2>&1; echo "RESULT native-bundle=$?"; tail -6 /tmp/n.txt
+
+  capture:
+    if: ${{ !contains(github.event.head_commit.message, '[no-capture]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export web build
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+        run: npx expo export --platform web
+      - run: SCENES=./aero.mjs node scripts/visual/capture.mjs dist /tmp/pack "$(cat scripts/visual/only.txt 2>/dev/null)" || echo "RESULT capture failed"
+        timeout-minutes: 14
+      - name: Pictures as text
+        run: |
           echo "===PACK-BEGIN==="
           tar cf - -C /tmp/pack . | base64 -w 6000
           echo "===PACK-END==="

@@ -40,6 +40,7 @@ import { getPlanLabel } from '@/storage/subscriptionStorage';
 import { SHOW_SUBSCRIPTIONS } from '@/types/subscription';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useGel } from '@/theme/openAir/gel';
 import {
   FONTS,
   NUMERIC_TEXT_STYLE,
@@ -92,6 +93,7 @@ function renderAvatarIcon(
 
 export default function ProfileScreen({ isActive = true }: { isActive?: boolean } = {}) {
   const { palette, settings, toggleThemeMode } = useAppTheme();
+  const gel = useGel();
   const material = useMaterial();
   const ultra = hasOwnFinish(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
@@ -460,7 +462,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   >
                     {stat.label}
                   </Text>
-                  <View style={[styles.statDot, { backgroundColor: stat.dotColor }]} />
+                  <View style={[styles.statDot, gel.dot, { backgroundColor: stat.dotColor }]} />
                 </View>
 
                 <View style={styles.statValueRow}>
@@ -1044,7 +1046,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         <View
                           key={idx}
                           style={[
-                            styles.goalBlockCell,
+                            styles.goalBlockCell, gel.fill && styles.gelCell, filled && gel.fill,
                             {
                               backgroundColor: filled
                                 ? goalReached
@@ -1451,6 +1453,7 @@ const styles = StyleSheet.create({
     padding: 4,
     gap: 4,
   },
+  gelCell: { height: 12, borderRadius: 9999 },
   goalBlockCell: {
     flex: 1,
     height: 8,

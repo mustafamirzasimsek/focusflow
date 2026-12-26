@@ -1,4 +1,6 @@
-import { isUltraTheme, type ThemeMode } from '@/types/todo';
+import { daySky, skyLayer } from '@/theme/openAir/airSky';
+import { AIR_BODY } from '@/theme/openAir/airRecipes';
+import { hasOwnFinish, isOpenAir, type ThemeMode } from '@/types/todo';
 import { AMBIENCE_ALPHA, ambienceLayers, ultraRoom } from '@/theme/ambienceField';
 import { lightLayer, materialFor } from '@/theme/material';
 import { glassPalette } from '@/theme/surfaceRecipes';
@@ -12,11 +14,14 @@ import { FONTS, PALETTES } from '@/theme/tokens';
 
 type Props = { modes: readonly ThemeMode[]; mode: ThemeMode; glass: boolean; onMode: (mode: ThemeMode) => void; onGlass: (glass: boolean) => void };
 
+const NIGHT_SKY = 'linear-gradient(180deg, #0B2147 0%, #12507A 60%, #1C7C7E 100%)';
+
 export function ThemeStudio({ modes, mode, glass, onMode, onGlass }: Props) {
   const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const p = PALETTES[mode];
-  const ultra = isUltraTheme(mode);
+  const ultra = hasOwnFinish(mode);
+  const air = isOpenAir(mode);
   const index = Math.max(0, modes.indexOf(mode));
   const [direction, setDirection] = useState(1);
   const x = useSharedValue(0);
@@ -91,11 +96,11 @@ export function ThemeStudio({ modes, mode, glass, onMode, onGlass }: Props) {
     return () => node.removeEventListener('keydown', handle);
   }, [step]);
   const title = getThemeDisplay(mode, lang).label;
-  const finish = ultra ? 'ultra' : glass ? 'glass' : 'matte';
+  const finish = air ? 'air' : ultra ? 'ultra' : glass ? 'glass' : 'matte';
   const material = materialFor(p, finish);
-  const skin = finish === 'matte' ? p : glassPalette(p);
+  const skin = finish === 'matte' ? p : air ? glassPalette(p, AIR_BODY) : glassPalette(p);
   const tone = p.isDark ? 'dark' : 'light';
-  const room = finish === 'matte' ? null
+  const room = finish === 'matte' ? null : air ? lightLayer(p.isDark ? NIGHT_SKY : skyLayer(daySky(9), 100))
     : lightLayer(ultra ? ultraRoom(p.isDark ? 19 : 9, p.isDark) : ambienceLayers(p.ambient, p.isDark, AMBIENCE_ALPHA.glass[tone]));
   const arrow = (delta: -1 | 1) => <Pressable
     accessibilityRole="button"
@@ -151,7 +156,7 @@ export function ThemeStudio({ modes, mode, glass, onMode, onGlass }: Props) {
       </Pressable>)}
     </View>}
     <Text style={[styles.materialHint, { color: p.inkMuted }]}>
-      {ultra ? (p.isDark
+      {air ? t('Islak cam, gökyüzü ve su. Geri dönüş kapısı ayarlarda.', 'Wet glass, sky and water. The way back is in Settings.') : ultra ? (p.isDark
         ? t('Kesme kristal. Işığı günün saatine göre değişir.', 'Cut crystal. Its light follows the time of day.')
         : t('Gün ışığında kristal. Işığı saate göre değişir.', 'Crystal in daylight. Its light follows the hour.')) : glass ? t('Renkli cam, arkasında yumuşak ışık.', 'Tinted glass over a soft light.')
         : t('Kalıplanmış gövde, basılan tuşlar.', 'A moulded body with keys you press.')}

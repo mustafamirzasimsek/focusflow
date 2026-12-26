@@ -5,6 +5,7 @@ import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/mo
 import { ColorBlend } from '@/components/ui/ColorBlend';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useGel } from '@/theme/openAir/gel';
 import { FONTS, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -69,6 +70,7 @@ export function SelectChip({
   style, textStyle, disabled, onPressIn, onPressOut, ref, ...rest
 }: SelectChipProps) {
   const { palette } = useAppTheme();
+  const gel = useGel();
   const material = useMaterial();
   const { reducedMotion } = useMotionPreference();
   const on = useSharedValue(selected ? 1 : 0);
@@ -130,7 +132,7 @@ export function SelectChip({
     >
       {blendKey !== undefined && selected ? <ColorBlend blendKey={blendKey} color={soft} style={styles.blend} /> : null}
       {leading}
-      {dotColor ? <Animated.View style={[styles.dot, { backgroundColor: dotColor }, dot]} /> : null}
+      {dotColor ? <Animated.View style={[styles.dot, gel.dot, { backgroundColor: dotColor }, dot]} /> : null}
       {rolls ? <RollingLabel label={label} style={[styles.label, { fontFamily: FONTS.uiSemiBold }, textStyle, text]} />
         : <Animated.Text style={[styles.label, { fontFamily: FONTS.uiSemiBold }, textStyle, text]}>{label}</Animated.Text>}
       {trailing}

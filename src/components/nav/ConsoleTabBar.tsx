@@ -1,5 +1,6 @@
 import { OpticalTrial } from '@/theme/OpticalTrial';
-import { hasOwnFinish } from '@/types/todo';
+import { hasOwnFinish, isOpenAir } from '@/types/todo';
+import { AirObject, type AirObjectName } from '@/components/openAir/AirObject';
 import { useMaterial } from '@/theme/material';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
@@ -198,7 +199,8 @@ function ConsoleTabItem({
     };
   }, [focusProgress, give, iconScale, reducedMotion, routeName, signature]);
 
-  const crystalInk = Platform.OS === 'web' && crystal ? palette.ink : undefined;
+  const air = isOpenAir(palette.mode);
+  const crystalInk = air || (Platform.OS === 'web' && crystal) ? palette.ink : undefined;
   const iconColor = isFocused ? palette.brand.primary : crystalInk ?? palette.inkMuted;
 
   return (
@@ -222,12 +224,12 @@ function ConsoleTabItem({
             : withSpring(0, MOTION_SPRINGS.tactile)
         );
       }}
-      style={[styles.tabButton, compact && styles.compactButton, crystal && styles.crystalPill]}
+      style={[styles.tabButton, compact && styles.compactButton, (crystal || air) && styles.crystalPill]}
     >
       <Animated.View style={[styles.tabContent, compact && styles.compactContent, contentAnimatedStyle]}>
         <View ref={anchor} collapsable={false}>
         <Animated.View style={iconAnimatedStyle}>
-          {isPomodoro ? (
+          {air ? <AirObject name={routeName as AirObjectName} size={26} /> : isPomodoro ? (
             <TimerPixelIcon size={17} color={iconColor} />
           ) : isCountdown ? (
             <ChronoHourglassIcon size={17} primaryColor={iconColor} accentColor={iconColor} running={false} />
@@ -428,7 +430,7 @@ export function ConsoleTabBar({
       <Animated.View
         pointerEvents="none"
         testID="dock-selection-pill" {...ultraSurface(palette.mode, 'indicator')}
-        style={[styles.slidingPill, material.thumb, crystal && styles.crystalPill,
+        style={[styles.slidingPill, material.thumb, (crystal || isOpenAir(palette.mode)) && styles.crystalPill,
           { backgroundColor: palette.surfaceElevated, borderColor: palette.borderSubtle }, slidingPillStyle]}
       >
         <OpticalTrial kind="dock" tint={palette.isDark ? palette.surfaceElevated : '#fff5df'} dark={palette.isDark} />

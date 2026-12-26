@@ -8,6 +8,7 @@ import {
   type FocusHistoryMap,
 } from '@/storage/focusHistoryStorage';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useGel } from '@/theme/openAir/gel';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
@@ -21,6 +22,7 @@ const PREVIEW_BAR_HEIGHTS = [24, 48, 36, 62, 42, 76, 54] as const;
 
 export function FocusHistoryCard({ history, dailyGoalMinutes = 60 }: FocusHistoryCardProps) {
   const { palette, settings } = useAppTheme();
+  const gel = useGel();
   const { isPro, openPaywall } = useSubscription();
   const shadows = THEME_SHADOWS[palette.mode];
 
@@ -194,7 +196,7 @@ export function FocusHistoryCard({ history, dailyGoalMinutes = 60 }: FocusHistor
                         {barHeight > 0 ? (
                           <View
                             style={[
-                              styles.barFill,
+                              styles.barFill, gel.tube,
                               {
                                 height: barHeight,
                                 backgroundColor: fillColor,

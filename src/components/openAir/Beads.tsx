@@ -17,7 +17,7 @@ export const BEADS = {
   light: { core: '#FFFFFF', deep: '#C6F0FF', glow: '#FFFFFF' },
 } as const satisfies Record<string, BeadTone>;
 
-function beadLook(size: number, tone: BeadTone | null): ViewStyle {
+export function beadLook(size: number, tone: BeadTone | null): ViewStyle {
   const gloss = `radial-gradient(ellipse 62% 40% at 46% 22%, rgba(255, 255, 255, ${tone ? 0.92 : 0.98}) 0%, rgba(255, 255, 255, ${tone ? 0.5 : 0.7}) 48%, rgba(255, 255, 255, 0) 100%)`;
   return {
     width: size, height: size, borderRadius: size / 2,

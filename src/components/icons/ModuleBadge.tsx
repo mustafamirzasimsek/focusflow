@@ -80,6 +80,14 @@ const Instrument = memo(function Instrument({
 export const ModuleBadge = memo(function ModuleBadge({
   kind, palette, motionActive = true, accent, running,
 }: ModuleBadgeProps) {
+  if (isOpenAir(palette.mode)) {
+    return (
+      <View testID={`module-badge-${kind}`} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        pointerEvents="none" style={styles.frame}>
+        <AirObject name={AIR_NAMES[kind]} size={36} />
+      </View>
+    );
+  }
   return (
     <View
       testID={`module-badge-${kind}`}
@@ -100,6 +108,8 @@ export const ModuleBadge = memo(function ModuleBadge({
     </View>
   );
 });
+
+const AIR_NAMES = { tasks: 'index', focus: 'pomodoro', countdown: 'countdown', profile: 'profile' } as const;
 
 const styles = StyleSheet.create({
   frame: { width: 36, height: 36, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },

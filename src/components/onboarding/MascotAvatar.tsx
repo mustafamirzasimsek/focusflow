@@ -15,7 +15,7 @@ import type { MascotPose } from './useMascotMoments';
 
 const AnimatedG = Animated.createAnimatedComponent(G);
 
-const accent = { klasik: '#3B62C5', bios: '#A9BBFF', amber: '#E9AF5A', sage: '#557F69', lilac: '#8161B7', peach: '#C65D49', rose: '#BD668B', liquid: '#4486BB', 'ultra-liquid': '#A3E3FA', 'ultra-liquid-light': '#2E508E' } satisfies Record<ThemeMode, string>;
+const accent = { klasik: '#3B62C5', bios: '#A9BBFF', amber: '#E9AF5A', sage: '#557F69', lilac: '#8161B7', peach: '#C65D49', rose: '#BD668B', liquid: '#4486BB', 'ultra-liquid': '#A3E3FA', 'ultra-liquid-light': '#2E508E', 'open-air': '#1E9DE1', 'open-air-night': '#8CF5DE' } satisfies Record<ThemeMode, string>;
 
 function ThemeDetail({ mode }: { mode: ThemeMode }) {
   const c = accent[mode];
@@ -27,6 +27,8 @@ function ThemeDetail({ mode }: { mode: ThemeMode }) {
     case 'lilac': return <G><Path d="M-7 5A4 4 0 0 1-7-3A6 6 0 0 1 4-5A5 5 0 0 1 6 5Z" fill={c}/><Circle cx={3} cy={-2} r={1.2} fill="#F9EEFF"/></G>;
     case 'peach': return <G><Circle cy={1} r={7} fill={c}/><Path d="M0-5Q0-10 6-9M-3 0Q0 3-1 6" fill="none" stroke="#FFE0B9" strokeWidth={1.5} strokeLinecap="round"/></G>;
     case 'rose': return <G><Path d="M-1 0C-6-8-12-6-10 1C-10 7-4 5-1 2M1 0C6-8 12-6 10 1C10 7 4 5 1 2" fill="#ECA9C3" stroke={c} strokeWidth={1.5}/><Rect x={-3} y={-3} width={6} height={7} rx={2} fill={c}/><Circle cy={-1} r={0.9} fill="#FFF4F8"/></G>;
+    case 'open-air':
+    case 'open-air-night': return <G><Circle r={8} fill={c} opacity={0.32}/><Circle r={8} fill="none" stroke={c} strokeWidth={1.7}/><Path d="M-4.600-1.200A5 5 0 0 1-1-4.700" fill="none" stroke="#FFFFFF" strokeWidth={2.200} strokeLinecap="round"/><Circle cx={3} cy={3.200} r={1.100} fill="#FFFFFF"/></G>;
     case 'ultra-liquid-light':
     case 'ultra-liquid':
     case 'liquid': return <G><Polygon points="0,-9 9,0 0,9 -9,0" fill="#B9E5FF" stroke={c} strokeWidth={1.4}/><Path d="M0-6L-5 0 0 5" fill="none" stroke="#FFFFFF" strokeWidth={1.6} strokeLinecap="round"/><Path d="M0 5L5 0 1-2" fill="none" stroke={PALETTES[mode].ink} strokeWidth={1} opacity={0.38}/></G>;

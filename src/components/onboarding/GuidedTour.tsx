@@ -10,7 +10,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, PALETTES } from '@/theme/tokens';
-import { hasOwnFinish, isProThemeMode, THEME_MODES } from '@/types/todo';
+import { hasOwnFinish, isOpenAir, isProThemeMode, THEME_MODES } from '@/types/todo';
 import { MotionReveal } from '../ui/MotionReveal';
 import { MascotAvatar } from './MascotAvatar';
 import { useMascotName } from '@/context/MascotContext';
@@ -78,7 +78,8 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
   const theme = stage === -1;
   const short = height < 560;
   const small = height < 730;
-  const themeOptions = THEME_MODES.filter((mode) => isPro || !isProThemeMode(mode));
+  // Açık Hava'nın kapısı ayarlardadır; turda yalnız içerideyken görünür.
+  const themeOptions = THEME_MODES.filter((mode) => (isPro || !isProThemeMode(mode)) && (!isOpenAir(mode) || mode === settings.themeMode));
   const requestedTheme = chosen ?? settings.themeMode;
   const checked = themeOptions.includes(requestedTheme) ? requestedTheme : themeOptions[0];
   const glass = finishDraft ?? settings.liquidGlass;

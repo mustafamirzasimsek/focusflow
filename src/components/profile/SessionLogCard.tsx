@@ -14,6 +14,7 @@ import type { FocusSessionLogEntry } from '@/storage/sessionLogStorage';
 import { lightLayer } from '@/theme/material';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useGel } from '@/theme/openAir/gel';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { formatFocusMinutes, plannedMinutesOf, weeklySplit } from '@/utils/weeklySplit';
 
@@ -44,10 +45,11 @@ function SplitBar({ ratio, order, color, reducedMotion }: {
   const growthStyle = useAnimatedStyle(() => ({
     transform: [{ scaleX: reducedMotion ? 1 : currentRatio.get() / ratio }],
   }), [ratio, reducedMotion]);
+  const gel = useGel();
   return (
     <Animated.View
       testID="weekly-split-bar"
-      style={[styles.splitBar, BAR_LIGHT, { backgroundColor: color, width: `${ratio * 100}%` }, growthStyle]}
+      style={[styles.splitBar, gel.fill ? [gel.fill, styles.gelBar] : BAR_LIGHT, { backgroundColor: color, width: `${ratio * 100}%` }, growthStyle]}
     />
   );
 }
@@ -64,6 +66,7 @@ interface SessionLogCardProps {
  */
 export function SessionLogCard({ entries, history, todayKey }: SessionLogCardProps) {
   const { palette } = useAppTheme();
+  const gel = useGel();
   const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const rows = useMemo(() => weeklySplit(entries, history, todayKey), [entries, history, todayKey]);
@@ -108,7 +111,7 @@ export function SessionLogCard({ entries, history, todayKey }: SessionLogCardPro
                     {formatFocusMinutes(minutes, lang)}
                   </Text>
                 </View>
-                <View style={[styles.splitTrack, { backgroundColor: palette.surfaceSecondary }]}>
+                <View style={[styles.splitTrack, gel.fill && styles.gelBar, { backgroundColor: palette.surfaceSecondary }]}>
                   <SplitBar ratio={minutes / longest} order={order} reducedMotion={reducedMotion}
                     color={order === 0 ? palette.brand.primary : palette.brand.primaryMuted} />
                 </View>
@@ -146,7 +149,7 @@ export function SessionLogCard({ entries, history, todayKey }: SessionLogCardPro
                     style={styles.logRow}
                   >
                     <View
-                      style={[styles.modeDot, { backgroundColor: isStopwatch ? palette.success : palette.brand.primary }]}
+                      style={[styles.modeDot, gel.dot, { backgroundColor: isStopwatch ? palette.success : palette.brand.primary }]}
                     />
                     <Text
                       style={[
@@ -233,6 +236,7 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 2,
   },
+  gelBar: { height: 11, borderRadius: 9999 },
   recent: { gap: 6 },
   recentHeading: {
     fontSize: 12,

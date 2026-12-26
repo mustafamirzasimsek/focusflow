@@ -88,3 +88,5 @@ export const AIR_BODY = {
 
 /** Rakamların ve durum yazısının rengi: suyun ve camın üstünde gündüz de gece de lacivert. */
 export const GLOBE_INK = '#06284A';
+/** Kürenin üstünde soru sorulurken. */
+export const GLOBE_ASK = '#8C0F22';

@@ -50,6 +50,7 @@ import {
 import { useMaterial } from '@/theme/material';
 import { scrollEdge } from '@/theme/scrollEdge';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useGel } from '@/theme/openAir/gel';
 import {
   FONTS,
   MIN_TOUCH_TARGET,
@@ -452,6 +453,7 @@ export const TodoItemCard = memo(function TodoItemCard({
     };
   }, [palette.danger, palette.success, restingPriorityColor, settleDirection, translateX]);
   const material = useMaterial();
+  const gel = useGel();
   const raisedLinked = !settings.liquidGlass && isFocusLinked && !item.completed;
   // A virtualized web row is remounted by scrolling. Do not treat that as a new task.
   // Keep swipe and completion motion; those are driven by the user, not virtualization.
@@ -564,7 +566,7 @@ export const TodoItemCard = memo(function TodoItemCard({
               {/* Ölçülü 3px anlamsal öncelik kenar çizgisi */}
               <Animated.View
                 testID="task-priority-edge"
-                style={[styles.priorityEdge, { opacity: item.completed ? 0.55 : 0.9 }, priorityEdgeStyle]}
+                style={[styles.priorityEdge, gel.tube, gel.tube && styles.gelEdge, { opacity: item.completed ? 0.55 : 0.9 }, priorityEdgeStyle]}
               />
 
               <View style={styles.cardMainColumn}>
@@ -610,7 +612,7 @@ export const TodoItemCard = memo(function TodoItemCard({
 
                       <View pointerEvents="box-none" style={styles.microMeta}>
                         <View {...SEEN_ONLY} style={styles.metaCategory}>
-                          <View style={[styles.catDot, { backgroundColor: categoryColor }]} />
+                          <View style={[styles.catDot, gel.dot, { backgroundColor: categoryColor }]} />
                           <Text
                             style={[
                               styles.metaText,
@@ -719,8 +721,8 @@ export const TodoItemCard = memo(function TodoItemCard({
                         sink={0.1}
                         style={styles.actionHit}
                       >
-                        <View style={[styles.actionBtn, { backgroundColor: palette.surfaceSecondary, borderColor: palette.borderSubtle }]}>
-                          <PlayPixelIcon size={13} color={palette.inkMuted} />
+                        <View style={[styles.actionBtn, gel.dot && [styles.roundKey, material.key], { backgroundColor: palette.surfaceSecondary, borderColor: palette.borderSubtle }]}>
+                          <PlayPixelIcon size={gel.dot ? 17 : 13} color={gel.dot ? palette.brand.primary : palette.inkMuted} />
                         </View>
                       </TactilePressable>
                       </Animated.View>
@@ -998,6 +1000,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  roundKey: { width: 38, height: 38, borderRadius: 19 },
+  gelEdge: { width: 5 },
   deleteHit: {
     width: MIN_TOUCH_TARGET,
     minHeight: MIN_TOUCH_TARGET,

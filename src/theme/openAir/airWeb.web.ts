@@ -1,4 +1,5 @@
 import { Asset } from 'expo-asset';
+import { ART } from './art';
 
 const A = 'html[data-theme="open-air"]';
 const N = `${A}[data-air="night"]`;
@@ -103,3 +104,22 @@ ${A} #root :is(a[href], button, input, select, textarea, [tabindex], [role="butt
   ${A} [data-ultra-surface] { background-color: Canvas !important; background-image: none !important; border: 1px solid CanvasText !important; }
 }
 `;
+
+let warmed = '';
+/**
+ * Dünyanın resimleri ve yazısı, kapı ekrandayken arkada iner; basınca hiçbir şey sonradan belirmez. Veri tasarrufu
+ * açıksa beklenir.
+ */
+export function preloadOpenAir(dark: boolean): void {
+  const key = dark ? 'night' : 'day';
+  if (warmed === key) return;
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (connection?.saveData) return;
+  warmed = key;
+  for (const source of dark ? [ART.meadowNight, ART.aurora] : [ART.meadow, ART.cloudA, ART.cloudB]) {
+    const picture = new window.Image();
+    picture.src = Asset.fromModule(source as number).uri;
+    void picture.decode?.().catch(() => undefined);
+  }
+  for (const face of ['16px "Butino Air"', '700 16px "Butino Air"', '16px "Butino Air Bold"']) void document.fonts?.load(face).catch(() => undefined);
+}

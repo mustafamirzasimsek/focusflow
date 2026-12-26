@@ -31,6 +31,9 @@ import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useGel } from '@/theme/openAir/gel';
+import { bubbleLook } from '@/theme/openAir/Bubbles';
+import { isOpenAir } from '@/types/todo';
 import { FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING } from '@/theme/tokens';
 import { getGreetingTr, type MemoryStats } from '@/utils/todoHelpers';
 
@@ -46,6 +49,7 @@ interface ConsoleHeaderProps {
 }
 
 const COMPACT_SCROLL_DISTANCE = 56;
+const BUBBLE = 50;
 const GLINT_WIDTH = 72;
 /** Ortası parlak, iki ucu yumuşak; düz bir parça dolguda delik gibi dururdu. */
 const GLINT_LIGHT = lightLayer('linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.8) 50%, rgba(255, 255, 255, 0) 100%)');
@@ -75,6 +79,7 @@ function DayProgressFill({ ratio, color, motionActive }: {
     }
   }, [fill, glint, ratio, still]);
 
+  const gel = useGel();
   const fillStyle = useAnimatedStyle(() => ({ width: `${fill.get() * 100}%` }));
   const glintStyle = useAnimatedStyle(() => ({
     opacity: glint.get() >= 1 ? 0 : 0.85,
@@ -82,7 +87,7 @@ function DayProgressFill({ ratio, color, motionActive }: {
   }));
   return (
     <View style={styles.progressLane} onLayout={(event) => { track.set(event.nativeEvent.layout.width); }}>
-      <Animated.View style={[styles.progressFill, { backgroundColor: color }, fillStyle]} />
+      <Animated.View style={[styles.progressFill, gel.fill, { backgroundColor: color }, fillStyle]} />
       <Animated.View pointerEvents="none" style={[styles.progressGlint, GLINT_LIGHT, glintStyle]} />
     </View>
   );
@@ -131,6 +136,7 @@ export function ConsoleHeader({
 }: ConsoleHeaderProps) {
   const { palette, settings, toggleThemeMode } = useAppTheme();
   const material = useMaterial();
+  const air = isOpenAir(palette.mode);
   const mascotAnchor = useTourAnchor('mascot');
   const headerAnchor = useTourAnchor('list-header');
   const { lang, t } = useI18n();
@@ -288,19 +294,21 @@ export function ConsoleHeader({
                 onPress={openMascotPicker}
                 style={({ pressed }) => [
                   styles.mascotSlot,
-                  { backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
+                  air ? [styles.bubbleSlot, pressed && styles.bubblePressed] : { backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
                     borderColor: palette.borderSubtle },
                 ]}
               >
                 <MascotHop done={stats.completedCount} all={allCompleted} still={!isActive || reducedMotion}>
                   <MascotAvatar id={mascotId} size={40} pose={mascotPose} />
                 </MascotHop>
+                {/* Açık Hava'da maskot bir sabun baloncuğunun içindedir. */}
+                {air && <View pointerEvents="none" aria-hidden style={[styles.bubble, bubbleLook(BUBBLE)]} />}
               </Pressable>
               {/* Dar sütunda ad düğmelerin altına girmez; maskot yeter. */}
               {narrow && width < 740 ? null : <View style={styles.brandTextWrap}>
                 <View style={styles.brandTitleRow}>
-                  <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
-                    BUTINO
+                  <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }, air && styles.airTitle]}>
+                    {air ? 'Butino' : 'BUTINO'}
                   </Text>
                   {narrow ? null : <View style={[styles.syncLed, { backgroundColor: ledColor }]} />}
                 </View>
@@ -418,7 +426,7 @@ export function ConsoleHeader({
                 now: stats.completedCount,
               }}
               style={[
-                styles.progressTrack,
+                styles.progressTrack, air && [styles.airTrack, material.well],
                 {
                   backgroundColor: palette.bgSecondary,
                   borderColor: palette.borderSubtle,
@@ -426,7 +434,7 @@ export function ConsoleHeader({
               ]}
             >
               <DayProgressFill ratio={completionRatio} motionActive={isActive}
-                color={allCompleted ? palette.success : palette.brand.primary} />
+                color={air ? '#5DBB2A' : allCompleted ? palette.success : palette.brand.primary} />
             </View>
 
             <View style={styles.ratioWrap}>
@@ -502,6 +510,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  airTitle: { letterSpacing: -0.1, lineHeight: 26 },
+  airTrack: { height: 14, borderRadius: 9999 },
+  bubbleSlot: { width: 50, height: 50, borderRadius: 25, borderColor: 'transparent' },
+  bubblePressed: { transform: [{ scale: 0.94 }] },
+  bubble: { position: 'absolute', left: -1, top: -1 },
   mascotSlot: { width: 44, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   brandTextWrap: {
     minWidth: 0,

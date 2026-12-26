@@ -28,7 +28,8 @@ import {
   RADIUS,
 } from '@/theme/tokens';
 import { useMotionPreference } from '@/theme/motion';
-import { isUltraTheme } from '@/types/todo';
+import { GLOBE_ASK, GLOBE_INK } from '@/theme/openAir/airRecipes';
+import { hasOwnFinish, isOpenAir } from '@/types/todo';
 import { DIAL_TEXT_MAX_SCALE } from '@/utils/dialSteps';
 import { moveEase, REWIND_MS } from '@/utils/dialTurn';
 import { feel } from '@/utils/feel';
@@ -57,6 +58,11 @@ export interface StopwatchPanelProps {
   /** Pomodoro'dan geçerken kadranın gövdesi kayar, çevresi sonra belirir. */
   heroStyle?: React.ComponentProps<typeof Animated.View>['style'];
   aroundStyle?: React.ComponentProps<typeof Animated.View>['style'];
+}
+
+/** Kadranın gövdesi. Açık Hava'da gövde yoktur; küre doğrudan gökyüzünde durur. */
+function DialCase({ bare, innerStyle, children, ...box }: React.ComponentProps<typeof BevelBox> & { bare: boolean }) {
+  return bare ? <View style={innerStyle}>{children}</View> : <BevelBox innerStyle={innerStyle} {...box}>{children}</BevelBox>;
 }
 
 const STOPWATCH_KEY = '@butino/stopwatch_v1';
@@ -116,6 +122,7 @@ export function StopwatchPanel({
 }: StopwatchPanelProps) {
   const { palette, settings } = useAppTheme();
   const material = useMaterial();
+  const air = isOpenAir(palette.mode);
   const { t } = useI18n();
   const { isPro, openPaywall } = useSubscription();
 
@@ -255,7 +262,7 @@ export function StopwatchPanel({
     setRewindingFrom(null);
     const now = Date.now();
     const begun = stopwatchElapsedMs(watchRef.current, now) > 0;
-    feel(isRunning ? 'pause' : begun ? 'resume' : isUltraTheme(settings.themeMode) ? 'startGlass' : 'start', settings);
+    feel(isRunning ? 'pause' : begun ? 'resume' : hasOwnFinish(settings.themeMode) ? 'startGlass' : 'start', settings);
     change((isRunning ? pauseStopwatch : startStopwatch)(watchRef.current, now), now);
   }, [armReset, change, isRunning, settings]);
 
@@ -408,27 +415,31 @@ export function StopwatchPanel({
     : held
     ? t('Duraklatıldı', 'Paused')
     : t('Hazır', 'Ready');
-  const statusColor = resetConfirming ? palette.text.danger
+  const statusColor = air ? (resetConfirming ? GLOBE_ASK : GLOBE_INK) : resetConfirming ? palette.text.danger
     : isRunning ? palette.text.primary : palette.display.ink;
 
   return (
     <View style={styles.root}>
       {/* Ana Kronometre Kasası */}
       <Animated.View style={heroStyle}>
-      <BevelBox
+      <DialCase
+        bare={air}
         variant="raised"
         backgroundColor={palette.surface}
-        innerStyle={styles.instrumentInner}
+        innerStyle={air ? styles.airInstrument : styles.instrumentInner}
       >
-        <BevelBox
+        <DialCase
+          bare={air}
           variant="inset"
           backgroundColor={palette.display.face}
-          innerStyle={styles.dialWell}
+          innerStyle={air ? styles.airWell : styles.dialWell}
         >
-          {settings.crtEnabled && <ScreenTexture display={palette.display} radius={RADIUS.md} />}
+          {settings.crtEnabled && !air && <ScreenTexture display={palette.display} radius={RADIUS.md} />}
           <View ref={dialRef} collapsable={false} style={styles.dialContainer}>
             <FocusDial
-              size={216}
+              size={air ? 254 : 216}
+              fills
+              live={displayActive}
               progressRatio={sweepRatio}
               running={isRunning}
               held={held}
@@ -436,7 +447,7 @@ export function StopwatchPanel({
             />
             <View pointerEvents="none" style={styles.dialOverlay}>
               <HeldInk held={held}>
-                {settings.crtEnabled && palette.display.texture === 'ghost' ? (
+                {settings.crtEnabled && !air && palette.display.texture === 'ghost' ? (
                   <Text maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE} aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={[
                     styles.clockText, isLongFormat && styles.clockTextLong, NUMERIC_TEXT_STYLE, styles.ghostClock,
                     { color: palette.display.ink, fontFamily: FONTS.numericBold },
@@ -453,19 +464,20 @@ export function StopwatchPanel({
                     NUMERIC_TEXT_STYLE,
                     material.digits,
                     {
-                      color: palette.display.ink,
+                      color: air ? GLOBE_INK : palette.display.ink,
                       fontFamily: FONTS.numericBold,
                     },
+                    air && (isLongFormat ? styles.airClockLong : styles.airClock),
                   ]}
                 >
                   {formattedClock}
                 </Text>
               </HeldInk>
-              <RollLabel height={15} maxScale={DIAL_TEXT_MAX_SCALE} style={{ minWidth: 134 }} text={statusText}
-                textStyle={[styles.dialStatus, { color: statusColor, fontFamily: FONTS.monoSemiBold }]} />
+              <RollLabel height={air ? 19 : 15} maxScale={DIAL_TEXT_MAX_SCALE} style={{ minWidth: 134 }} text={statusText}
+                textStyle={[air ? styles.airStatus : styles.dialStatus, { color: statusColor, fontFamily: FONTS.monoSemiBold }]} />
             </View>
           </View>
-        </BevelBox>
+        </DialCase>
 
         {/* Kontroller: Tur/Sıfırla + Başlat/Duraklat */}
         <Animated.View style={[styles.controlsRow, aroundStyle]}>
@@ -538,7 +550,7 @@ export function StopwatchPanel({
             </Text>
           </BevelButton>
         </Collapsible>
-      </BevelBox>
+      </DialCase>
       </Animated.View>
 
       {/* Görev Bağlantı Kartı */}
@@ -701,6 +713,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 16,
   },
+  airInstrument: { gap: 14 },
+  airWell: { alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
+  airClock: { fontSize: 38, letterSpacing: -0.4 },
+  airClockLong: { fontSize: 30, letterSpacing: -0.4 },
+  airStatus: { fontSize: 13.5, letterSpacing: 0 },
   dialContainer: {
     alignItems: 'center',
     justifyContent: 'center',
