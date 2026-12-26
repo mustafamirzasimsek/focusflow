@@ -27,8 +27,8 @@ const HOST = '[data-testid="todo-list"]';
 /** Tamamlanan görev yerinden ayrılmadan önce damgası görünsün. */
 export const COMPLETE_HOLD_MS = 270;
 const MAX_STAGGERED_ROWS = 8;
-const FILTER_TRAVEL = 150;
-const FILTER_RISE = 34;
+/** Geri alınan satır, alttakiler ona yer açınca girer. */
+const GAP_MS = 80;
 const WAVE_ROWS = 10;
 const WAVE_MS = 460;
 const RETURN = springCss(MOTION_SPRINGS.cardHome);
@@ -84,17 +84,11 @@ export class ListMotion extends React.Component<ListMotionProps> {
     const wasDone = new Map(previous.items.map((item) => [item.id, item.completed]));
     const filtered = snapshot.ghosts.length > 1;
     const toggled = this.props.items.some((item) => wasDone.has(item.id) && wasDone.get(item.id) !== item.completed);
-    const delay = toggled ? COMPLETE_HOLD_MS : filtered ? 20 : 0;
+    const delay = toggled ? COMPLETE_HOLD_MS : 0;
 
     for (const { id, fromY } of plan.moved) {
       const row = rows.get(id);
       row?.getAnimations?.().forEach((animation) => animation.cancel());
-      // Süzgeçte listenin altından gelen satır bütün yolu kat etmez; yoksa ekran bir an boş kalır.
-      if (filtered && Math.abs(fromY) > FILTER_TRAVEL) {
-        row?.animate?.([{ opacity: 0, transform: `translateY(${Math.sign(fromY) * FILTER_RISE}px)` }, { opacity: 1, transform: 'none' }],
-          { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
-        continue;
-      }
       row?.animate?.([{ transform: `translateY(${fromY}px)` }, { transform: 'none' }],
         { duration: MOTION_DURATIONS.reorder, delay, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
     }
@@ -108,7 +102,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
       row?.animate?.([
         { opacity: 0, transform: 'translateY(-10px) scale(0.975)' },
         { opacity: 1, transform: 'none' },
-      ], { duration: MOTION_DURATIONS.reveal, delay: 40 + delay + order * 26, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
+      ], { duration: MOTION_DURATIONS.reveal, delay: (filtered ? MOTION_DURATIONS.instant : 40) + delay + order * 26, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
     });
     this.fadeOut(snapshot.ghosts, filtered ? MOTION_DURATIONS.instant : 120);
   }
@@ -134,10 +128,10 @@ export class ListMotion extends React.Component<ListMotionProps> {
     if (arrival.from === 'left') {
       const frames = [{ transform: 'translateX(-104%)' }, { transform: 'none' }];
       try {
-        row.animate?.(frames, { duration: RETURN.duration, easing: RETURN.easing, fill: 'backwards' });
+        row.animate?.(frames, { duration: RETURN.duration, delay: GAP_MS, easing: RETURN.easing, fill: 'backwards' });
       } catch {
         // `linear()` eğrisini bilmeyen tarayıcı.
-        row.animate?.(frames, { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
+        row.animate?.(frames, { duration: MOTION_DURATIONS.reorder, delay: GAP_MS, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
       }
       return;
     }
@@ -159,7 +153,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
     if (flight && cell) flight.onfinish = flight.oncancel = () => { cell.style.zIndex = ''; };
   }
 
-  /** Süzgeç değişiminde birçok satır birden gider; yazılar üst üste binmesin diye daha hızlı çekilir. */
+  /** Süzgeç değişiminde birçok satır birden gider; kalan satırlar üstünden geçerken onlar hızla söner. */
   private fadeOut(ghosts: Snapshot['ghosts'], duration: number) {
     const content = document.querySelector(HOST)?.firstElementChild;
     if (!(content instanceof HTMLElement)) return;
@@ -168,10 +162,10 @@ export class ListMotion extends React.Component<ListMotionProps> {
       node.dataset.todoGhost = '';
       node.setAttribute('aria-hidden', 'true');
       node.inert = true;
-      Object.assign(node.style, { position: 'absolute', top: `${top}px`, left: '0', right: '0', pointerEvents: 'none' });
+      Object.assign(node.style, { position: 'absolute', top: `${top}px`, left: '0', right: '0', pointerEvents: 'none', zIndex: '-1' });
       content.appendChild(node);
       const fade = node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }],
-        { duration, easing: MOTION_CURVES_CSS.move, fill: 'forwards' });
+        { duration, easing: MOTION_CURVES_CSS.enter, fill: 'forwards' });
       fade.onfinish = fade.oncancel = () => node.remove();
     }
   }
