@@ -177,19 +177,6 @@ jobs:
           EXPO_NO_DOTENV: '1'
           EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
         run: npx expo export --platform web
-      - run: node scripts/visual/capture.mjs dist /tmp/shots
-        env:
-          SCENES: ${{ contains(github.event.head_commit.message, '[looks]') && './looks.mjs' || './scenes.mjs' }}
-        timeout-minutes: 14
-      - name: Encode clips
-        run: |
-          sudo apt-get install -y -q ffmpeg webp > /tmp/apt.txt 2>&1 || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg webp) > /tmp/apt.txt 2>&1
-          bash scripts/visual/pack.sh /tmp/shots /tmp/pack
-      - name: Pictures as text
-        run: |
-          echo "===PACK-BEGIN==="
-          tar cf - -C /tmp/pack . | base64 -w 6000
-          echo "===PACK-END==="
       - name: Web build as text
         if: matrix.ref == '' && contains(github.event.head_commit.message, '[build]')
         run: |
