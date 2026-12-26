@@ -4,7 +4,7 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.0] - 2026-12-25
+## [2.1.0] - 2026-12-26
 
 ### Türkçe
 
@@ -27,7 +27,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Başlık pencereye gider:** Görevi düzenlerken başlığı satırından kalkıp yazı alanına oturur, vazgeçince geri döner (web).
 - **Listenin kenarları:** Kayan satırlar başlığın altına batar ve alttan doğar (bunu destekleyen tarayıcılarda).
 - **Haftana dokun:** Profil’deki günlük çubukların üstünde parmağını gezdirince o günün süresi yukarıda döner.
-- **Küçük cevaplar:** Görev bitince maskot hoplar, son görev de bitince liste bir kez sırayla göçer. Geri Al’ın altında kalan süre görünür. Alttaki geri sayımı seçince büyük kartın rakamları ona döner.
+- **Küçük cevaplar:** Görev bitince maskot hoplar, son görev de bitince liste bir kez sırayla göçer. Geri Al’ın altında kalan süre görünür.
+- **Yerinden kalkan yazılar:** Alttaki geri sayımı seçince adı büyük karta uçar, rakamlar ona döner. Süzgeç değişince kalan görevler yeni yerlerine yürür. Pomodoro ile Kronometre arasında eski sayaç birden kaybolmaz, söner.
+- **Uzak sekmeler:** Liste ile Profil arasında geçerken aradaki ekranlar önünden akmaz, yalnız gideceğin ekran kayar. Ayarlar, bastığın dişlinin köşesinden büyür.
 - **Görev listesi:** Tamamlanan görevin kutusu damgalanır, yazısı çizilir, görev yeni yerine iner. Yeni görev yazıldığı pencereden çıkıp yerine konur, silinen görev kayarak gider, geri alınan aynı yoldan döner. Web’de satırlar artık yerinden sıçramaz.
 - **Açılır bölümler:** Alt adımlar, kategoriler, arama, görev ayrıntıları, takvim, son oturumlar ve ses denemeleri yumuşak açılır ve kapanır.
 - **Dönen sayaçlar:** Görev sayıları ve geri sayım basamakları mekanik sayaç gibi döner; yalnızca değişen basamak hareket eder.
@@ -72,7 +74,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The title travels to the window:** When you edit a task its title lifts off the row and settles in the text field, and returns if you cancel (web).
 - **List edges:** Scrolling rows sink under the header and rise from below (in browsers that support it).
 - **Touch your week:** Run a finger over the daily bars in Profile and that day’s time rolls into place above.
-- **Small answers:** The mascot hops when a task is done, and the list presses in once, row by row, after the last one. A line under Undo shows the time left. Choosing a countdown below rolls the big card’s digits over to it.
+- **Small answers:** The mascot hops when a task is done, and the list presses in once, row by row, after the last one. A line under Undo shows the time left.
+- **Words that move, not blink:** Choosing a countdown below sends its name up to the big card and rolls the digits over to it. When a filter changes, the tasks that stay walk to their new places. Between Pomodoro and Stopwatch the old timer fades instead of vanishing.
+- **Far tabs:** Between List and Profile the screens in between no longer rush past; only the one you chose slides in. Settings grow from the corner of the gear you pressed.
 - **Task list:** Completing a task stamps its box, strikes its title and lowers it into its new place. A new task leaves the window it was written in and is set down, a deleted one slides away and an undone one returns the same way. Rows no longer jump on the web.
 - **Expanding sections:** Subtasks, categories, search, task details, calendar, recent sessions and sound previews open and close smoothly.
 - **Rolling counters:** Task counts and countdown digits roll like a mechanical counter; only the digit that changes moves.
