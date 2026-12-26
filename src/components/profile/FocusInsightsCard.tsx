@@ -217,10 +217,12 @@ export function FocusInsightsCard({
             <View style={[styles.summaryRow, { borderBottomColor: palette.divider }]}>
               <View style={styles.summaryCopy}>
                 <View accessibilityRole="header">
-                <RollLabel height={16} align="flex-start" style={styles.weeklyLabel} text={picked ? dayName(picked) : t('7 günlük odak', '7-day focus')}
+                <RollLabel quick={picked !== null} height={16} align="flex-start" style={styles.weeklyLabel} text={picked ? dayName(picked) : t('7 günlük odak', '7-day focus')}
                   textStyle={[styles.weeklyUnit, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]} />
                 </View>
-                <RollingText testID="weekly-focus-duration" height={28} still={!isActive} value={durationOf(picked ? picked.minutes : weeklyMinutes)}
+                {/* Gün seçiliyken çubuğun üstündeki dakika okunur; saat hanesi açılıp kapanmaz. */}
+                <RollingText testID="weekly-focus-duration" height={28} still={!isActive} quick={picked !== null} cells={12}
+                  value={picked ? `${picked.minutes} ${t('dk', 'min')}` : durationOf(weeklyMinutes)}
                   textStyle={[styles.weeklyValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numericBold }]} />
               </View>
               <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{dateRange}</Text>

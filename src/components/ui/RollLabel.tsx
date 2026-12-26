@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { MOTION_CURVES, useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 
 const ROOM = 400;
 
@@ -9,11 +9,13 @@ const ROOM = 400;
  * Yerinde değişen kısa yazı: eskisi yukarı çıkar, yenisi alttan gelir. `fit` verilirse kutu yeni yazının
  * genişliğine birlikte kayar; yanındaki simge sıçramaz.
  */
-export function RollLabel({ text, textStyle, height, fit = false, align = 'center', style }: {
+export function RollLabel({ text, textStyle, height, fit = false, quick = false, align = 'center', style }: {
   text: string;
   textStyle?: StyleProp<TextStyle>;
   height: number;
   fit?: boolean;
+  /** Parmağın altında değişen yazı: beklemeden döner. */
+  quick?: boolean;
   align?: 'center' | 'flex-start';
   style?: StyleProp<ViewStyle>;
 }) {
@@ -25,8 +27,8 @@ export function RollLabel({ text, textStyle, height, fit = false, align = 'cente
   const { previous, turn } = state;
   const settled = useSharedValue(turn);
   useEffect(() => {
-    settled.set(reducedMotion ? turn : withTiming(turn, { duration: 300, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never }));
-  }, [reducedMotion, settled, turn]);
+    settled.set(reducedMotion ? turn : withTiming(turn, { duration: quick ? MOTION_DURATIONS.fast : 300, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never }));
+  }, [quick, reducedMotion, settled, turn]);
 
   const width = useSharedValue(0);
   const [measured, setMeasured] = useState(false);
