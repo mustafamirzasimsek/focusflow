@@ -251,7 +251,7 @@ export default function TabsLayout() {
   const touchOffset = useSharedValue(0);
   const pending = useSharedValue<{ target: number; superseded: number[] } | null>(null);
   const leap = useSharedValue<TabLeap | null>(null);
-  const leapSerial = useRef(0);
+  const leapCount = useSharedValue(0);
 
   const animateToIndex = useCallback((target: number) => {
     const from = pagerProgress.get();
@@ -267,7 +267,8 @@ export default function TabsLayout() {
     const ends = running && (target === running.from || target === running.to) ? running
       : !running && Math.abs(from - start) < 0.02 && Math.abs(target - start) > 1 ? { from: start, to: target } : null;
     if (ends) {
-      const key = ++leapSerial.current;
+      const key = leapCount.get() + 1;
+      leapCount.set(key);
       leap.set({ from: ends.from, to: ends.to, key });
       pagerProgress.set(withTiming(target, {
         duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
@@ -287,7 +288,7 @@ export default function TabsLayout() {
     } else {
       pagerProgress.set(withSpring(target, { ...MOTION_SPRINGS.snappy, reduceMotion: ReduceMotion.Never }));
     }
-  }, [activeIndexSV, leap, pagerProgress, reducedMotion]);
+  }, [activeIndexSV, leap, leapCount, pagerProgress, reducedMotion]);
 
   useEffect(() => {
     const latest = pending.get();
