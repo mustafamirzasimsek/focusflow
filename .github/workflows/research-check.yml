@@ -137,11 +137,11 @@ jobs:
           - { set: scenes2, part: 'flight|complete|undo|add-|capture|shield|turn-while' }
           - { set: scenes2, part: 'loud-monkey' }
           - { set: scenes3, part: '^keep-|^extra-' }
-          - { set: scenes3, part: '^note-|^streak-|^game-|^tip-|^split-' }
+          - { set: scenes3, part: '^note-|^streak-|^game-|^tip-|^split-|^week-' }
           - { set: scenes3, part: '^boot-|^set-|^restore-|^web-shell-' }
           - { set: scenes3, part: '^first-|^story-|^tour-|^windows-|^touch-' }
           - { set: scenes3, part: '^look-|^en-' }
-          - { set: scenes3, part: '^boot-list|^first-390|^first-look|^story-|^tour-|^look-klasik|^look-ultra-dark|^extra-add|^set-touch|^keep-skip', guest: page }
+          - { set: scenes3, part: '^boot-list|^first-look|^look-klasik|^look-ultra-dark|^set-touch', guest: page }
     steps:
       - uses: actions/checkout@v4
         with:

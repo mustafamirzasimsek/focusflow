@@ -174,7 +174,7 @@ export default function PomodoroScreen({
   const ultra = isUltraTheme(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
   const seeThrough = settings.liquidGlass || ultra;
-  const { height: liveHeight, width: windowWidth } = useWindowDimensions();
+  const { height: liveHeight, width: windowWidth, fontScale } = useWindowDimensions();
   const material = useMaterial();
   const { display } = palette;
   const matte = !settings.liquidGlass && !ultra;
@@ -698,7 +698,8 @@ export default function PomodoroScreen({
     <View style={styles.instrumentTopBar}>
       <View style={styles.brandRow}>
         <ModuleBadge kind="focus" palette={palette} accent={phaseAccent} running={isRunning} />
-        <View style={styles.titleBlock}>
+        {/* Çok dar ekranda ad iki satıra bölünmez; simge ve altta yanan sekme yeter. */}
+        {windowWidth / fontScale < 300 ? null : <View style={styles.titleBlock}>
           <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
             BUTINO
           </Text>
@@ -713,7 +714,7 @@ export default function PomodoroScreen({
               ? t('KRONOMETRE', 'STOPWATCH')
               : t('ODAK ZAMANLAYICI', 'FOCUS TIMER')}
           </Text>
-        </View>
+        </View>}
       </View>
 
       <View style={styles.headerActions}>
