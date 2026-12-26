@@ -34,7 +34,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
 import { bubbleLook } from '@/theme/openAir/Bubbles';
 import { isOpenAir } from '@/types/todo';
-import { FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING, tracking } from '@/theme/tokens';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { getGreetingTr, type MemoryStats } from '@/utils/todoHelpers';
 
 interface ConsoleHeaderProps {
@@ -285,7 +285,7 @@ export function ConsoleHeader({
       <Animated.View ref={headerAnchor} collapsable={false} {...ultraSurface(palette.mode, 'card')} testID={settings.liquidGlass ? 'crystal-task-header' : undefined} style={[styles.panel, material.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
         <Animated.View style={[styles.inner, innerAnimStyle]}>
           <View style={[styles.topRow, stackedHeader && styles.topRowStacked]}>
-            <Animated.View style={[styles.brandRow, stackedHeader && styles.brandRowStacked, brandAnimStyle]}>
+            <Animated.View style={[styles.brandRow, !stackedHeader && styles.brandRowBeside, brandAnimStyle]}>
               <Pressable
                 ref={mascotAnchor}
                 testID={`list-mascot-${mascotId}-${settings.themeMode}`}
@@ -503,10 +503,10 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   topRowStacked: { flexDirection: 'column', alignItems: 'stretch' },
-  brandRowStacked: { flex: 0 },
+  // Üst üste dizilince kendi boyunda kalır; `flex: 0` web'de satırı sıfıra indirip adı kartın dışına iterdi.
+  brandRowBeside: { flex: 1 },
   brandRow: {
     minWidth: 0,
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -586,13 +586,13 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 7,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     overflow: 'hidden',
   },
   progressLane: { flex: 1, overflow: 'hidden' },
   progressFill: {
     height: '100%',
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   progressGlint: { position: 'absolute', top: 0, bottom: 0, left: 0, width: GLINT_WIDTH },
   ratioWrap: {

@@ -199,5 +199,5 @@ export function glassPalette<P extends { isDark: boolean } & Record<GlassKey, st
 export const SURFACE_CSS = `
   html[data-butino-finish="glass"] { --butino-r-sm: 9px; --butino-r-md: 15px; --butino-r-lg: 22px; }
   html[data-butino-finish="ultra"] { --butino-r-sm: 10px; --butino-r-md: 17px; --butino-r-lg: 26px; }
-  html[data-butino-finish="air"] { --butino-r-sm: 13px; --butino-r-md: 22px; --butino-r-lg: 26px; }
+  html[data-butino-finish="air"] { --butino-r-sm: 13px; --butino-r-md: 22px; --butino-r-lg: 26px; --butino-air-key: 9999px; --butino-air-box: 18px; }
 `;

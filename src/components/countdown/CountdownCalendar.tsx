@@ -7,7 +7,7 @@ import { TactilePressable } from '@/components/ui/TactilePressable';
 import { useI18n } from '@/i18n/useI18n';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE } from '@/theme/tokens';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { calendarMonth, dateShortcut, type ClockFields } from '@/utils/countdown';
 
@@ -203,27 +203,27 @@ export function CountdownCalendar({ selected, onSelect, disabled, summaryRef, in
 const styles = StyleSheet.create({
   stack: {},
   boardGap: { paddingTop: 7 },
-  summary: { minHeight: 46, borderWidth: 1, borderRadius: 9, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, gap: 5 },
+  summary: { minHeight: 46, borderWidth: 1, borderRadius: airRadius('box', 9), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, gap: 5 },
   summaryText: { flex: 1, fontSize: 14, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
   toggle: { fontSize: 13, textAlign: 'right', fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
-  board: { borderWidth: 1, borderRadius: 10, padding: 4 },
+  board: { borderWidth: 1, borderRadius: airRadius('box', 10), padding: 4 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 },
   headerLarge: { alignItems: 'flex-start' },
   headingButtonsLarge: { flexDirection: 'column' },
   dateList: { gap: 4, paddingVertical: 4 },
   listDay: { flex: 0, alignItems: 'flex-start', paddingHorizontal: 10, paddingVertical: 6 },
   headingButtons: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'stretch', gap: 2 },
-  selector: { borderRadius: 7, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center', flexShrink: 1 },
+  selector: { borderRadius: airRadius('key', 7), minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center', flexShrink: 1 },
   selectorText: { fontSize: 14, fontFamily: FONTS.uiSemiBold, fontWeight: '700' },
-  arrow: { width: 44, height: 44, borderWidth: 1, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 44, height: 44, borderWidth: 1, borderRadius: airRadius('key', 7), alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontSize: 25, lineHeight: 29 },
   row: { flexDirection: 'row', alignItems: 'center' },
   week: { flex: 1, textAlign: 'center', paddingVertical: 7, fontFamily: FONTS.monoSemiBold, fontSize: 12 },
-  day: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  day: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: airRadius('key', 7), alignItems: 'center', justifyContent: 'center' },
   dayText: { fontSize: 14, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
   range: { textAlign: 'center', fontSize: 12, paddingVertical: 7, fontFamily: FONTS.mono },
-  option: { flex: 1, minHeight: 44, margin: 3, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  option: { flex: 1, minHeight: 44, margin: 3, borderRadius: airRadius('key', 7), alignItems: 'center', justifyContent: 'center' },
   shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, justifyContent: 'flex-end', borderTopWidth: 1, marginTop: 4 },
-  shortcut: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 7 },
+  shortcut: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderRadius: airRadius('key', 7) },
   link: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 14 },
 });

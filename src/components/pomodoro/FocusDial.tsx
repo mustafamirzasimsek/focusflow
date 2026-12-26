@@ -74,7 +74,8 @@ const Slice = React.memo(function Slice({ index, values, size, color, dark, cut,
     if (role === 'only') return { opacity: light };
     const share = repainted(index, paint.get());
     return { opacity: light * (role === 'coming' ? share : 1 - share) };
-  }, [index, role]);
+    // Tema değişince dilim yerinde kalır ama başka bir ışığı izler: değerler bağımlılıktır.
+  }, [comet, hour, index, level, lit, melt, paint, role, wave, wound]);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, glow]} testID="precision-dial-slice">
       {bead ? <LitBead size={size} index={index} tone={BEADS[bead]} />

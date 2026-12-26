@@ -12,7 +12,11 @@ interface Gel {
   tube: ViewStyle | null;
   /** Yazı için koyu seçilen rengin boncuk ve dolgu hali. */
   tint: (color: string) => string;
+  /** Seçili çip ve ana tuş: seçilen rengin parlak yüzü ve üstündeki yazı. */
+  candy: (color: string) => Candy | null;
 }
+
+interface Candy { face: string; ink: string }
 
 /** Gündüz paletinin yazı renkleri koyudur; şeker gibi parlayan parçalar aynı ailenin canlı tonunu alır. */
 const DAY = PALETTES['open-air'];
@@ -21,9 +25,15 @@ const VIVID: Record<string, string> = {
   [DAY.warning]: '#FF9F1A', [DAY.violet]: '#9668F0', [DAY.inkSubtle]: '#78AFD6', [DAY.inkMuted]: '#78AFD6',
 };
 
-const PLAIN: Gel = { dot: null, fill: null, tube: null, tint: (color) => color };
+/** Mavi jelin yazısı beyazdır; öbür tatlar açık renktir ve lacivert yazı taşır. */
+const CANDY: Record<string, string> = {
+  [DAY.success]: '#A9E45F', [DAY.danger]: '#FFA0AD', [DAY.warning]: '#FFCB62', [DAY.violet]: '#CDBBFC',
+};
+
+const PLAIN: Gel = { dot: null, fill: null, tube: null, tint: (color) => color, candy: () => null };
 const GEL: Gel = {
   tint: (color) => VIVID[color] ?? color,
+  candy: (color) => color in CANDY ? { face: CANDY[color], ink: DAY.ink } : null,
   dot: {
     width: 10, height: 10, borderRadius: 5,
     ...lightLayer('radial-gradient(ellipse 66% 44% at 46% 24%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 100%), '

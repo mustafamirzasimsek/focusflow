@@ -19,7 +19,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { airRadius, FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { openPrivacyNotice, openWebPasswordReset } from '@/utils/legalLinks';
@@ -533,7 +533,7 @@ const styles = StyleSheet.create({
     left: 0,
     width: '50%',
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     overflow: 'hidden',
   },
   activeAccentLine: {

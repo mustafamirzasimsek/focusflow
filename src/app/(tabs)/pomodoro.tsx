@@ -74,6 +74,7 @@ import { useMaterial } from '@/theme/material';
 import { darken } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
+import { SOFT_FOOT } from '@/theme/openAir/softFoot';
 import {
   FONTS,
   NUMERIC_TEXT_STYLE,
@@ -524,6 +525,10 @@ export default function PomodoroScreen({
       ? palette.successSoft
       : palette.violetSoft;
 
+  // Açık Hava'da molanın ana tuşu ve çipi şeker rengindedir; yazısı laciverte döner.
+  const phaseCandy = gel.candy(phaseAccent);
+  const phaseFace = phaseCandy?.face ?? phaseAccent;
+  const phaseFaceInk = phaseCandy?.ink ?? palette.brand.onPrimary;
   const phaseBorder = stage === 'odak' ? palette.brand.primaryBorder : phaseAccent;
   // Koyu temada seçili yazı bir ton açılır; renkli zeminin üstünde de okunur.
   const phaseInk = stage !== 'odak' ? palette.text[stage === 'kisa_mola' ? 'success' : 'violet'] : palette.isDark ? palette.brand.primaryMuted : palette.text.primary;
@@ -716,7 +721,7 @@ export default function PomodoroScreen({
             style={[
               styles.subtitleTag,
               { color: palette.inkSubtle, fontFamily: FONTS.monoMedium },
-              air && styles.airSubtitle,
+              air && [styles.airSubtitle, windowWidth < 350 && styles.airSubtitleSmall],
             ]}
           >
             {instrumentMode === 'stopwatch'
@@ -1024,15 +1029,15 @@ export default function PomodoroScreen({
               accessibilityLabel={t('Özel süreyi uygula', 'Apply custom duration')}
               ownSound={question?.startsWith('custom:')}
               onPress={handleApplyCustomDuration}
-              backgroundColor={phaseAccent}
-              pressedBackgroundColor={phasePressedAccent}
+              backgroundColor={phaseFace}
+              pressedBackgroundColor={phaseCandy ? phaseFace : phasePressedAccent}
               style={{ borderColor: phaseBorder }}
               contentStyle={styles.applyBtnContent}
             >
               <Text
                 style={[
                   styles.applyBtnText,
-                  { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
+                  { color: phaseFaceInk, fontFamily: FONTS.uiBold },
                 ]}
               >
                 {t('Uygula', 'Apply')}
@@ -1179,20 +1184,20 @@ export default function PomodoroScreen({
         testID="focus-primary-control"
         tourAnchor="focus-start"
         disabled={!timerReady}
-        backgroundColor={phaseAccent}
-        pressedBackgroundColor={phasePressedAccent}
+        backgroundColor={phaseFace}
+        pressedBackgroundColor={phaseCandy ? phaseFace : phasePressedAccent}
         style={[
           styles.primaryBtnWrap,
           { borderColor: phaseBorder },
         ]}
         contentStyle={styles.primaryBtn}
       >
-        <PlayPauseIcon playing={isRunning} size={17} color={palette.brand.onPrimary} />
+        <PlayPauseIcon playing={isRunning} size={17} color={phaseFaceInk} />
         <RollLabel
           fit
           height={20}
           text={!timerReady ? t('Yükleniyor', 'Loading') : isRunning ? t('Duraklat', 'Pause') : hasActiveTimerProgress ? t('Devam et', 'Resume') : t('Başlat', 'Start')}
-          textStyle={[styles.primaryBtnText, { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }]}
+          textStyle={[styles.primaryBtnText, { color: phaseFaceInk, fontFamily: FONTS.uiBold }]}
         />
       </BevelButton>
 
@@ -1223,8 +1228,8 @@ export default function PomodoroScreen({
           <ScrollView
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            style={sideways && styles.sideScroll}
-            contentContainerStyle={sideways ? styles.sideDial
+            style={[sideways && styles.sideScroll, air && SOFT_FOOT]}
+            contentContainerStyle={sideways ? [styles.sideDial, liquidWeb && styles.aboveDock]
               : [styles.scrollContent, liquidWeb && instrumentMode === 'stopwatch' && { paddingBottom: 24 + LIQUID_DOCK_CLEARANCE }]}
           >
             {!sideways && header}
@@ -1240,7 +1245,7 @@ export default function PomodoroScreen({
           </ScrollView>
           {sideways ? (
             <View style={styles.sideKeys}>
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sideKeysContent}>
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={air && SOFT_FOOT} contentContainerStyle={styles.sideKeysContent}>
                 {header}
                 {modeSwitch}
                 {instrumentMode === 'pomodoro' && aroundDial}
@@ -1297,6 +1302,8 @@ const styles = StyleSheet.create({
   sideways: { flex: 1, flexDirection: 'row', width: '100%', maxWidth: 940, alignSelf: 'center' },
   sideScroll: { flex: 1 },
   sideDial: { flexGrow: 1, justifyContent: 'center', paddingLeft: SPACING.lg, paddingVertical: SPACING.sm },
+  // Yatayda yüzen alt çubuk ortada durur; kadranın altındaki satır onun üstünde biter.
+  aboveDock: { paddingBottom: LIQUID_DOCK_CLEARANCE - 4 },
   sideKeys: { flex: 1.1 },
   sideKeysContent: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, gap: 10 },
   scrollContent: {
@@ -1362,6 +1369,7 @@ const styles = StyleSheet.create({
   // Açık Hava: gövde yok, küre doğrudan gökyüzünde durur.
   airTitle: { fontSize: 21, letterSpacing: -0.1, lineHeight: 25 },
   airSubtitle: { fontSize: 12.5, letterSpacing: 0, lineHeight: 16 },
+  airSubtitleSmall: { fontSize: 11.5 },
   airHero: { gap: 12 },
   airWell: { alignItems: 'center', paddingVertical: 2 },
   airDigits: { letterSpacing: -0.6 },

@@ -25,7 +25,7 @@ import type { ToastAction } from '@/utils/toastDeck';
 import { getToastLayout, toastMs } from '@/utils/toastLayout';
 import { playNativeUiTap } from '@/utils/soundEffects';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
-import { FONTS, MIN_TOUCH_TARGET, RADIUS, THEME_SHADOWS } from '@/theme/tokens';
+import { airRadius, FONTS, MIN_TOUCH_TARGET, RADIUS, THEME_SHADOWS } from '@/theme/tokens';
 
 export interface ToastState {
   id: number;
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4.5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   undoText: {
     fontSize: 12,

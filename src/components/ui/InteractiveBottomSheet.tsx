@@ -44,7 +44,7 @@ import {
 } from '@/theme/motion';
 import { sceneDepth } from '@/theme/sceneDepth';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, MIN_TOUCH_TARGET, RADIUS, SHEET_RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { airRadius, FONTS, MIN_TOUCH_TARGET, RADIUS, SHEET_RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { useStableCallback } from '@/utils/useStableCallback';
 
@@ -605,7 +605,7 @@ const styles = StyleSheet.create({
   headerIconBadge: {
     width: 28,
     height: 28,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -618,7 +618,7 @@ const styles = StyleSheet.create({
   closeBtn: {
     minWidth: MIN_TOUCH_TARGET,
     minHeight: MIN_TOUCH_TARGET,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

@@ -26,6 +26,7 @@ import { ColorBlend } from '@/components/ui/ColorBlend';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { darken } from '@/theme/surfaceRecipes';
 import { insetRadius, type Palette, RADIUS } from '@/theme/tokens';
+import { isOpenAir } from '@/types/todo';
 import { leanDegrees, pressPoint } from '@/utils/pressPoint';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -171,7 +172,7 @@ export function BevelButton({
       {...rest}
       {...PRESS_AT_ONCE}
       testID={opticalId}
-      {...withOwnSound(ownSound, neutral || accent
+      {...withOwnSound(ownSound, neutral || accent || isOpenAir(palette.mode)
         ? ultraSurface(palette.mode, rest.testID === 'focus-primary-control' || rest.testID === 'ultra-add-task' ? 'hero-pill' : 'pill', accent)
         : {})}
       ref={tourAnchor ? tourRef : undefined}

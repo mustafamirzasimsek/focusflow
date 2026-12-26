@@ -9,7 +9,7 @@ import { countdownList } from '@/storage/countdownStorage';
 import { useMaterial } from '@/theme/material';
 import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
+import { airRadius, FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { feel } from '@/utils/feel';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   meta: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   note: { fontSize: 12, lineHeight: 17 },
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
+  badge: { paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderRadius: airRadius('key'), alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 12, letterSpacing: 0.3 },
   body: { paddingHorizontal: 13, paddingTop: 2, paddingBottom: 13, gap: SPACING.md },
   notice: { fontSize: 13, lineHeight: 18, paddingHorizontal: 13, paddingBottom: 13 },

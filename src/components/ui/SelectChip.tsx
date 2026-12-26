@@ -7,7 +7,7 @@ import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { isOpenAir } from '@/types/todo';
 import { useGel } from '@/theme/openAir/gel';
-import { FONTS, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
+import { FONTS, insetRadius, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -84,8 +84,9 @@ export function SelectChip({
 
   // Açık Hava'da seçili çip, içi dolu bir jeldir: rengi kenarınki, yazısı ana tuşunki.
   const air = isOpenAir(palette.mode);
-  const jelly = accentBorder === undefined || accentBorder === palette.brand.primaryBorder ? palette.brand.primary : accentBorder;
-  const ink = air ? palette.brand.onPrimary : accent ?? (palette.isDark ? palette.brand.primaryMuted : palette.text.primary);
+  const flavor = accentBorder === undefined || accentBorder === palette.brand.primaryBorder ? palette.brand.primary : accentBorder;
+  const candy = gel.candy(flavor);
+  const ink = air ? candy?.ink ?? palette.brand.onPrimary : accent ?? (palette.isDark ? palette.brand.primaryMuted : palette.text.primary);
   const soft = accentSoft ?? palette.brand.primarySoft;
   const edge = accentBorder ?? palette.brand.primaryBorder;
   const restBg = restBackground ?? palette.surface;
@@ -135,7 +136,7 @@ export function SelectChip({
       }}
       style={[styles.chip, material.key, style, surface]}
     >
-      {air && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.blend, material.accent, { backgroundColor: jelly }, lit]} />}
+      {air && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.blend, material.accent, { backgroundColor: candy?.face ?? flavor }, lit]} />}
       {blendKey !== undefined && selected && !air ? <ColorBlend blendKey={blendKey} color={soft} style={styles.blend} /> : null}
       {leading}
       {dotColor ? <Animated.View style={[styles.dot, gel.dot, { backgroundColor: gel.tint(dotColor) }, dot]} /> : null}
@@ -162,7 +163,7 @@ const styles = StyleSheet.create({
   },
   window: { flexShrink: 1, overflow: 'hidden' },
   leaving: { position: 'absolute', left: -20, right: -20, top: 0, alignItems: 'center' },
-  blend: { zIndex: -1, borderRadius: RADIUS.md - 1 },
+  blend: { zIndex: -1, borderRadius: insetRadius('md', 1) },
   dot: { width: 6, height: 6, borderRadius: 1.5 },
   label: { flexShrink: 1, fontSize: 13, letterSpacing: 0.1, fontWeight: '600' },
 });

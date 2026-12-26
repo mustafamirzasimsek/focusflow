@@ -9,7 +9,7 @@ import {
 } from '@/storage/focusHistoryStorage';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS, tracking } from '@/theme/tokens';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS, tracking } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   streakText: {
     fontSize: 11,

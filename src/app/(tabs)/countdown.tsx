@@ -1,4 +1,5 @@
 import { hasOwnFinish, isOpenAir } from '@/types/todo';
+import { SOFT_FOOT } from '@/theme/openAir/softFoot';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
@@ -28,7 +29,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, insetRadius, NUMERIC_TEXT_STYLE, RADIUS, type Palette, tracking } from '@/theme/tokens';
+import { airRadius, FONTS, insetRadius, NUMERIC_TEXT_STYLE, RADIUS, type Palette, tracking } from '@/theme/tokens';
 import {
   clockFieldsFor, countdownMinuteParts, COUNTDOWN_KINDS, dateShortcut, sortCountdowns, to24Hour, validateCountdownSchedule,
   type CountdownEvent, type CountdownKind,
@@ -434,7 +435,7 @@ export default function CountdownScreen({
   const countdownRemainingAnchor = useTourAnchor('countdown-remaining');
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: settings.liquidGlass || ultra ? 'transparent' : p.bg }]}>
-      <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll,
+      <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" style={air && draft ? SOFT_FOOT : null} contentContainerStyle={[styles.scroll,
         { paddingBottom: (showAdd ? 28 + ADD_CLEARANCE : 28) + (liquidWeb && !draft ? LIQUID_DOCK_CLEARANCE : 0) }]}>
         <View ref={countdownHeaderAnchor} collapsable={false} style={[styles.top, reflowHeader && styles.topStacked, { borderBottomColor: air ? 'transparent' : p.borderSubtle }]}>
           <View style={[styles.headerMain, reflowHeader && styles.headerMainStacked]}>
@@ -612,7 +613,7 @@ export default function CountdownScreen({
               <Action tourAnchor="countdown-add" label={t('İlk geri sayımı ekle', 'Add your first countdown')} icon="add" primary placement="center" onPress={openNew} />
             </MotionReveal>
           )}
-        <Text style={[styles.footer, { color: p.inkMuted }, air && [styles.airFooter, { backgroundColor: p.surface }], showAdd && styles.footerClear]}>{t('Cihaz saatiyle çalışır · Yalnızca bu cihazda saklanır', 'Uses your device clock · Saved only on this device')}</Text>
+        <Text style={[styles.footer, { color: p.inkMuted }, air ? [styles.airFooter, { backgroundColor: p.surface }] : showAdd && styles.footerClear]}>{t('Cihaz saatiyle çalışır · Yalnızca bu cihazda saklanır', 'Uses your device clock · Saved only on this device')}</Text>
       </ScrollView>
       {draft && loaded && !loadError ? (
         <View style={[styles.deck, { borderTopColor: p.borderSubtle, backgroundColor: settings.liquidGlass || ultra ? 'transparent' : p.bg },
@@ -661,7 +662,7 @@ const styles = StyleSheet.create({
   note: { fontFamily: FONTS.ui, fontSize: 14, lineHeight: 20 },
   eventTitle: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 26, lineHeight: 31 },
   hero: { borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden', padding: 12, paddingTop: 14, gap: 14 },
-  kindBadge: { borderRadius: RADIUS.sm, paddingHorizontal: 8, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  kindBadge: { borderRadius: airRadius('key'), paddingHorizontal: 8, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 5 },
   digits: { flexDirection: 'row', gap: 5 },
   digitsStacked: { flexDirection: 'column' },
   digitPad: { flex: 1, minWidth: 0, paddingVertical: 12, paddingHorizontal: 2, minHeight: 76, borderRadius: insetRadius('lg', 5), alignItems: 'center', justifyContent: 'center', gap: 5 },
@@ -699,7 +700,7 @@ const styles = StyleSheet.create({
   addWrap: { position: 'absolute', right: 16, bottom: 16, zIndex: 50 },
   addContent: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   row: { minHeight: 58, padding: 8, gap: 9, borderWidth: 1, borderRadius: RADIUS.md, flexDirection: 'row', alignItems: 'center' },
-  rowIcon: { width: 36, height: 36, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
+  rowIcon: { width: 36, height: 36, borderRadius: airRadius('key'), alignItems: 'center', justifyContent: 'center' },
   empty: { minHeight: 255, borderWidth: 1, borderRadius: RADIUS.lg, padding: 20, alignItems: 'center', justifyContent: 'center', gap: 12 },
   emptyIcon: { width: 63, height: 63, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.lg, borderWidth: 1 },
   // Ekle düğmesi yazının üstüne binmez.

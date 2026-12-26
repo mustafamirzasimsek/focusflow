@@ -45,6 +45,7 @@ import {
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
+  airRadius,
   PALETTES,
   FONTS,
   NUMERIC_TEXT_STYLE,
@@ -555,7 +556,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 1.5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   timerBadgePill: {
     paddingHorizontal: 5,

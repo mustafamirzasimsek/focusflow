@@ -4,7 +4,7 @@ import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
+import { airRadius, FONTS, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
 /**
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: 120,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     paddingVertical: 9,
     paddingHorizontal: 12,
     alignItems: 'center',

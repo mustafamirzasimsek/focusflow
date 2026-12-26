@@ -34,9 +34,9 @@ const DIAL_MIN = 156;
 /**
  * Kadran, odak ekranının geri kalanına yer bırakacak kadar büyür. Kısa ekranda küçülür; Başlat ve
  * altındaki satır kadranın arkasında kalmaz. Yüzen alt çubuk ekrandan biraz daha yer alır.
- * `room`, çevresinde gövde olmayan kadranın kazandığı boydur.
+ * `room`, çevresinde gövde olmayan kadranın kazandığı boydur; kısa ekranda ilk ondan vazgeçilir.
  */
 export function fitDial(windowHeight: number, floatingDock: boolean, room = 0): number {
   const missing = Math.max(0, (floatingDock ? 856 : 836) - windowHeight);
-  return Math.max(DIAL_MIN + room, DIAL_MAX + room - missing);
+  return Math.max(DIAL_MIN, DIAL_MAX + room - missing);
 }

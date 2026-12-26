@@ -42,6 +42,7 @@ import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
 import {
+  airRadius,
   FONTS,
   NUMERIC_TEXT_STYLE,
   MIN_TOUCH_TARGET,
@@ -1234,7 +1235,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   managePlanText: {
     fontSize: 12,
@@ -1253,7 +1254,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   storageNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderWidth: 1, borderRadius: RADIUS.md, padding: 12 },
-  storageGlyph: { width: 31, height: 31, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
+  storageGlyph: { width: 31, height: 31, borderRadius: airRadius('key'), alignItems: 'center', justifyContent: 'center' },
   storageCopy: { flex: 1, minWidth: 0, gap: 3 },
   loadingState: {
     paddingVertical: 48,
@@ -1307,7 +1308,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   syncLed: {
     width: 6,
@@ -1397,7 +1398,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   goalDoneTagText: {
     fontSize: 12,
@@ -1415,7 +1416,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH_TARGET,
     paddingVertical: 4,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1432,7 +1433,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     gap: 2,
   },
   goalValueCurrent: {
@@ -1450,7 +1451,7 @@ const styles = StyleSheet.create({
   goalTrack: {
     flexDirection: 'row',
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     padding: 4,
     gap: 4,
   },

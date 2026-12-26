@@ -28,7 +28,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
+import { airRadius, FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import {
   CATEGORY_LIST,
   PRIORITY_LIST,
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
   detailsCopy: { flex: 1, minWidth: 0, gap: 3 },
   detailsTitle: { fontSize: 13.5 },
   detailsHint: { fontSize: 12, lineHeight: 17, fontFamily: FONTS.ui },
-  detailsGlyph: { width: 25, height: 25, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
+  detailsGlyph: { width: 25, height: 25, borderRadius: airRadius('key'), alignItems: 'center', justifyContent: 'center' },
   detailsBody: { gap: SPACING.md, paddingTop: SPACING.md },
   fieldGroup: {
     gap: 7,

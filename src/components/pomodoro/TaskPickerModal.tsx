@@ -12,7 +12,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, tracking } from '@/theme/tokens';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   countPillText: {
     fontSize: 12,

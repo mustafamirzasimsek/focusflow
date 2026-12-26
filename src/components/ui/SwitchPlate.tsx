@@ -5,7 +5,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { lightLayer } from '@/theme/material';
 import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, RADIUS, tracking } from '@/theme/tokens';
+import { airRadius, FONTS, RADIUS, tracking } from '@/theme/tokens';
 import { isOpenAir } from '@/types/todo';
 
 const TRACK = 44;
@@ -65,6 +65,6 @@ const AIR_THUMB = {
 const styles = StyleSheet.create({
   plate: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
   label: { minWidth: 48, textAlign: 'right', fontSize: 12, letterSpacing: tracking(0.4) },
-  track: { width: TRACK, borderWidth: 1, borderRadius: RADIUS.sm, padding: INSET },
+  track: { width: TRACK, borderWidth: 1, borderRadius: airRadius('key'), padding: INSET },
   thumb: { width: THUMB, height: THUMB, borderRadius: 2 },
 });

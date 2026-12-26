@@ -12,7 +12,10 @@ import { shieldTaps } from '@/components/ui/TapShield';
 import { usePomodoroSeconds } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
+import { JELLY_INK, jellyTile } from '@/components/openAir/jellyTile';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { isOpenAir } from '@/types/todo';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, tracking } from '@/theme/tokens';
 import { isGameOver2048, newGame2048, planMove2048, type Direction2048, type Game2048, type MovePlan2048 } from '@/utils/game2048';
 import { formatCountdown } from '@/utils/pomodoroHelpers';
@@ -48,6 +51,7 @@ function BoardTile({ value, from, to, cell, slide, arrival, accent, moving }: {
       transform: [{ scale: accent ? 0.86 + 0.14 * progress + 0.1 * Math.sin(Math.PI * progress) : 1 }],
     };
   }, [accent, arrival, dx, dy, moving, slide]);
+  const air = isOpenAir(palette.mode);
   const saturated = value >= 32;
   const backgroundColor = saturated ? palette.brand.primary
     : value >= 4 ? palette.brand.primarySoft : value ? palette.surfaceElevated : palette.bgSecondary;
@@ -55,10 +59,10 @@ function BoardTile({ value, from, to, cell, slide, arrival, accent, moving }: {
     <Animated.View
       testID={moving ? '2048-moving-' + from : '2048-cell-' + from}
       style={[styles.tile, { width: cell, height: cell, left: sx, top: sy, backgroundColor,
-        borderColor: saturated ? palette.brand.primaryBorder : palette.borderSubtle }, motion]}
+        borderColor: saturated ? palette.brand.primaryBorder : palette.borderSubtle }, air && jellyTile(value, cell, palette.isDark), motion]}
     >
       {value ? <Text style={[styles.number, NUMERIC_TEXT_STYLE, { fontSize: value > 999 ? 17 : 23,
-        color: saturated ? palette.brand.onPrimary : palette.ink, fontFamily: FONTS.numericBold }]}>{value}</Text> : null}
+        color: air ? JELLY_INK : saturated ? palette.brand.onPrimary : palette.ink, fontFamily: FONTS.numericBold }]}>{value}</Text> : null}
     </Animated.View>
   );
 }
@@ -86,6 +90,8 @@ export const Game2048Modal = React.memo(function Game2048Modal({ visible, breakR
   onClose: () => void;
 }) {
   const { palette, settings } = useAppTheme();
+  const air = isOpenAir(palette.mode);
+  const material = useMaterial();
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { width, height } = useWindowDimensions();
@@ -260,7 +266,7 @@ export const Game2048Modal = React.memo(function Game2048Modal({ visible, breakR
   }, [move, visible]);
 
   if (!motion.mounted) return null;
-  const badgeStyle = [styles.score, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }];
+  const badgeStyle = [styles.score, air && material.well, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }];
   const scores = [
     { name: t('Puan', 'Score'), value: game.score, id: '2048-score' },
     { name: t('Rekor', 'Best'), value: best, id: '2048-best' },
@@ -275,7 +281,7 @@ export const Game2048Modal = React.memo(function Game2048Modal({ visible, breakR
       <GestureHandlerRootView accessibilityViewIsModal style={styles.overlay} pointerEvents={visible ? 'auto' : 'none'}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }, motion.scrim]} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <Animated.View ref={panel} testID="2048-motion-panel" {...ultraSurface(palette.mode, 'modal')} style={[styles.panel, { backgroundColor: palette.bg, borderColor: palette.borderSubtle }, motion.panel]}>
+          <Animated.View ref={panel} testID="2048-motion-panel" {...ultraSurface(palette.mode, 'modal')} style={[styles.panel, { backgroundColor: air ? palette.surfaceElevated : palette.bg, borderColor: palette.borderSubtle }, motion.panel]}>
             <Animated.View style={[styles.content, motion.content]}>
             <View style={styles.header}>
               <View style={styles.heading}>
@@ -284,15 +290,15 @@ export const Game2048Modal = React.memo(function Game2048Modal({ visible, breakR
                 <Text accessibilityRole="header" style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>2048</Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={t('2048’i kapat', 'Close 2048')}
-                onPress={close} style={({ pressed }) => [styles.close, { borderColor: palette.borderSubtle, backgroundColor: pressed ? palette.surfaceInteractive : palette.surface }]}>
-                <Text style={[styles.closeText, { color: palette.ink }]}>×</Text>
+                onPress={close} style={({ pressed }) => [styles.close, air && material.key, { borderColor: palette.borderSubtle, backgroundColor: pressed ? palette.surfaceInteractive : palette.surface }]}>
+                <Text style={[styles.closeText, { color: palette.ink, fontFamily: FONTS.ui }]}>×</Text>
               </Pressable>
             </View>
 
             <View style={styles.scoreRow}>
               {scores.map(({ name, value, id }) => (
                 <View key={id} style={badgeStyle}>
-                  <Text style={[styles.scoreLabel, { color: palette.inkMuted }]}>{name}</Text>
+                  <Text style={[styles.scoreLabel, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{name}</Text>
                   <RollingText testID={id} value={String(value)} height={20} textStyle={[styles.scoreValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numericBold }]} />
                 </View>
               ))}
@@ -304,7 +310,7 @@ export const Game2048Modal = React.memo(function Game2048Modal({ visible, breakR
                 onAccessibilityAction={({ nativeEvent }) => {
                   if (directions.some(({ direction }) => direction === nativeEvent.actionName)) move(nativeEvent.actionName as Direction2048);
                 }}
-                style={[styles.board, { width: boardSize, height: boardSize, backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+                style={[styles.board, air && material.well, { width: boardSize, height: boardSize, backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
                 <View pointerEvents="none" style={styles.boardInner}>
                   {game.board.map((value, index) => (
                     <BoardTile key={index} value={moving ? 0 : value} from={index} to={index}
@@ -318,10 +324,10 @@ export const Game2048Modal = React.memo(function Game2048Modal({ visible, breakR
               </View>
             </GestureDetector>
 
-            <Text accessibilityLiveRegion="polite" style={[styles.tip, { color: won || over ? palette.ink : palette.inkMuted }]}>{notice}</Text>
+            <Text accessibilityLiveRegion="polite" style={[styles.tip, { color: won || over ? palette.ink : palette.inkMuted, fontFamily: FONTS.ui }]}>{notice}</Text>
             <Pressable accessibilityRole="button" onPress={restart}
-              style={({ pressed }) => [styles.restart, { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle }]}>
-              <Text style={[styles.restartText, { color: palette.ink }]}>{t('Yeni oyun', 'New game')}</Text>
+              style={({ pressed }) => [styles.restart, air && material.key, { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle }]}>
+              <Text style={[styles.restartText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{t('Yeni oyun', 'New game')}</Text>
             </Pressable>
             </Animated.View>
           </Animated.View>

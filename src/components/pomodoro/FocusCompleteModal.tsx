@@ -8,6 +8,7 @@ import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { FRAMED_FIELD } from '@/components/ui/framedField';
 import { CompletionDial } from '@/components/pomodoro/CompletionDial';
+import { CompletionSky } from '@/components/openAir/CompletionSky';
 import { DialFlight, type DialSpot } from '@/components/pomodoro/DialFlight';
 import { focusTitle } from '@/components/onboarding/dialogKeys';
 import { useExitWhenHidden } from '@/components/pomodoro/useExitWhenHidden';
@@ -25,11 +26,14 @@ import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
 import { MOTION_CURVES, MOTION_DURATIONS } from '@/theme/motion';
+import { useOpenAir } from '@/theme/openAir/useOpenAir';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { FONTS, insetRadius, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 
 const HEADER_TOP = 14;
+/** Açık Hava: gökkuşağının açılma süresi. */
+const DAWN_MS = 1100;
 /** Damgalanan görevin üstü çizildikten sonra not alanı kapanır. */
 const NOTE_FOLD_MS = 400;
 /** Sayaçtaki bir tuşa basan parmak, o anda açılan pencerenin arkasına değip onu kapatmasın. */
@@ -180,6 +184,12 @@ function FocusCompleteContent({
   // Android'de klavye pencerenin zeminini de kısaltır; zemin boyunu korur, pencere ortasından oynamaz.
   const [stage, setStage] = useState({ room: '', height: 0 });
   const roomKey = `${width}x${height}`;
+  const air = useOpenAir();
+  const dawn = useSharedValue(0);
+  const seal = useCallback(() => {
+    feel('seal', settings);
+    dawn.set(motion.reducedMotion ? 1 : withTiming(1, { duration: DAWN_MS, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }));
+  }, [dawn, motion.reducedMotion, settings]);
   const { field, style: lifted, measure, setTyping, hold } = useKeyboardLift(motion.reducedMotion);
   const looking = useRef(false);
   const [openedAt] = useState(() => performance.now());
@@ -369,8 +379,9 @@ function FocusCompleteContent({
           <BevelBox variant="elevated" backgroundColor={p.surfaceElevated} style={{ borderColor: p.borderSubtle }}>
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ maxHeight: Math.max(230, room.height * 0.87) }}
               contentContainerStyle={styles.inner}>
+              {air && <CompletionSky dark={p.isDark} sun={SPACING.xl + HEADER_TOP + dialSize / 2} base={SPACING.xl + HEADER_TOP + dialSize + 6} dawn={dawn} />}
               <View style={styles.header}>
-                <CompletionDial size={dialSize} held={flight !== 'done'} prompt={flies} onSeal={() => feel('seal', settings)} />
+                <CompletionDial size={dialSize} held={flight !== 'done'} prompt={flies} onSeal={seal} />
                 <MotionReveal delay={text.title} from={0} gone={homeward} duration={220} travel={6}>
                   <Text ref={titleRef} accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
                     {t('Odak turu tamamlandı', 'Focus session complete')}

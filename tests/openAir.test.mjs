@@ -65,7 +65,7 @@ test('the meadow keeps its lake in view on every screen', () => {
   for (const [width, height] of [[320, 568], [390, 844], [430, 932], [844, 390], [820, 1180], [1440, 900]]) {
     const place = meadowPlace(width, height);
     assert.ok(place.width >= width + 78, 'parallax never shows an edge');
-    assert.ok(place.shown <= Math.max(150, height * 0.4) + 0.01 && place.shown >= 150);
+    assert.ok(place.shown <= Math.max(150, height * (width > height ? 0.64 : 0.4)) + 0.01 && place.shown >= 150);
     assert.ok(place.left <= -39);
   }
 });

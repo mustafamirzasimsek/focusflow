@@ -22,8 +22,8 @@ function Glyph({ char, order, direction, lineHeight, height, maxScale, style, st
   still: boolean;
   ghost: boolean;
   quick: boolean;
-  /** Verilirse boş kalan hane kapanır, dolan hane açılır; yanındakiler sıçramaz. */
-  width?: number;
+  /** Verilirse boş kalan hane kapanır, dolan hane açılır; yanındakiler sıçramaz. `auto` önceki temadan kalan eni siler. */
+  width?: number | 'auto';
 }) {
   const [state, setState] = useState({ char, previous: '', turn: 0, direction });
   if (state.char !== char) setState({ char, previous: state.char, turn: state.turn + 1, direction });
@@ -54,7 +54,7 @@ function Glyph({ char, order, direction, lineHeight, height, maxScale, style, st
   // Basamak dönerken pencerenin dışına taşmaz; durunca rakamın ışığı serbestçe yayılır.
   const frame = useAnimatedStyle(() => ({
     overflow: still || settled.get() >= turn ? 'visible' : 'hidden',
-    ...(width === undefined ? {} : { width: width * room.get() }),
+    ...(width === undefined ? {} : { width: width === 'auto' ? width : width * room.get() }),
   }), [still, turn, width]);
 
   return (
@@ -101,13 +101,13 @@ export function RollingText({ value, height, maxScale, textStyle, style, still =
   const { fontScale } = useWindowDimensions();
   const size = StyleSheet.flatten(textStyle)?.fontSize;
   // Açık Hava'nın yazısı eş genişlikte değildir; harfler kendi yerini alır.
-  const width = cells !== undefined && size && !air ? size * MONO_ADVANCE * Math.min(fontScale, maxScale ?? fontScale) : undefined;
+  const width = cells === undefined || !size ? undefined : air ? 'auto' : size * MONO_ADVANCE * Math.min(fontScale, maxScale ?? fontScale);
   const [track, setTrack] = useState<{ value: string; direction: 1 | -1 }>({ value, direction: 1 });
   if (track.value !== value) setTrack({ value, direction: rollDirection(track.value, value) });
   return (
     <View {...(silent ? { importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true } : { accessible: true, accessibilityLabel: value, ...(Platform.OS === 'web' ? { role: 'img' as const } : {}) })}
       testID={testID} style={[styles.row, style]}>
-      {toRollingSlots(value, width === undefined ? 0 : cells).map((slot) => (
+      {toRollingSlots(value, typeof width === 'number' ? cells : 0).map((slot) => (
         <Glyph key={slot.key} char={slot.char} order={slot.key} direction={track.direction}
           lineHeight={height} height={height * Math.min(fontScale, maxScale ?? fontScale)} maxScale={maxScale} style={textStyle}
           still={still || reducedMotion} ghost={ghost} quick={quick} width={width} />

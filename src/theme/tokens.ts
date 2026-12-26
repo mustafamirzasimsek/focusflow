@@ -529,6 +529,17 @@ export const RADIUS = Platform.select({
   default: CORNERS as Record<keyof typeof CORNERS, number>,
 });
 
+/**
+ * Tek işaretlik küçük tuşların (kapat, önceki, takvim günü) ve küçük kutuların köşesi. `rest` verilen temalardaki
+ * ölçüdür; Açık Hava'da tuşlar su damlası gibi yuvarlak, kutular kabarcık gibi yumuşaktır (yalnız web).
+ */
+export function airRadius(part: 'key' | 'box', rest?: number): number {
+  const usual = rest ?? CORNERS.sm;
+  if (Platform.OS !== 'web') return usual;
+  const own = rest === undefined ? `var(--butino-r-sm, ${CORNERS.sm}px)` : `${rest}px`;
+  return `var(--butino-air-${part}, ${own})` as unknown as number;
+}
+
 /** Alttan açılan sayfanın üst köşeleri: kartlardan bir adım yuvarlak. */
 export const SHEET_RADIUS: number = Platform.OS === 'web'
   ? `calc(var(--butino-r-lg, ${CORNERS.lg}px) + 6px)` as unknown as number

@@ -33,6 +33,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
+  airRadius,
   FONTS,
   NUMERIC_TEXT_STYLE,
   type Palette,
@@ -733,7 +734,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -787,7 +788,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -856,7 +857,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   planBadgeText: {
     fontSize: 9.5,
@@ -958,7 +959,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   successPillText: {
     fontSize: 12,

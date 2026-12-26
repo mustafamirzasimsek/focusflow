@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, tracking } from '@/theme/tokens';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE, RADIUS, tracking } from '@/theme/tokens';
 import { SHOW_SUBSCRIPTIONS } from '@/types/subscription';
 
 export interface ProBadgeProps {
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   pillXs: {
     paddingHorizontal: 5,

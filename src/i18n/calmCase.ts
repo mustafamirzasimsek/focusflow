@@ -3,10 +3,10 @@ import type { AppLanguage } from './core';
 const KEEP: Record<string, string> = { BUTINO: 'Butino', PRO: 'Pro' };
 const LETTER = /\p{L}+/gu;
 
-/** Bütünüyle büyük harfle yazılmış, en az dört harfli etiket mi? Kısaltmalar (PRO, XP) sayılmaz. */
+/** Bütünüyle büyük harfle yazılmış, en az üç harfli etiket mi? İki harfli kısaltmalar (XP, YZ) sayılmaz. */
 function shouts(text: string): boolean {
   const letters = text.match(/\p{L}/gu);
-  return letters !== null && letters.length >= 4 && !/\p{Ll}/u.test(text);
+  return letters !== null && letters.length >= 3 && !/\p{Ll}/u.test(text);
 }
 
 /**

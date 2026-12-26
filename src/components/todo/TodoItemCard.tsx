@@ -52,6 +52,7 @@ import { scrollEdge } from '@/theme/scrollEdge';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
 import {
+  airRadius,
   FONTS,
   MIN_TOUCH_TARGET,
   NUMERIC_TEXT_STYLE,
@@ -913,7 +914,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   schedulePillText: {
     fontSize: 12,
@@ -936,7 +937,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   subtaskPillText: {
     fontSize: 12,
@@ -973,7 +974,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   focusPillText: {
     fontSize: 12,
@@ -996,7 +997,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     alignItems: 'center',
     justifyContent: 'center',
   },
