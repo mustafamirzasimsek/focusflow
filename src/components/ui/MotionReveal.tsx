@@ -59,9 +59,11 @@ export function useDialogMotion(open: boolean, treatment: 'standard' | 'settings
     const value = reducedMotion ? 1 : progress.get();
     return {
       opacity: interpolate(value, [0, 0.3, 1], [0, 1, 1]),
+      // Ayarlar, basılan dişlinin durduğu köşeden büyür ve oraya çekilir.
+      ...(settingsTreatment ? { transformOrigin: '88% 2%' } : {}),
       transform: [
-        { translateY: interpolate(value, [0, 1], [settingsTreatment ? 25 : 18, 0]) },
-        { scale: interpolate(value, [0, 1], [settingsTreatment ? 0.977 : 0.986, 1]) },
+        { translateY: interpolate(value, [0, 1], [settingsTreatment ? 0 : 18, 0]) },
+        { scale: interpolate(value, [0, 1], [settingsTreatment ? 0.93 : 0.986, 1]) },
       ],
     };
   });
