@@ -2,7 +2,9 @@ import React, { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { LowPolyCrystal } from '@/components/icons/RetroIcons';
+import { AirObject } from '@/components/openAir/AirObject';
 import type { Palette } from '@/theme/tokens';
+import { isOpenAir } from '@/types/todo';
 
 type ModuleKind = 'tasks' | 'focus' | 'countdown' | 'profile';
 

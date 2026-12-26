@@ -15,9 +15,12 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { CheckPixelIcon } from '@/components/icons/RetroIcons';
 import { MOTION_CURVES, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { isUltraTheme } from '@/types/todo';
+import { BeadRing, BEADS, BeadTrail } from '@/components/openAir/Beads';
+import { Splash } from '@/components/openAir/Splash';
+import { WaterGlobe } from '@/components/openAir/WaterGlobe';
+import { isOpenAir, isUltraTheme } from '@/types/todo';
 import { DIAL_SEGMENTS } from '@/utils/dialSteps';
-import { sealFace } from './DialFlight';
+import { AIR_CHECK, sealFace } from './DialFlight';
 import { LightTrail, prismTrail, SegmentDial, spectrum } from './SegmentDial';
 
 const START_MS = 180;
@@ -66,6 +69,7 @@ export function CompletionDial({ size, held = false, prompt = false, onSeal }: {
   const { palette } = useAppTheme();
   const { reducedMotion } = useMotionPreference();
   const prism = isUltraTheme(palette.mode);
+  const air = isOpenAir(palette.mode);
   const [step, setStep] = useState(0);
   const passed = reducedMotion ? DIAL_SEGMENTS : step;
   const full = passed >= DIAL_SEGMENTS;
@@ -118,6 +122,25 @@ export function CompletionDial({ size, held = false, prompt = false, onSeal }: {
   }), [prism]);
   const core = size * 0.56;
   const spread = size * 2;
+
+  if (air) {
+    // Boşalan küre gün ışığıyla dolar; onay değdiği anda damlalar saçılır.
+    return (
+      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, opacity: held ? 0 : 1 }}>
+        <WaterGlobe size={size} level={passed > 0 ? 1 : 0.07} tone={passed > 0 ? 'done' : 'focus'} />
+        <View style={StyleSheet.absoluteFill}>
+          <BeadRing size={size} tones={Array.from({ length: DIAL_SEGMENTS }, (_, index) => index < passed ? BEADS.done : BEADS.lit)} />
+        </View>
+        {step > 0 && !full && (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${step * DEGREES}deg` }] }]}><BeadTrail size={size} /></View>
+        )}
+        {full && !reducedMotion && <Splash size={size} delay={STAMP_MS} />}
+        <View style={styles.center}>
+          <Animated.View style={[styles.mark, mark]}><CheckPixelIcon size={Math.round(size * 0.36)} color={AIR_CHECK} /></Animated.View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, opacity: held ? 0 : 1 }}>

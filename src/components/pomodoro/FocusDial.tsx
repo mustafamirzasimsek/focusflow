@@ -17,7 +17,10 @@ import { lightLayer } from '@/theme/material';
 import { MOTION_CURVES, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { withAlpha } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { isUltraTheme } from '@/types/todo';
+import { BeadRing, BEADS, BeadTrail, LitBead } from '@/components/openAir/Beads';
+import { toneOf, waterLevel } from '@/components/openAir/waterLevel';
+import { WaterGlobe } from '@/components/openAir/WaterGlobe';
+import { isOpenAir, isUltraTheme } from '@/types/todo';
 import { heldWaveMs, repainted, sliceLight } from '@/utils/dialLight';
 import { DIAL_SEGMENTS, litSegments } from '@/utils/dialSteps';
 import { DEGREES_PER_MINUTE, moveTime, REWIND_MS, WIND_UP_MS, windUpEase } from '@/utils/dialTurn';
@@ -51,13 +54,15 @@ interface DialValues {
 }
 
 /** Bir dilimin ışığı. Hareket bütünüyle UI iş parçacığındadır; dilim yeniden çizilmez, yalnız parlaklığı değişir. */
-const Slice = React.memo(function Slice({ index, values, size, color, dark, cut, role }: {
+const Slice = React.memo(function Slice({ index, values, size, color, dark, cut, bead, role }: {
   index: number;
   values: DialValues;
   size: number;
   color: string;
   dark: boolean;
   cut: boolean;
+  /** Açık Hava: dilim yerine cam boncuk. */
+  bead?: keyof typeof BEADS;
   /** Aşama değişirken giden renk ile gelen renk aynı ışığı paylaşır. */
   role: 'only' | 'coming' | 'going';
 }) {
@@ -72,7 +77,8 @@ const Slice = React.memo(function Slice({ index, values, size, color, dark, cut,
   }, [index, role]);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, glow]} testID="precision-dial-slice">
-      <LitSlice size={size} index={index} color={color} light="#FFFFFF" dark={dark} cut={cut} />
+      {bead ? <LitBead size={size} index={index} tone={BEADS[bead]} />
+        : <LitSlice size={size} index={index} color={color} light="#FFFFFF" dark={dark} cut={cut} />}
     </Animated.View>
   );
 });
@@ -114,7 +120,7 @@ type Stage = 'set' | 'running' | 'held';
  * kurulu süreye döner.
  */
 export const FocusDial = React.memo(function FocusDial({
-  size, progressRatio, running, held = false, wound = 0, pastHour = false, windingUp = false, turning = false, away = false, activeColor, paintKey,
+  size, progressRatio, running, held = false, wound = 0, pastHour = false, windingUp = false, turning = false, away = false, fills = false, live = true, activeColor, paintKey,
 }: {
   size: number;
   progressRatio: number;
@@ -131,6 +137,10 @@ export const FocusDial = React.memo(function FocusDial({
   turning?: boolean;
   /** Kadran bitiş penceresinde. Dönünce dolu kadrandan devam eder. */
   away?: boolean;
+  /** Kronometre: geçen dakika küreyi boşaltmaz, doldurur. */
+  fills?: boolean;
+  /** Ekranda görünmüyorsa süs hareketi durur. */
+  live?: boolean;
   activeColor: string;
   /** Aşama. Değişince renk 12'den başlayıp kolla yolculuk eder; tema değişiminde beklemez. */
   paintKey?: string;
@@ -138,9 +148,10 @@ export const FocusDial = React.memo(function FocusDial({
   const { reducedMotion } = useMotionPreference();
   const { palette } = useAppTheme();
   const prism = isUltraTheme(palette.mode);
+  const air = isOpenAir(palette.mode);
   const { isDark } = palette;
   const { idle } = palette.display;
-  const setLevel = isDark ? 0.5 : 0.44;
+  const setLevel = air ? 1 : isDark ? 0.5 : 0.44;
   const lapMs = prism ? PRISM_LAP_MS : LAP_MS;
 
   const stage: Stage = running ? 'running' : held ? 'held' : 'set';
@@ -159,7 +170,7 @@ export const FocusDial = React.memo(function FocusDial({
   const [ink, setInk] = useState<{ key: string | undefined; color: string; from: string | null; turn: number }>(
     { key: paintKey, color: activeColor, from: null, turn: 0 });
   if (ink.key !== paintKey) {
-    setInk({ key: paintKey, color: activeColor, from: !prism && !reducedMotion && ink.color !== activeColor ? ink.color : null, turn: ink.turn + 1 });
+    setInk({ key: paintKey, color: activeColor, from: !prism && !air && !reducedMotion && ink.color !== activeColor ? ink.color : null, turn: ink.turn + 1 });
   } else if (ink.color !== activeColor) setInk({ ...ink, color: activeColor, from: null });
   const { from: leaving, turn } = ink;
   const painted = useSharedValue(turn);
@@ -271,6 +282,10 @@ export const FocusDial = React.memo(function FocusDial({
         : withSpring(wound, { ...MOTION_SPRINGS.gentle, overshootClamping: true, ...never }));
   }, [away, comet, hour, paintKey, lapMs, level, lit, melt, reducedMotion, setLevel, stage, target, turning, wave, windingUp, wound, woundLight]);
 
+  // Açık Hava'da kurulan süre ile geçen süre ayrı renktedir: iki halka, tek ışık kuralı.
+  const none = useSharedValue(0);
+  const woundOnly = useMemo(() => ({ ...values, lit: none }), [none, values]);
+  const litOnly = useMemo(() => ({ ...values, wound: none, hour: none }), [none, values]);
   const base = useMemo(() => ({ lit: idle, idle, light: '#FFFFFF', dark: isDark }), [idle, isDark]);
   const trail = useMemo(() => prism ? prismTrail(isDark) : [activeColor], [activeColor, isDark, prism]);
   const prismColors = useMemo(() => spectrum(isDark), [isDark]);
@@ -282,6 +297,23 @@ export const FocusDial = React.memo(function FocusDial({
     };
   }, [prism]);
 
+  if (air) {
+    const tone = toneOf(paintKey);
+    return (
+      <View style={{ width: size, height: size }}>
+        <WaterGlobe size={size} tone={tone} quick={turning} live={live}
+          level={away || tone === 'done' ? 1 : waterLevel({ stage, wound, pastHour, progress: stage === 'set' ? 0 : progressRatio, fills })} />
+        <BeadRing size={size} />
+        <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
+          <Ring colors={activeColor} values={woundOnly} size={size} dark={isDark} cut={false} bead={fills ? 'lit' : 'set'} role="only" />
+          <Ring colors={activeColor} values={litOnly} size={size} dark={isDark} cut={false} bead={tone === 'done' ? 'done' : 'lit'} role="only" />
+        </View>
+        <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, orbit]}>
+          <BeadTrail size={size} />
+        </Animated.View>
+      </View>
+    );
+  }
   return (
     <View style={{ width: size, height: size }}>
       {prism && <PrismPool running={running} progress={target / DIAL_SEGMENTS} color={palette.primary} strength={isDark ? 0.34 : 0.17} />}

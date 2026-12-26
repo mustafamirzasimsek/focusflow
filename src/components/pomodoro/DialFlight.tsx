@@ -5,9 +5,16 @@ import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedVal
 import { scheduleOnRN } from 'react-native-worklets';
 import { MOTION_CURVES } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { isUltraTheme } from '@/types/todo';
+import { BeadRing, BEADS } from '@/components/openAir/Beads';
+import { WaterGlobe } from '@/components/openAir/WaterGlobe';
+import { isOpenAir, isUltraTheme } from '@/types/todo';
 import { DIAL_SEGMENTS } from '@/utils/dialSteps';
 import { SegmentDial, spectrum } from './SegmentDial';
+
+const FULL_LIT = Array.from({ length: DIAL_SEGMENTS }, () => BEADS.lit);
+const FULL_SUN = Array.from({ length: DIAL_SEGMENTS }, () => BEADS.done);
+/** Güneş renkli suyun üstündeki onay. */
+export const AIR_CHECK = '#6B3500';
 
 /** Kadranın ekrandaki ortası ve çapı. */
 export interface DialSpot { x: number; y: number; size: number }
@@ -23,6 +30,7 @@ const SEAL_FADE_MS = 120;
 export function DialFlight({ from, to, home = false, onLand }: { from: DialSpot; to: DialSpot; home?: boolean; onLand: () => void }) {
   const { palette } = useAppTheme();
   const prism = isUltraTheme(palette.mode);
+  const air = isOpenAir(palette.mode);
   const { isDark } = palette;
   const { idle } = palette.display;
   const lit = home ? palette.success : palette.brand.primary;
@@ -51,11 +59,16 @@ export function DialFlight({ from, to, home = false, onLand }: { from: DialSpot;
   return (
     <Animated.View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[styles.dial, { left: to.x - from.size / 2, top: to.y - from.size / 2, width: from.size, height: from.size }, place]}>
-      <SegmentDial size={from.size} lit={DIAL_SEGMENTS} wound={0} cut={prism} colors={colors} />
+      {air ? (
+        <>
+          <WaterGlobe size={from.size} level={home ? 1 : 0.07} tone={home ? 'done' : 'focus'} live={false} />
+          <View style={StyleSheet.absoluteFill}><BeadRing size={from.size} tones={home ? FULL_SUN : FULL_LIT} /></View>
+        </>
+      ) : <SegmentDial size={from.size} lit={DIAL_SEGMENTS} wound={0} cut={prism} colors={colors} />}
       {home && (
         <Animated.View style={[styles.center, mark]}>
-          <View style={{ position: 'absolute', width: core, height: core, borderRadius: core / 2, backgroundColor: sealFace(palette, prism) }} />
-          <CheckPixelIcon size={Math.round(from.size * 0.3)} color={prism ? palette.ink : palette.success} />
+          {!air && <View style={{ position: 'absolute', width: core, height: core, borderRadius: core / 2, backgroundColor: sealFace(palette, prism) }} />}
+          <CheckPixelIcon size={Math.round(from.size * 0.3)} color={air ? AIR_CHECK : prism ? palette.ink : palette.success} />
         </Animated.View>
       )}
     </Animated.View>

@@ -17,6 +17,8 @@ import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { sunLook } from '@/components/openAir/Beads';
+import { isOpenAir } from '@/types/todo';
 import {
   type Coast, coastEase, coastFrom, DEGREES_PER_MINUTE, dialAngle, minuteAt, REWIND_MS, rewindFrom, seatedAngle, turnBetween, WIND_UP_MS, windUpEase,
 } from '@/utils/dialTurn';
@@ -73,6 +75,7 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
   ref?: React.Ref<CrownHandle>;
 }) {
   const { palette } = useAppTheme();
+  const air = isOpenAir(palette.mode);
   const material = useMaterial();
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
@@ -294,10 +297,11 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
           onAccessibilityAction={(event) => nudge(event.nativeEvent.actionName === 'increment' ? 1 : -1)}
           style={[styles.hit, Platform.OS === 'web' && GRAB]}
         >
-          <Animated.View style={[styles.knob, material.float, { backgroundColor: color }, grip]}>
+          {air ? <Animated.View testID="air-sun" style={[sunLook(KNOB - 2), grip]} />
+          : <Animated.View style={[styles.knob, material.float, { backgroundColor: color }, grip]}>
             <ColorBlend blendKey={blendKey} color={color} style={styles.tint} />
             <View style={[styles.eye, { backgroundColor: palette.isDark ? palette.display.ink : '#FFFFFF' }]} />
-          </Animated.View>
+          </Animated.View>}
         </View>
       </GestureDetector>
     </Animated.View>

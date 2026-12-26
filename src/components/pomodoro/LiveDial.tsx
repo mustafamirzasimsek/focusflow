@@ -46,6 +46,7 @@ export function LiveRing({ winding, windable, parked, setMinutes, totalSeconds, 
   return (
     <FocusDial
       {...dial}
+      live={live}
       progressRatio={ended ? 1 : totalSeconds > 0 ? litSegments(1 - seconds / totalSeconds) / DIAL_SEGMENTS : 0}
       wound={wound ? windedSegments(minutes) : 0}
       pastHour={wound && minutes > 60}
