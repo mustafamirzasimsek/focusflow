@@ -73,6 +73,8 @@
       [
         "expo-notifications",
         {
+          "icon": "./assets/notification-icon.png",
+          "color": "#2C5CE6",
           "sounds": [
             "./assets/sounds/pomodoro_done.wav",
             "./assets/sounds/break_done.wav"
