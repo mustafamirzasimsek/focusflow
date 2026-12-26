@@ -932,7 +932,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         });
       });
     }, (isUltraTheme(settings.themeMode) ? PRISM_LAP_MS : LAP_MS) + ALERT_OFFER_MS);
-  }, [settings.themeMode, showToast]);
+  }, [settings.themeMode, showToast, toasts]);
 
   const startOrPause = useCallback(() => {
     if (!timerReady) return;

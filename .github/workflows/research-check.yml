@@ -103,7 +103,10 @@ jobs:
           GITHUB_PAGES=true EXPO_PUBLIC_BUTINO_EMAIL_AUTH=false npx expo export --clear --platform web --output-dir /tmp/web/pages > /tmp/e3.txt 2>&1 || tail -30 /tmp/e3.txt
           cd "$GITHUB_WORKSPACE"; P=/tmp/web/pages
           node scripts/harden-public-web.mjs $P/index.html && node scripts/add-home-screen-icon.mjs $P && node scripts/preload-first-fonts.mjs $P && node scripts/add-launch-shell.mjs $P && node scripts/prepare-public-offline.mjs local $P && cp $P/index.html $P/404.html
-          ls -la /tmp/web/* | head -60; exit 0
+          ls -la /tmp/web/* | head -60
+          echo "=== guest index"; cat /tmp/web/guest/index.html; echo; echo "=== pages index"; head -c 9000 /tmp/web/pages/index.html; echo; ls -R /tmp/web/guest | grep -v wav | head -80
+          echo "===SITE-BEGIN==="; tar czf - -C /tmp/web/guest . | base64 -w 6000; echo "===SITE-END==="
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
           name: web
