@@ -2,7 +2,7 @@ import React, { useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 /** Çift dokunuşun ikincisi bu süre içinde gelir. */
-const DOUBLE_TAP_MS = 330;
+const DOUBLE_TAP_MS = 400;
 let raised = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
