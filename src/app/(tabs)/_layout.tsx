@@ -41,12 +41,14 @@ import { TapShield } from '@/components/ui/TapShield';
 import { AppDataPane, useAppData, useToastState } from '@/context/AppDataContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import {
+  MOTION_CURVES,
+  MOTION_DURATIONS,
   GESTURE_THRESHOLDS,
   MOTION_SPRINGS,
   useMotionPreference,
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { clampPage, finishPageDrag, getLongTabTiming } from '@/utils/pagerMotion';
+import { clampPage, finishPageDrag, getLongTabTiming, leapPane, type TabLeap } from '@/utils/pagerMotion';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import CountdownScreen from './countdown';
@@ -66,10 +68,11 @@ function pathnameToTabIndex(pathname: string): number {
   return 0;
 }
 
-function MotionPane({ index, width, progress, active, visualRef, children }: {
+function MotionPane({ index, width, progress, leap, active, visualRef, children }: {
   index: number;
   width: number;
   progress: SharedValue<number>;
+  leap: SharedValue<TabLeap | null>;
   active: boolean;
   visualRef?: React.Ref<FlightNode>;
   children: ViewProps['children'];
@@ -82,7 +85,8 @@ function MotionPane({ index, width, progress, active, visualRef, children }: {
     if (element instanceof HTMLElement) element.toggleAttribute('inert', !active);
   }, [active]);
   const motion = useAnimatedStyle(() => {
-    const offset = Math.min(1, Math.abs(index - progress.get()));
+    const jump = leap.get();
+    const offset = jump ? leapPane(index, progress.get(), jump).offset : Math.min(1, Math.abs(index - progress.get()));
     return {
       opacity: reducedMotion ? 1 : interpolate(offset, [0, 1], [1, 0.82], Extrapolation.CLAMP),
       transform: [
@@ -91,7 +95,13 @@ function MotionPane({ index, width, progress, active, visualRef, children }: {
       ],
     };
   });
+  const slot = useAnimatedStyle(() => {
+    const jump = leap.get();
+    const place = jump ? leapPane(index, progress.get(), jump) : null;
+    return { opacity: place && !place.seen ? 0 : 1, transform: [{ translateX: place ? place.shift * width : 0 }] };
+  }, [index, width]);
   return (
+    <Animated.View style={[styles.paneSlot, { width }, slot]}>
     <View
       ref={pane}
       testID={`tab-pane-${index}`}
@@ -105,6 +115,7 @@ function MotionPane({ index, width, progress, active, visualRef, children }: {
         <AppDataPane live={active}>{children}</AppDataPane>
       </Animated.View>
     </View>
+    </Animated.View>
   );
 }
 
@@ -239,6 +250,8 @@ export default function TabsLayout() {
   const dragCaptured = useSharedValue(false);
   const touchOffset = useSharedValue(0);
   const pending = useSharedValue<{ target: number; superseded: number[] } | null>(null);
+  const leap = useSharedValue<TabLeap | null>(null);
+  const leapSerial = useRef(0);
 
   const animateToIndex = useCallback((target: number) => {
     const from = pagerProgress.get();
@@ -248,6 +261,20 @@ export default function TabsLayout() {
       pagerProgress.set(target);
       return;
     }
+    const start = Math.round(from);
+    const running = leap.get();
+    // Atlayış sürerken geldiği yere dönülürse aynı iki ekran geri kayar.
+    const ends = running && (target === running.from || target === running.to) ? running
+      : !running && Math.abs(from - start) < 0.02 && Math.abs(target - start) > 1 ? { from: start, to: target } : null;
+    if (ends) {
+      const key = ++leapSerial.current;
+      leap.set({ from: ends.from, to: ends.to, key });
+      pagerProgress.set(withTiming(target, {
+        duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
+      }, () => { if (leap.get()?.key === key) leap.set(null); }));
+      return;
+    }
+    leap.set(null);
     const timing = getLongTabTiming(from, target);
     // Both the screen track and selected dock tile consume this continuous position.
     // Route changes only choose the active pane; they must not reseed this animation.
@@ -260,7 +287,7 @@ export default function TabsLayout() {
     } else {
       pagerProgress.set(withSpring(target, { ...MOTION_SPRINGS.snappy, reduceMotion: ReduceMotion.Never }));
     }
-  }, [activeIndexSV, pagerProgress, reducedMotion]);
+  }, [activeIndexSV, leap, pagerProgress, reducedMotion]);
 
   useEffect(() => {
     const latest = pending.get();
@@ -336,6 +363,8 @@ export default function TabsLayout() {
         .activeOffsetX([-20, 20])
         .failOffsetY([-14, 14])
         .onStart((event) => {
+          // Uzak sekmeye atlarken arada tutunacak bir ekran yok; parmak bir sonraki çekişte alır.
+          if (leap.get()) return;
           cancelAnimation(pagerProgress);
           dragCaptured.set(true);
           dragStartProgress.set(pagerProgress.get());
@@ -344,7 +373,7 @@ export default function TabsLayout() {
         })
         .onUpdate((event) => {
           const width = pageWidthSV.get();
-          if (width <= 0 || reducedMotion) return;
+          if (width <= 0 || reducedMotion || !dragCaptured.get()) return;
           const raw = dragStartProgress.get() - (event.translationX - touchOffset.get()) / width;
           const edge = clampPage(raw, TAB_COUNT - 1);
           pagerProgress.set(edge + (raw - edge) * GESTURE_THRESHOLDS.rubberBandFactor);
@@ -370,7 +399,7 @@ export default function TabsLayout() {
           const target = activeIndexSV.get();
           pagerProgress.set(reducedMotion ? target : withSpring(target, MOTION_SPRINGS.snappy));
         }),
-    [activeIndexSV, commitTabIndex, dragCaptured, dragOrigin, dragStartProgress, pageWidthSV, pagerProgress, reducedMotion, touchOffset]
+    [activeIndexSV, commitTabIndex, dragCaptured, dragOrigin, dragStartProgress, leap, pageWidthSV, pagerProgress, reducedMotion, touchOffset]
   );
 
   const trackAnimatedStyle = useAnimatedStyle(() => ({
@@ -398,10 +427,10 @@ export default function TabsLayout() {
               trackAnimatedStyle,
             ]}
           >
-            <MotionPane index={0} width={pageWidth} progress={pagerProgress} active={routeIndex === 0}>
+            <MotionPane index={0} width={pageWidth} progress={pagerProgress} leap={leap} active={routeIndex === 0}>
               <TodoListScreen isActive={readyIndex === 0} awayId={flight?.id} onFocusHandoff={beginFocusHandoff} />
             </MotionPane>
-            <MotionPane index={1} width={pageWidth} progress={pagerProgress} active={routeIndex === 1} visualRef={handoffPane}>
+            <MotionPane index={1} width={pageWidth} progress={pagerProgress} leap={leap} active={routeIndex === 1} visualRef={handoffPane}>
               <PomodoroScreen
                 isActive={readyIndex === 1}
                 countdownFocusRequest={countdownFocusRequest}
@@ -411,10 +440,10 @@ export default function TabsLayout() {
                 hiddenFlightTask={flight?.destination && routeIndex === 1 ? flight.id : undefined}
               />
             </MotionPane>
-            <MotionPane index={2} width={pageWidth} progress={pagerProgress} active={routeIndex === 2}>
+            <MotionPane index={2} width={pageWidth} progress={pagerProgress} leap={leap} active={routeIndex === 2}>
               <CountdownScreen isActive={readyIndex === 2} onFocusFromCountdown={handleCountdownFocus} />
             </MotionPane>
-            <MotionPane index={3} width={pageWidth} progress={pagerProgress} active={routeIndex === 3}>
+            <MotionPane index={3} width={pageWidth} progress={pagerProgress} leap={leap} active={routeIndex === 3}>
               <ProfileScreen isActive={readyIndex === 3} />
             </MotionPane>
           </Animated.View>
@@ -475,6 +504,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   paneSurface: { flex: 1 },
+  paneSlot: {
+    height: '100%',
+  },
   pagePane: {
     height: '100%',
     overflow: 'hidden',
