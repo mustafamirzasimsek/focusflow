@@ -397,7 +397,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     const seen = [];
     for (let i = 0; i < 16; i++) {
       const state = await topDialog(p); if (!state) break; seen.push(state); await p.shot(shot + String(i).padStart(2, '0')); if (state.label === 'Butino tanıtımı') p.check(`introduction page ${i + 1} covers the app behind it`, state.solid, state);
-      const b = await p.js(`(()=>{const d=[...document.querySelectorAll('[role=dialog],[aria-modal=true]')].at(-1);const all=[...d.querySelectorAll('[role=button],button')].filter(e=>/^(Devam|Başlayalım|Buti ile gez|Sonraki|Evet|Bu temayla)/.test((e.getAttribute('aria-label')||e.textContent).trim())&&e.getAttribute('aria-disabled')!=='true');const e=${JSON.stringify(prefer ?? null)}&&all.find(e=>e.textContent.trim()===${JSON.stringify(prefer ?? null)})||all.at(-1);if(!e)return null;const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,t:e.textContent.trim()}})()`);
+      const b = await p.js(`(()=>{const d=[...document.querySelectorAll('[role=dialog],[aria-modal=true]')].at(-1);const all=[...d.querySelectorAll('[role=button],button')].filter(e=>/^(Devam|Başlayalım|Buti ile kısa tur|Sonraki|Evet|Bu temayla)/.test((e.getAttribute('aria-label')||e.textContent).trim())&&e.getAttribute('aria-disabled')!=='true');const e=${JSON.stringify(prefer ?? null)}&&all.find(e=>e.textContent.trim()===${JSON.stringify(prefer ?? null)})||all.at(-1);if(!e)return null;const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,t:e.textContent.trim()}})()`);
       if (!b) { p.note('no way on from', state); break; } await p.tapAt(b.x, b.y); await sleep(1300);
     }
     p.note(shot + ' pages', seen.map((x) => x.text)); return seen;
@@ -416,7 +416,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     }
     // The introduction waits in Settings. Its last page offers the tour again.
     await p.tap('Ayarlar', { wait: 800 }); await inSettings(p, 'Tanıtımı izle', 300); p.check('the introduction opens from Settings', await p.until(async () => (await topDialog(p))?.label === 'Butino tanıtımı', 9000), await topDialog(p)); await sleep(700);
-    const story = await walkGuide(p, 'story', theme === 'bios' ? 'Buti ile gez' : 'Başlayalım'); p.check('it has four pages', story.filter((x) => x.label === 'Butino tanıtımı').length === 4, story.map((x) => x.label)); if (theme === 'bios') p.check('and leads into the tour', steps(story) === 5, story.map((x) => x.text));
+    const story = await walkGuide(p, 'story', theme === 'bios' ? 'Buti ile kısa tur' : 'Başlayalım'); p.check('it has four pages', story.filter((x) => x.label === 'Butino tanıtımı').length === 4, story.map((x) => x.label)); if (theme === 'bios') p.check('and leads into the tour', steps(story) === 5, story.map((x) => x.text));
     await p.shot('end'); if (theme === 'klasik') p.check('the focus ran on behind it', (await timer(p))?.endTimestamp > 0, await timer(p)); await p.tap('Liste sekmesi', { wait: 600 }).catch((e) => p.check('the tabs answer after the guides', false, e.message)); await p.tap('Yeni görev ekle', { wait: 600 }).catch((e) => p.check('the app is usable after the tour', false, e.message)); await p.reload(); p.check('the welcome does not come back', !(await p.js(`document.querySelector('[role=dialog]')!==null`)) && Boolean(await p.find('Liste sekmesi')), await topDialog(p));
   });
   scene('tomorrow-arrives', { local: { [KEYS.todos]: [task('a', { schedule: 'tomorrow', plannedOn: day(0) }), task('b')] } }, async (p) => {

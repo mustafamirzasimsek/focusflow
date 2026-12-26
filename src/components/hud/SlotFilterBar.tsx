@@ -41,7 +41,7 @@ interface SlotFilterBarProps {
 
 const STATUS_TABS: { id: StatusFilter; labelTr: string; labelEn: string }[] = [
   { id: 'tumu', labelTr: 'Tümü', labelEn: 'All' },
-  { id: 'aktif', labelTr: 'Aktif', labelEn: 'Active' },
+  { id: 'aktif', labelTr: 'Açık', labelEn: 'Open' },
   { id: 'tamamlanan', labelTr: 'Biten', labelEn: 'Done' },
 ];
 

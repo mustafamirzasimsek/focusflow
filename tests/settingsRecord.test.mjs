@@ -53,3 +53,10 @@ test('both switches are kept, beside the fields an older version reads', async (
   assert.equal(again.keepScreenOn, true);
   for (const [key, value] of Object.entries(old)) assert.equal(phone.saved()[key], value, key);
 });
+
+test('the resting touch sounds row says what to turn on, and the backup is named after the local day', () => {
+  const modal = readFileSync(new URL('../src/components/hud/SettingsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /description: settings\.soundEnabled \? t\('Tuşların[^\n]*\n\s*: t\('Önce ses efektlerini aç\.', 'Turn on sound effects first\.'\)/);
+  assert.match(modal, /link\.download = `butino-yedek-\$\{getLocalDateKey\(\)\}\.json`;/);
+  assert.doesNotMatch(modal, /toISOString\(\)\.slice/);
+});

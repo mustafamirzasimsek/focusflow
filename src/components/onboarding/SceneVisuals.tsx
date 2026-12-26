@@ -507,7 +507,7 @@ function ProgressVisual({ compact }: { compact: boolean }) {
   const { t } = useI18n();
 
   const metrics = [
-    { label: t('Aktif', 'Active'), value: '3', dot: palette.brand.primary },
+    { label: t('Açık', 'Open'), value: '3', dot: palette.brand.primary },
     { label: t('Biten', 'Done'), value: '5', dot: palette.success },
     { label: t('Odak', 'Focus'), value: '3/4', dot: palette.warning },
     { label: t('Toplam', 'Total'), value: t('75 dk', '75 min'), dot: palette.violet },

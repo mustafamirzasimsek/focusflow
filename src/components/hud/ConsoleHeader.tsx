@@ -301,7 +301,7 @@ export function ConsoleHeader({
                     >
                       {compactHeader
                         ? t(`${stats.activeCount} görev`, `${stats.activeCount} ${stats.activeCount === 1 ? 'task' : 'tasks'}`)
-                        : t(`${stats.activeCount} aktif görev`, `${stats.activeCount} active ${stats.activeCount === 1 ? 'task' : 'tasks'}`)}
+                        : t(`${stats.activeCount} açık görev`, `${stats.activeCount} open ${stats.activeCount === 1 ? 'task' : 'tasks'}`)}
                     </Text>
                   ) : (
                     <Text

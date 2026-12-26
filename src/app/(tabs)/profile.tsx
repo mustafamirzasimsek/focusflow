@@ -222,16 +222,17 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
       : t('Cihazda', 'On device');
 
   const recordedMinutes = sumRecentFocusMinutes(focusHistory, new Date());
+  const onlyMinutesToday = dailyStats.completedSessions === 0 && dailyStats.totalFocusMinutes > 0;
   const statRows: [StatCardSpec, StatCardSpec][] = [
     [
       {
         id: 'active',
-        label: t('Aktif görev', 'Active tasks'),
+        label: t('Açık görev', 'Open tasks'),
         numberText: String(stats.activeCount),
         dotColor: palette.brand.primary,
         accessibilityLabel: t(
-          `Aktif görev sayısı: ${stats.activeCount}`,
-          `Active tasks: ${stats.activeCount}`
+          `Açık görev sayısı: ${stats.activeCount}`,
+          `Open tasks: ${stats.activeCount}`
         ),
       },
       {
@@ -249,13 +250,16 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
       {
         id: 'today',
         label: t('Bugünkü odak', 'Focus today'),
-        numberText: String(dailyStats.completedSessions),
-        unitText: t('tur', 'done'),
+        // Erken bitirilen odağın dakikaları sayılır ama oturum sayılmaz: "0 oturum" yerine çalışılan süre yazar.
+        numberText: String(onlyMinutesToday ? dailyStats.totalFocusMinutes : dailyStats.completedSessions),
+        unitText: onlyMinutesToday ? t('dk', 'min') : t('oturum', dailyStats.completedSessions === 1 ? 'session' : 'sessions'),
         dotColor: palette.warning,
-        accessibilityLabel: t(
-          `Bugün tamamlanan odak oturumu: ${dailyStats.completedSessions}`,
-          `Focus sessions completed today: ${dailyStats.completedSessions}`
-        ),
+        accessibilityLabel: onlyMinutesToday
+          ? t(`Bugünkü odak süresi: ${dailyStats.totalFocusMinutes} dakika`, `Focus time today: ${dailyStats.totalFocusMinutes} minutes`)
+          : t(
+            `Bugün tamamlanan odak oturumu: ${dailyStats.completedSessions}`,
+            `Focus sessions completed today: ${dailyStats.completedSessions}`
+          ),
       },
       {
         id: 'total',

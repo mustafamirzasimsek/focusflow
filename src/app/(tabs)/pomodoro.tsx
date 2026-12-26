@@ -1,6 +1,6 @@
 import { isUltraTheme } from '@/types/todo';
 import { ultraSurface } from '@/theme/ultraMaterial';
-import { useTourAnchor } from '@/components/onboarding/tourAnchor';
+import { useTourAnchor, useTourVisit } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { usePathname } from 'expo-router';
 import { Game2048Modal } from '@/components/games/Game2048Modal';
@@ -365,6 +365,12 @@ export default function PomodoroScreen({
     }
     setInstrumentMode(next);
   }, [settings.hapticsEnabled]);
+  // Kısa tur kadranı anlatır: Kronometre açıksa yerine Pomodoro görünür, tur bitince geri gelir. Kronometre arkada işler.
+  useTourVisit('/pomodoro', useCallback(() => {
+    const left = modeRef.current;
+    selectInstrument('pomodoro', false);
+    return () => selectInstrument(left, false);
+  }, [selectInstrument]));
   useLayoutEffect(() => {
     const from = leavingTop.current;
     leavingTop.current = null;

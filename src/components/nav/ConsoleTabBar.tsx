@@ -53,6 +53,7 @@ import {
 import type { SyncStatus } from '@/types/auth';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { formatCountdown } from '@/utils/pomodoroHelpers';
+import { TAB_LABELS } from './tabLabels';
 import { useDockScrub } from './useDockScrub';
 
 export interface ConsoleTabBarProps {
@@ -70,40 +71,8 @@ export interface ConsoleTabBarProps {
 
 const TAB_GAP = 8;
 
-const TAB_ITEMS = [
-  {
-    key: 'index',
-    routeName: 'index',
-    labelTr: 'Liste',
-    labelEn: 'Tasks',
-    a11yTr: 'Liste sekmesi',
-    a11yEn: 'Tasks tab',
-  },
-  {
-    key: 'pomodoro',
-    routeName: 'pomodoro',
-    labelTr: 'Odak',
-    labelEn: 'Focus',
-    a11yTr: 'Odak sekmesi',
-    a11yEn: 'Focus tab',
-  },
-  {
-    key: 'countdown',
-    routeName: 'countdown',
-    labelTr: 'Geri Sayım',
-    labelEn: 'Countdowns',
-    a11yTr: 'Geri Sayım sekmesi',
-    a11yEn: 'Countdowns tab',
-  },
-  {
-    key: 'profile',
-    routeName: 'profile',
-    labelTr: 'Profil',
-    labelEn: 'Profile',
-    a11yTr: 'Profil sekmesi',
-    a11yEn: 'Profile tab',
-  },
-] as const;
+/** Adları `TAB_LABELS` içindedir, aynı sırayla. */
+const TAB_ROUTES = ['index', 'pomodoro', 'countdown', 'profile'] as const;
 
 const SIGNATURE_MS = 460;
 
@@ -388,13 +357,13 @@ export function ConsoleTabBar({
   const floating = crystal || ultra;
   const glass = crystal && supportsGlass;
   const solid = PALETTES[palette.mode];
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { user } = useAuth();
   const { stats, syncStatus, isRunning, hasActiveTimerProgress, settingsOpen } =
     useAppData();
 
-  const tabCount = TAB_ITEMS.length;
+  const tabCount = TAB_ROUTES.length;
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const compact = windowWidth < 515 || fontScale > 1.15;
   const tabWidthSV = useSharedValue(0);
@@ -465,12 +434,12 @@ export function ConsoleTabBar({
         <OpticalTrial kind="dock" tint={palette.isDark ? palette.surfaceElevated : '#fff5df'} dark={palette.isDark} />
         {!floating && <Animated.View style={[styles.activeBar, { backgroundColor: palette.brand.primary }, indicatorBarStyle]} />}
       </Animated.View>
-      {TAB_ITEMS.map((item, index) => (
+      {TAB_ROUTES.map((routeName, index) => (
         <ConsoleTabItem
-          key={item.key}
-          routeName={item.routeName}
-          label={t(item.labelTr, item.labelEn)}
-          accessibilityLabel={t(item.a11yTr, item.a11yEn)}
+          key={routeName}
+          routeName={routeName}
+          label={TAB_LABELS[lang][index]}
+          accessibilityLabel={t(`${TAB_LABELS.tr[index]} sekmesi`, `${TAB_LABELS.en[index]} tab`)}
           isFocused={activeIndex === index}
           palette={palette}
           crystal={crystal}

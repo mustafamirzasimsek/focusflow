@@ -210,7 +210,7 @@ export function FocusInsightsCard({
             </View>
             {isPro && onStreak ? (
               <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                {t('Haftada iki gün dinlenmek seriyi bozmaz.', 'Two rest days a week keep your streak.')}
+                {t('Haftada iki gün dinlensen de serin sürer.', 'You can rest two days a week and keep your streak.')}
               </Text>
             ) : null}
                 <View ref={weeklyAnchor} collapsable={false} testID="weekly-focus-chart"
@@ -322,7 +322,7 @@ export function FocusInsightsCard({
                   {t('Son 7 günde odak kaydı yok', 'No focus recorded in the last 7 days')}
                 </Text>
                 <Text style={[styles.emptySub, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                  {t('Bir seans tamamladığında ilerlemen burada görünecek.', 'Your progress appears here after you complete a session.')}
+                  {t('Odaklandığın her dakika burada birikir.', 'Every minute you focus adds up here.')}
                 </Text>
                 {onOpenFocus ? (
                   <TactilePressable accessibilityRole="button" onPress={onOpenFocus}

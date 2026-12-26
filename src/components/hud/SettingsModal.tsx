@@ -55,6 +55,7 @@ import { SHOW_SUBSCRIPTIONS, type SubscriptionTier } from '@/types/subscription'
 import { isProThemeMode, THEME_MODES, type ThemeMode } from '@/types/todo';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
+import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { playSoundEffect, type SoundEffectKey } from '@/utils/soundEffects';
 import { useCanKeepScreenOn } from '@/utils/useKeepScreenOn';
@@ -336,7 +337,8 @@ export function SettingsModal({
     {
       id: 'touchSounds',
       title: t('Dokunuş sesleri', 'Touch sounds'),
-      description: t('Tuşların ve kadranın küçük sesleri', 'The small sounds of keys and the dial'),
+      description: settings.soundEnabled ? t('Tuşların ve kadranın küçük sesleri', 'The small sounds of keys and the dial')
+        : t('Önce ses efektlerini aç.', 'Turn on sound effects first.'),
       enabled: settings.touchSoundsEnabled !== false,
       disabled: !settings.soundEnabled,
       onPress: toggleTouchSounds,
@@ -402,7 +404,7 @@ export function SettingsModal({
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `butino-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+        link.download = `butino-yedek-${getLocalDateKey()}.json`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -1206,7 +1208,7 @@ export function SettingsModal({
                       ]}
                     >
                       {settings.soundEnabled ? <SoundPreviews /> : null}
-                      {renderOnboardingEntry('tour', t('Tanıtım turunu önizle', 'Preview the guided tour'),
+                      {renderOnboardingEntry('tour', t('Kısa turu önizle', 'Preview the quick tour'),
                         withMascotName(t('Temanı seç ve Buti ile dört ekranı gez.', 'Pick a theme and explore all four screens with Buti.'), mascotName))}
                       {/* Tanıtım Hikayesi Kontrolleri */}
                       <View style={styles.devSubHeader}>
@@ -1216,14 +1218,14 @@ export function SettingsModal({
                             { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
                           ]}
                         >
-                          {t('TANITIM HİKAYESİ', 'ONBOARDING STORY')}
+                          {t('TANITIM', 'INTRODUCTION')}
                         </Text>
                       </View>
 
                       <View style={styles.devActionsRow}>
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel="Tanıtım hikayesini önizle"
+                          accessibilityLabel="Tanıtımı önizle"
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
                             onClose();
@@ -1245,13 +1247,13 @@ export function SettingsModal({
                               { color: palette.text.primary, fontFamily: FONTS.uiSemiBold },
                             ]}
                           >
-                            {t('Hikayeyi Önizle', 'Preview Story')}
+                            {t('Tanıtımı önizle', 'Preview introduction')}
                           </Text>
                         </Pressable>
 
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel="Tanıtım hikayesini baştan başlat"
+                          accessibilityLabel="Tanıtımı baştan başlat"
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
                             onClose();
@@ -1374,7 +1376,7 @@ export function SettingsModal({
                               { color: palette.inkMuted, fontFamily: FONTS.ui },
                             ]}
                           >
-                            {t('Her yenilemede hikayeyi otomatik aç', 'Auto-open story on reload')}
+                            {t('Her yenilemede ilk sayfayı aç', 'Open the first page on every reload')}
                           </Text>
                         </View>
 

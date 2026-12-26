@@ -1,4 +1,4 @@
-/** Sayfanın HTML'inde bekleyen açılış görüntüsü; yayında `scripts/add-launch-shell.mjs` ekler. */
+/** Sayfanın HTML’inde bekleyen açılış görüntüsü; yayında `scripts/add-launch-shell.mjs` kayıtlı temanın renkleriyle ekler. */
 export const LAUNCH_SHELL_ID = 'butino-launch';
 export const LAUNCH_FADE_MS = 120;
 

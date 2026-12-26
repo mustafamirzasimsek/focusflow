@@ -1,8 +1,8 @@
 import type { AppLanguage } from '@/i18n/core';
+import { TAB_LABELS } from '../nav/tabLabels.ts';
 
 export const TOUR_ROUTES = ['/(tabs)', '/(tabs)/pomodoro', '/(tabs)/countdown', '/(tabs)/profile'] as const;
 export const TOUR_PATHS = ['/', '/pomodoro', '/countdown', '/profile'] as const;
-const TAB_LABELS = { tr: ['Liste', 'Odak', 'Geri Sayım', 'Profil'], en: ['List', 'Focus', 'Countdown', 'Profile'] } as const;
 /**
  * Ekranların tura gösterdiği yerler. Tur bunların beşini gezer, bulamadığında yedeğine bakar; ötekiler
  * ekranlarda adlarıyla durur, tura yeni bir adım eklenince ekranlara dokunmak gerekmez.
@@ -18,7 +18,7 @@ const content: readonly (readonly [
   pane: Pane, target: TourAnchorId, fallback: TourAnchorId, titleTr: string, bodyTr: string, titleEn: string, bodyEn: string,
 ])[] = [
   [0, 'task-add', 'list-header', 'İlk görevini yaz', 'Ad yeter. Yanındaki ▶ onu Odak’a taşır.', 'Write your first task', 'A name is enough. ▶ takes it to Focus.'],
-  [1, 'focus-dial', 'focus-mode', 'Süreyi kur', 'Kolu çevir ya da hazır bir süre seç. Bir tur bir saattir.', 'Set the time', 'Turn the knob or pick a preset. One lap is one hour.'],
+  [1, 'focus-dial', 'focus-mode', 'Süreyi kur', 'Kolu çevir ya da hazır bir süre seç. Bir tam dönüş bir saattir.', 'Set the time', 'Turn the knob or pick a preset. One full turn is one hour.'],
   [1, 'focus-start', 'focus-dial', 'Başlat', 'İstediğinde duraklat. Erken bitirirsen çalıştığın süreyi kaydedebilirsin.', 'Press Start', 'Pause anytime. Stop early and you can still save your time.'],
   [2, 'countdown-add', 'countdown-header', 'Bir tarih ekle', 'Sınavını ya da teslimini yaz, kalan günü gör.', 'Add a date', 'Enter an exam or deadline and see the days left.'],
   [3, 'weekly', 'profile-header', 'Haftana bak', 'Hesap gerekmez, kayıtların bu cihazda kalır.', 'See your week', 'No account needed. Your records stay on this device.'],

@@ -11,7 +11,7 @@ import { createStarterTodos, localizeStarterTodo } from './todoHelpers.ts';
  * something away: each returns the very list it was given when the backup has nothing new for it.
  */
 export const MAX_BACKUP_SIZE = 5 * 1024 * 1024;
-const READABLE_VERSIONS: readonly unknown[] = ['1.0', '1.1']; // 1.0 had no countdowns.
+const READABLE_VERSIONS: readonly string[] = ['1.0', '1.1']; // 1.0 had no countdowns.
 
 export interface FocusRecords {
   history: FocusHistoryMap;
@@ -26,7 +26,7 @@ export interface Backup extends FocusRecords {
   skipped: number;
 }
 
-export type BackupProblem = 'damaged' | 'notBackup';
+export type BackupProblem = 'damaged' | 'notBackup' | 'newer' | 'tooLarge';
 export type RestorePart = 'todos' | 'countdowns' | 'focus';
 
 // --- Reading ---
@@ -141,11 +141,23 @@ export function readFocusRecords(source: { focusHistory?: unknown; dailyStats?: 
   };
 }
 
+/** "1.10" comes after "1.9", and every readable version is older than what this returns true for. */
+function isNewerVersion(version: unknown): boolean {
+  if (!isText(version) || !/^\d{1,4}\.\d{1,4}$/.test(version)) return false;
+  const [major, minor] = version.split('.').map(Number);
+  return READABLE_VERSIONS.every((known) => {
+    const [ours, step] = known.split('.').map(Number);
+    return major > ours || (major === ours && minor > step);
+  });
+}
+
 export function readBackup(text: string): Backup | BackupProblem {
-  if (text.length > MAX_BACKUP_SIZE) return 'notBackup';
+  if (text.length > MAX_BACKUP_SIZE) return 'tooLarge';
   let file: unknown;
   try { file = JSON.parse(text.trim()); } catch { return 'damaged'; }
-  if (!isRow(file) || file.app !== 'Butino' || !READABLE_VERSIONS.includes(file.version)) return 'notBackup';
+  if (!isRow(file) || file.app !== 'Butino') return 'notBackup';
+  const { version } = file;
+  if (!READABLE_VERSIONS.some((known) => known === version)) return isNewerVersion(version) ? 'newer' : 'notBackup';
 
   const todos = readRows(file.todos, readTodo);
   const countdowns = readRows(file.countdowns, readCountdown);

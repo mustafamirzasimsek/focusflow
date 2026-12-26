@@ -338,7 +338,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
   const isFinalScene = currentIndex === lastIndex;
   const scene = scenes[currentIndex] ?? scenes[0];
   const offersTour = isFinalScene && (!isPreviewMode || isReplay);
-  const primaryLabel = offersTour ? t(`${mascotName} ile gez`, `Take the tour with ${mascotName}`) : scene.primaryLabel;
+  const primaryLabel = offersTour ? t(`${mascotName} ile kısa tur`, `Quick tour with ${mascotName}`) : scene.primaryLabel;
 
   const panGesture = useMemo(() => {
     const back = (velocity: number) => {
@@ -388,7 +388,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
       ref={storyRoot}
       role="dialog"
       aria-modal
-      accessibilityLabel={t('Butino tanıtımı', 'Butino tour')}
+      accessibilityLabel={t('Butino tanıtımı', 'Butino introduction')}
       accessibilityViewIsModal
       style={[
         StyleSheet.absoluteFill,
@@ -467,10 +467,10 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                   accessibilityRole="button"
                   accessibilityLabel={
                     isReplay
-                      ? t('Tanıtımı kapat', 'Close tour')
+                      ? t('Tanıtımı kapat', 'Close introduction')
                       : isPreviewMode
                       ? t('Önizlemeyi kapat', 'Close preview')
-                      : t('Tanıtımı atla', 'Skip onboarding')
+                      : t('Tanıtımı atla', 'Skip introduction')
                   }
                   onPress={handleSkipOrClose}
                   style={styles.topHit}
