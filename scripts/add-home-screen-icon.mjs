@@ -13,8 +13,8 @@ export const butinoManifest = {
   start_url: base,
   scope: base,
   display: 'standalone',
-  background_color: '#10182B',
-  theme_color: '#10182B',
+  background_color: '#EAE7DF',
+  theme_color: '#EAE7DF',
   icons: [
     { src: base + images[1], sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: base + images[2], sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
