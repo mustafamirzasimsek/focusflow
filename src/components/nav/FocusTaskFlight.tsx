@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import Animated, { cancelAnimation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { StampCheck } from '@/components/ui/StampCheck';
 import { MOTION_CURVES, MOTION_DURATIONS } from '@/theme/motion';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -39,13 +39,15 @@ export function copyCard(node: FlightNode | null, title: string): HTMLElement | 
   return copy;
 }
 
-export function FocusTaskFlight({ title, tint, source, destination, copy, onDone }: {
+export function FocusTaskFlight({ title, tint, source, destination, copy, onLand, onDone }: {
   title: string;
   /** Kartın ayrıntıları; kart kalkarken söner. */
   copy: HTMLElement | null;
   tint: string;
   source: FlightRect;
   destination: FlightRect | null;
+  /** Kart satıra değdi; yolun kalan binde on beşi yalnız durulmadır. */
+  onLand: () => void;
   onDone: () => void;
 }) {
   const { palette } = useAppTheme();
@@ -53,11 +55,14 @@ export function FocusTaskFlight({ title, tint, source, destination, copy, onDone
   const progress = useSharedValue(0);
   useEffect(() => {
     if (!destination) return;
-    progress.set(withTiming(1, { duration: 265, easing: MOTION_CURVES.enter }, (done) => {
+    progress.set(withTiming(1, { duration: 420, easing: MOTION_CURVES.glide }, (done) => {
       if (done) scheduleOnRN(onDone);
     }));
     return () => cancelAnimation(progress);
   }, [destination, onDone, progress]);
+  useAnimatedReaction(() => progress.get() > 0.985, (landed, before) => {
+    if (landed && before === false) scheduleOnRN(onLand);
+  });
   const details = useSharedValue(1);
   const detailBox = useRef<React.ComponentRef<typeof Animated.View>>(null);
   useLayoutEffect(() => {

@@ -32,8 +32,9 @@ const SKIP = [
   'components/profile/FocusHistoryCard.tsx', // unused
 ];
 const FINE = {
-  'app/(tabs)/pomodoro.tsx': ['clockOverlay', 'closeCustomBtn'], // the digits themselves; the row's full height
+  'app/(tabs)/pomodoro.tsx': ['closeCustomBtn'], // the row's full height
   'app/(tabs)/profile.tsx': ['managePlanBtn', 'proCtaContent'], // subscriptions are off
+  'components/pomodoro/LiveDial.tsx': ['overlay'], // the digits themselves
   'components/auth/AuthTerminalCard.tsx': ['tabItem'], // fills the 44 px track
   'components/ui/SegmentedControl.tsx': ['item'], // fills the 44 px track
   'components/pro/PaywallModal.tsx': ['planCard'],

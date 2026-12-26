@@ -49,7 +49,7 @@ export function Collapsible({ open, children, style, animateHeight = true, appea
     cancelAnimation(progress);
     progress.set(withTiming(target, {
       duration: target ? MOTION_DURATIONS.expand : MOTION_DURATIONS.collapse,
-      easing: target ? MOTION_CURVES.enter : MOTION_CURVES.move,
+      easing: target ? MOTION_CURVES.glide : MOTION_CURVES.move,
       reduceMotion: ReduceMotion.Never,
     }, (finished) => {
       if (finished && target === 0) scheduleOnRN(finishClose, run);

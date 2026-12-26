@@ -98,7 +98,7 @@ export function useDockScrub({
 
     function reset(suppress = false) {
       finish(-1);
-      suppressPointerClick ||= suppress;
+      if (suppress) suppressPointerClick = true;
       const id = press?.id;
       press = undefined;
       if (id !== undefined && element instanceof HTMLElement && element.hasPointerCapture(id)) {

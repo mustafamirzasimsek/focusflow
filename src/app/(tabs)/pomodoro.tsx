@@ -2,7 +2,6 @@ import { isUltraTheme } from '@/types/todo';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor, useTourVisit } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
-import { usePathname } from 'expo-router';
 import { Game2048Modal } from '@/components/games/Game2048Modal';
 import { GameKey } from '@/components/games/GameKey';
 import { useBreakGame } from '@/components/games/useBreakGame';
@@ -42,15 +41,16 @@ import { ModuleBadge } from '@/components/icons/ModuleBadge';
 import { PlayPauseIcon } from '@/components/icons/PlayPauseIcon';
 import { CycleTowers } from '@/components/pomodoro/CycleTowers';
 import { FocusCompleteModal } from '@/components/pomodoro/FocusCompleteModal';
-import { DialClock } from '@/components/pomodoro/DialClock';
 import { type CrownHandle, DialCrown } from '@/components/pomodoro/DialCrown';
 import type { DialSpot } from '@/components/pomodoro/DialFlight';
-import { FocusDial, lapArrivalMs } from '@/components/pomodoro/FocusDial';
-import { DIAL_TEXT_MAX_SCALE, fitDial, windedSegments } from '@/utils/dialSteps';
+import { lapArrivalMs } from '@/components/pomodoro/FocusDial';
+import { DurationChips, LiveClock, LiveRing } from '@/components/pomodoro/LiveDial';
+import { DIAL_TEXT_MAX_SCALE, fitDial } from '@/utils/dialSteps';
 import { WIND_UP_MS } from '@/utils/dialTurn';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
 import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
+import { fadeCopy, revealWords, takeCopy, type LeavingCopy } from '@/utils/leavingCopy';
 import type { FlightRect } from '@/components/nav/focusFlightGeometry';
 import { TaskPickerModal } from '@/components/pomodoro/TaskPickerModal';
 import { ProBadge } from '@/components/pro/ProBadge';
@@ -62,11 +62,10 @@ import { FRAMED_FIELD } from '@/components/ui/framedField';
 import { RollingText } from '@/components/ui/RollingText';
 import { RollLabel } from '@/components/ui/RollLabel';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { SelectChip } from '@/components/ui/SelectChip';
 import { StampCheck } from '@/components/ui/StampCheck';
 import { StrikeText } from '@/components/ui/StrikeText';
 import { TactilePressable } from '@/components/ui/TactilePressable';
-import { useAppData, usePomodoroSeconds } from '@/context/AppDataContext';
+import { useAppData, usePomodoroSecondsReader, usePomodoroSecondsValue } from '@/context/AppDataContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
@@ -87,14 +86,15 @@ import {
   type PomodoroPhase,
   type PomodoroPreset,
 } from '@/types/todo';
-import { BREAK_TIPS, breakTip, type DialLine, dialLine } from '@/utils/dialLine';
+import { BREAK_NAME_SECONDS, BREAK_TIPS, breakTip, type DialLine, dialLine } from '@/utils/dialLine';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
+import { useStableCallback } from '@/utils/useStableCallback';
+import { createWinding } from '@/utils/winding';
 import {
   clampCustomMinutes,
   elapsedFocusMinutes,
-  formatCountdown,
   MAX_CUSTOM_MINUTES,
   MIN_CUSTOM_MINUTES,
   POMODORO_CYCLE_LENGTH,
@@ -141,6 +141,9 @@ const PHASE_TABS: {
 
 
 type FocusInstrumentMode = 'pomodoro' | 'stopwatch';
+const PANEL_ID: Record<FocusInstrumentMode, string> = { pomodoro: 'pomodoro-motion-panel', stopwatch: 'stopwatch-motion-panel' };
+/** Giden sayaç bu sürede söner; gelenin yazıları ondan sonra belirir. */
+const LEAVING_MS = 100;
 
 /** Kadran, uygulama her açıldığında bir kez kendini kurar. Sekmeler arasında gezinmek yeniden başlatmaz. */
 let woundUp = false;
@@ -152,12 +155,14 @@ function getPresetMinutesForPhase(preset: PomodoroPreset, phase: PomodoroPhase):
 }
 
 export default function PomodoroScreen({
+  isActive: isFocusTabActive = true,
   countdownFocusRequest = null,
   onConsumeCountdownFocus,
   flightAnchor,
   hiddenFlightTask,
   onCaptured,
 }: {
+  isActive?: boolean;
   countdownFocusRequest?: number | null;
   onConsumeCountdownFocus?: (id: number) => void;
   flightAnchor?: (node: FlightNode | null) => void;
@@ -165,7 +170,6 @@ export default function PomodoroScreen({
   /** Yakalanan fikir kaydedildi; `spot` yazının ekrandaki yeri. */
   onCaptured?: (title: string, spot: FlightRect) => void;
 }) {
-  const isFocusTabActive = usePathname() === '/pomodoro';
   const { palette, settings, toggleThemeMode } = useAppTheme();
   const ultra = isUltraTheme(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
@@ -227,13 +231,13 @@ export default function PomodoroScreen({
     if (instrumentMode !== 'pomodoro') return;
     flightAnchor?.(node);
   }, [flightAnchor, instrumentMode, taskAnchor]);
-  const remainingSeconds = usePomodoroSeconds(isFocusTabActive && instrumentMode === 'pomodoro');
+  // Saniyeyi yalnız kadran ve rakamlar dinler; ekran, dokunuş anında okur.
+  const readSeconds = usePomodoroSecondsReader();
+  const dialLive = isFocusTabActive && instrumentMode === 'pomodoro';
   const [pickerSource, setPickerSource] = useState<'manual' | 'countdown' | null>(null);
   const lastCountdownFocus = useRef<number | null>(null);
   const openManualPicker = useCallback(() => setPickerSource('manual'), []);
   const closeTaskPicker = useCallback(() => setPickerSource(null), []);
-
-
 
   useEffect(() => {
     if (pickerSource !== 'countdown' || (isFocusTabActive && !hasActiveTimerProgress)) return;
@@ -250,7 +254,7 @@ export default function PomodoroScreen({
   }, [hasActiveTimerProgress, isFocusTabActive, pickerSource, setFocusedTodoId]);
   // Çalışılan süreyi bırakan dokunuş önce kadranın ortasında sorulur; aynı yere ikinci dokunuş onaylar.
   // Tek soru vardır. Duraklatınca, başlatınca ya da süre dolunca kalkar.
-  const worked = phase === 'odak' ? elapsedFocusMinutes(totalPhaseSeconds, remainingSeconds) : 0;
+  const worked = usePomodoroSecondsValue(dialLive, (seconds) => phase === 'odak' ? elapsedFocusMinutes(totalPhaseSeconds, seconds) : 0);
   const questionTime = useQuestionTime();
   const [asked, setAsked] = useState<{ key: string; phase: PomodoroPhase; running: boolean } | null>(null);
   const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -284,22 +288,26 @@ export default function PomodoroScreen({
   const windBack = useCallback((degrees: number, from: number) => {
     setRewind((last) => ({ id: (last?.id ?? 0) + 1, degrees, from }));
   }, []);
-  const elapsedDegrees = totalPhaseSeconds > 0 ? 360 * Math.max(0, Math.min(1, 1 - remainingSeconds / totalPhaseSeconds)) : 0;
+  /** Kolu, sayacın durduğu yerden geri kurar. */
+  const windBackFrom = (seconds = readSeconds()) => {
+    windBack(totalPhaseSeconds > 0 ? 360 * Math.max(0, Math.min(1, 1 - seconds / totalPhaseSeconds)) : 0, seconds);
+  };
   const handleResetPress = () => {
     if (hasActiveTimerProgress) {
       if (!confirms('reset')) return;
-      windBack(elapsedDegrees, remainingSeconds);
+      windBackFrom();
     } else dropQuestion();
     resetTimer();
   };
   const handleSkipPress = () => {
     if (worked > 0 && !confirms('skip')) return;
-    if (skipPhase() && worked > 0) windBack(elapsedDegrees, remainingSeconds);
+    const seconds = readSeconds();
+    if (skipPhase() && worked > 0) windBackFrom(seconds);
   };
   const game = useBreakGame({ phase, isRunning, dialShown: instrumentMode === 'pomodoro' });
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
   const [customEditorOpen, setCustomEditorOpen] = useState(false);
-  const [windingMinutes, setWindingMinutes] = useState<number | null>(null);
+  const [winding] = useState(createWinding);
   const crown = useRef<CrownHandle>(null);
   const [customInputText, setCustomInputText] = useState('');
   const [customError, setCustomError] = useState(false);
@@ -312,7 +320,7 @@ export default function PomodoroScreen({
     dialAnchor(node);
   }, [dialAnchor]);
   const dialSeat = useSharedValue(1);
-  const findDial = useCallback((found: (spot: DialSpot | null) => void) => {
+  const findDial = useStableCallback((found: (spot: DialSpot | null) => void) => {
     if (!isFocusTabActive || instrumentMode !== 'pomodoro' || !dialNode.current) { found(null); return; }
     dialNode.current.measureInWindow((x, y, width, height) => {
       // Pencere açıkken ekran biraz geri çekilidir; kadranın, ekran yerine dönünce duracağı yer aranır.
@@ -325,7 +333,7 @@ export default function PomodoroScreen({
       const seen = width > 0 && spot.x > 0 && spot.x < windowWidth && spot.y > 0 && spot.y < windowHeight;
       found(seen ? spot : null);
     });
-  }, [dialSize, instrumentMode, isFocusTabActive, windowHeight, windowWidth]);
+  });
   // Kadran yoldayken yuvadaki rakamlar da görünmez; dönen dilimler yazının üstünden geçmez.
   const digitsIn = useSharedValue(1);
   const digitsStyle = useAnimatedStyle(() => ({ opacity: digitsIn.get() }));
@@ -348,25 +356,30 @@ export default function PomodoroScreen({
   }, [settings, windBack]);
   useEffect(() => {
     if (completedSessionPrompt || dialSeat.get() === 1) return;
-    dialSeat.set(reducedMotion ? 1 : withTiming(1, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.enter }));
+    dialSeat.set(reducedMotion ? 1 : withTiming(1, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.glide }));
     digitsIn.set(1);
   }, [completedSessionPrompt, dialSeat, digitsIn, reducedMotion]);
 
   // İki sayaç, tek kadran: gelen kadran öbürünün durduğu yerden kendi yerine kayar, çevresi sonra belirir.
   const watchDial = useRef<React.ComponentRef<typeof View> | null>(null);
   const leavingTop = useRef<number | null>(null);
+  /** Giden sayacın son görüntüsü: rakamları, kolu ve tuşları tek karede kaybolmaz, kadranla kayarken söner. */
+  const leavingFace = useRef<LeavingCopy[]>([]);
   const [glide, setGlide] = useState({ turn: 0, from: 0 });
   const glided = useSharedValue(0);
   const modeRef = useRef<FocusInstrumentMode>('pomodoro');
   const selectInstrument = useCallback((next: FocusInstrumentMode, feedback = true) => {
     if (modeRef.current === next) return;
     readFlightRect(modeRef.current === 'pomodoro' ? dialNode.current : watchDial.current, (rect) => { leavingTop.current = rect?.y ?? null; });
+    leavingFace.current = Platform.OS === 'web' && !reducedMotion
+      ? [PANEL_ID[modeRef.current], 'focus-capture']
+        .map((id) => takeCopy(document.querySelector(`[data-testid="${id}"]`))).filter((copy) => copy !== null) : [];
     modeRef.current = next;
     if (feedback) {
       void triggerSelectHaptic(settings.hapticsEnabled);
     }
     setInstrumentMode(next);
-  }, [settings.hapticsEnabled]);
+  }, [reducedMotion, settings.hapticsEnabled]);
   // Kısa tur kadranı anlatır: Kronometre açıksa yerine Pomodoro görünür, tur bitince geri gelir. Kronometre arkada işler.
   useTourVisit('/pomodoro', useCallback(() => {
     const left = modeRef.current;
@@ -375,14 +388,19 @@ export default function PomodoroScreen({
   }, [selectInstrument]));
   useLayoutEffect(() => {
     const from = leavingTop.current;
+    const face = leavingFace.current;
     leavingTop.current = null;
+    leavingFace.current = [];
     if (from === null || reducedMotion) return;
     readFlightRect(instrumentMode === 'pomodoro' ? dialNode.current : watchDial.current, (rect) => {
-      if (rect && rect.h > 0) setGlide((last) => ({ turn: last.turn + 1, from: from - rect.y }));
+      if (!rect || rect.h <= 0) return;
+      setGlide((last) => ({ turn: last.turn + 1, from: from - rect.y }));
+      for (const copy of face) fadeCopy(copy, LEAVING_MS, rect.y - from);
+      if (face.length > 0) revealWords(document.querySelector(`[data-testid="${PANEL_ID[instrumentMode]}"]`), LEAVING_MS);
     });
   }, [instrumentMode, reducedMotion]);
   useEffect(() => {
-    glided.set(withTiming(glide.turn, { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }));
+    glided.set(withTiming(glide.turn, { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never }));
   }, [glide.turn, glided]);
 
   useEffect(() => {
@@ -407,7 +425,7 @@ export default function PomodoroScreen({
     transform: [{ translateY: glide.from * Math.max(0, Math.min(1, glide.turn - glided.get())) }],
   }), [glide]);
   const aroundHero = useAnimatedStyle(() => ({
-    opacity: interpolate(glide.turn - glided.get(), [0, 0.22, 1], [1, 0, 0], Extrapolation.CLAMP),
+    opacity: interpolate(glide.turn - glided.get(), [0.05, 0.45, 1], [1, 0, 0], Extrapolation.CLAMP),
   }), [glide]);
 
   useEffect(() => {
@@ -502,11 +520,6 @@ export default function PomodoroScreen({
   // Koyu temada seçili yazı bir ton açılır; renkli zeminin üstünde de okunur.
   const phaseInk = stage !== 'odak' ? palette.text[stage === 'kisa_mola' ? 'success' : 'violet'] : palette.isDark ? palette.brand.primaryMuted : palette.text.primary;
 
-  const elapsedRatio = ended ? 1
-    : totalPhaseSeconds > 0
-      ? Math.max(0, Math.min(1, (totalPhaseSeconds - remainingSeconds) / totalPhaseSeconds))
-      : 0;
-
   // Kadranın kolu yalnız sayaç başlamadan önce durur. Çevirirken rakamlar ve dilimler kolu izler.
   const windable = timerReady && !ended && !isRunning && !hasActiveTimerProgress;
   const setMinutes = Math.max(MIN_CUSTOM_MINUTES, Math.round(totalPhaseSeconds / 60));
@@ -524,17 +537,12 @@ export default function PomodoroScreen({
     const end = setTimeout(() => setArriving(false), WIND_UP_MS + 200);
     return () => clearTimeout(end);
   }, [arriving]);
-  const turningMinutes = windable ? windingMinutes : null;
   // Hazır sürelerden birine denk gelen dakika o tuşu seçili gösterir. Kol çevrilirken seçim yerinden oynamaz,
   // geçilen her hazır sürede yanıp sönmez; kol bırakılınca oturur.
-  const chosenMinutes = turningMinutes ?? customDurationMinutes;
-  const chosenPreset = chosenMinutes === null ? preset
+  const chosenPreset = customDurationMinutes === null ? preset
     // Odakta elle yazılan süre özel kalır; molada tuşlar yalnız dakikayı gösterir.
-    : turningMinutes !== null || stage === 'odak' ? undefined
-    : [preset, ...sortedPresets].find((item) => getPresetMinutesForPhase(item, stage) === chosenMinutes);
-  const customMinutes = chosenPreset ? null : chosenMinutes;
-  const shownSeconds = ended ? 0 : turningMinutes === null ? remainingSeconds : turningMinutes * 60;
-  const formattedTime = formatCountdown(shownSeconds);
+    : stage === 'odak' ? undefined
+    : [preset, ...sortedPresets].find((item) => getPresetMinutesForPhase(item, stage) === customDurationMinutes);
   // Son turun sonunda yazılan "nerede kaldın" satırı; görev bitince yerini başlığa bırakır.
   const leftOff = focusedTodo && !focusedTodo.completed ? focusedTodo.resumeNote : undefined;
   const focusedCategory = focusedTodo ? CATEGORY_MAP[focusedTodo.category] : null;
@@ -581,9 +589,9 @@ export default function PomodoroScreen({
     }
     if (worked > 0 && !confirms(`custom:${validMinutes}`)) return;
     crown.current?.drop();
-    setWindingMinutes(null);
+    winding.set(null);
     if (hasActiveTimerProgress) {
-      windBack(elapsedDegrees, remainingSeconds);
+      windBackFrom();
       feel('rewind', settings);
     }
     setCustomPhaseDuration(validMinutes, hasActiveTimerProgress);
@@ -599,9 +607,9 @@ export default function PomodoroScreen({
       setCustomError(false);
     }
     crown.current?.drop();
-    setWindingMinutes(null);
+    winding.set(null);
     if (hasActiveTimerProgress) {
-      windBack(elapsedDegrees, remainingSeconds);
+      windBackFrom();
       feel('rewind', settings);
     }
     selectPhase(nextPhase);
@@ -615,8 +623,8 @@ export default function PomodoroScreen({
     }
     // Süzülen kol, basılan tuşun süresini sonradan değiştirmesin.
     if (!turned) crown.current?.drop();
-    setWindingMinutes(null);
-    if (hasActiveTimerProgress) windBack(elapsedDegrees, remainingSeconds);
+    winding.set(null);
+    if (hasActiveTimerProgress) windBackFrom();
     // Kol parmakla bırakıldıysa sesini zaten verdi; hazır süreye basınca tek bir dişe oturur.
     if (!turned) feel(hasActiveTimerProgress ? 'rewind' : 'detent', settings);
     if (stage === 'odak') selectPreset(nextPreset, true);
@@ -625,7 +633,7 @@ export default function PomodoroScreen({
 
   const turnedAt = useRef(0);
   const handleTurn = useCallback((minutes: number) => {
-    setWindingMinutes(minutes);
+    winding.set(minutes);
     const inFive = minutes % 5;
     const now = performance.now();
     // Kol savrulunca ara dişlerin sesi susar, yalnız beşlikler sayılır; yoksa dişler birbirine karışıp vızıldar.
@@ -633,11 +641,11 @@ export default function PomodoroScreen({
     turnedAt.current = now;
     if (inFive === 0) feel('detent', settings, minutes % 15 === 0 ? 1 : 0);
     else feel('tick', fast ? { ...settings, soundEnabled: false } : settings, inFive - 1);
-  }, [settings]);
+  }, [settings, winding]);
   const handleTurnStop = useCallback(() => feel('stop', settings), [settings]);
 
   const handleTurnEnd = (minutes: number) => {
-    setWindingMinutes(null);
+    winding.set(null);
     if (minutes === setMinutes || !windable) return;
     const match = presetForMinutes(stage, minutes, preset, sortedPresets);
     if (match) handlePresetSelect(match, true);
@@ -652,7 +660,7 @@ export default function PomodoroScreen({
   const handleStartOrPause = () => {
     dropQuestion();
     // Kol hâlâ süzülüyorsa gösterdiği dakikada durur, sayaç o dakikayla başlar.
-    if (windingMinutes !== null) {
+    if (winding.get() !== null) {
       crown.current?.settle();
       setTimeout(() => startLatest.current(), 0);
       return;
@@ -666,9 +674,11 @@ export default function PomodoroScreen({
   };
 
   const askTone = skipConfirming ? palette.success : palette.danger;
+  // Molanın adı ilk saniyelerde durur, sonra yerini öneriye bırakır; ondan ötesini ekran saymaz.
+  const breakSeconds = usePomodoroSecondsValue(dialLive, (seconds) => stage === 'odak' ? 0 : Math.min(BREAK_NAME_SECONDS, totalPhaseSeconds - seconds));
   // Kadranın ortasındaki tek satır. Hangi sözün önce geldiği `dialLine` içinde yazılıdır.
   const line = dialLine({
-    question, ended, isRunning, phase: stage, elapsedSeconds: totalPhaseSeconds - remainingSeconds,
+    question, ended, isRunning, phase: stage, elapsedSeconds: breakSeconds,
     gameNote: game.note, started: hasActiveTimerProgress,
   });
   const tip = BREAK_TIPS[breakTip(dailyStats.completedSessions, stage)];
@@ -682,7 +692,6 @@ export default function PomodoroScreen({
     paused: t('Duraklatıldı', 'Paused'),
     idle: t(currentTab.idleTr, currentTab.idleEn),
   };
-  const isCustomActive = customMinutes !== null || customEditorOpen;
 
   // Minimalist donanım üst çubuğu
   const header = (
@@ -748,7 +757,7 @@ export default function PomodoroScreen({
   );
   const watchPanel = (
     <View
-      testID="stopwatch-motion-panel"
+      testID={PANEL_ID.stopwatch}
       style={[
         styles.modePanel,
         instrumentMode === 'stopwatch' ? styles.modePanelVisible : styles.modePanelHidden,
@@ -879,51 +888,38 @@ export default function PomodoroScreen({
           />
 
           <Animated.View style={[styles.dialRingWrap, dialPulseStyle]}>
-            <FocusDial
+            <LiveRing
+              winding={winding}
+              windable={windable}
+              parked={parked}
+              setMinutes={setMinutes}
+              totalSeconds={totalPhaseSeconds}
+              ended={ended}
+              live={dialLive}
               size={dialSize}
-              progressRatio={elapsedRatio}
               running={isRunning || ended}
               held={held}
-              wound={windable && !parked ? windedSegments(turningMinutes ?? setMinutes) : 0}
-                    pastHour={windable && !parked && (turningMinutes ?? setMinutes) > 60}
               windingUp={arriving}
-              turning={turningMinutes !== null}
               away={dialAway}
               activeColor={dialAway ? palette.success : phaseAccent}
               paintKey={paintKey}
             />
           </Animated.View>
 
-          <Pressable
-            disabled={isRunning}
+          <LiveClock
+            winding={winding}
+            windable={windable}
+            ended={ended}
+            live={dialLive}
+            running={isRunning}
+            held={held}
+            rewind={rewind}
+            ghost={settings.crtEnabled && display.texture === 'ghost'}
+            scale={digitScale}
+            digits={[styles.clockDigits, NUMERIC_TEXT_STYLE, material.digits, { color: display.ink, fontFamily: FONTS.numericBold }]}
+            faceStyle={digitsStyle}
             onPress={handleClockPress}
-            accessibilityRole={isRunning ? 'timer' : 'button'}
-            accessibilityLabel={
-              isRunning
-                ? t(`Kalan süre ${formattedTime}`, `Time remaining ${formattedTime}`)
-                : t(
-                    `Süre ${formattedTime}. Başka bir dakika yazmak için dokun.`,
-                    `Duration ${formattedTime}. Tap to type your own minutes.`
-                  )
-            }
-            style={({ pressed }) => [
-              styles.clockOverlay,
-              !isRunning && pressed ? styles.clockOverlayPressed : null,
-            ]}
           >
-            {/* Süre seçerken basamaklar döner; sayaç işlerken her saniye dönmez, anında değişir. */}
-            <Animated.View style={[styles.clockFace, digitsStyle]}>
-            <DialClock
-              seconds={shownSeconds}
-              rewind={rewind}
-              held={held}
-              still={isRunning || turningMinutes !== null || !isFocusTabActive}
-              ghost={settings.crtEnabled && display.texture === 'ghost'}
-              format={formatCountdown}
-              regular={{ height: Math.round(52 * digitScale), fontSize: Math.round(45 * digitScale) }}
-              compact={{ height: Math.round(40 * digitScale), fontSize: Math.round(34 * digitScale), letterSpacing: 0.5 }}
-              style={[styles.clockDigits, NUMERIC_TEXT_STYLE, material.digits, { color: display.ink, fontFamily: FONTS.numericBold }]}
-            />
             <RollLabel
               height={15} maxScale={DIAL_TEXT_MAX_SCALE}
               style={{ minWidth: Math.round(dialSize * 0.62) }}
@@ -936,8 +932,7 @@ export default function PomodoroScreen({
                   : { color: isRunning ? phaseInk : display.ink, opacity: isRunning ? 1 : 0.78, fontFamily: FONTS.monoMedium },
               ]}
             />
-            </Animated.View>
-          </Pressable>
+          </LiveClock>
 
           <DialCrown
             ref={crown}
@@ -959,44 +954,26 @@ export default function PomodoroScreen({
       </View>
 
       {/* Tuşlar ekranın dışında, gövdededir. Süre önayarları (15 / 25 / 50 dk) + Özel süre çipi */}
-      <Animated.View style={[styles.presetRow, quietStyle]}>
-        {sortedPresets.map((p) => {
-          const isSelected = chosenPreset?.id === p.id;
-          const chipMinutes = getPresetMinutesForPhase(p, stage);
-          return (
-            <SelectChip
-              key={p.id}
-              {...(worked > 0 && question !== `preset:${p.id}` ? {} : OWN_SOUND)}
-              rolls
-              blendKey={stage}
-              label={`${chipMinutes} ${t('dk', 'min')}`}
-              selected={isSelected}
-              accessibilityLabel={t(`${chipMinutes} dakika`, `${chipMinutes} minutes`)}
-              onPress={() => handlePresetSelect(p)}
-              accent={phaseInk}
-              accentSoft={phaseSoft}
-              accentBorder={phaseBorder}
-              style={styles.presetChip}
-              textStyle={[styles.presetText, NUMERIC_TEXT_STYLE, { fontFamily: FONTS.numeric }]}
-            />
-          );
-        })}
-
-        <SelectChip
-          blendKey={stage}
-          label={customMinutes !== null
-            ? t(`Özel · ${customMinutes} dk`, `Custom · ${customMinutes} min`)
-            : t('Özel', 'Custom')}
-          selected={isCustomActive}
-          accessibilityLabel={t('Özel süre gir', 'Enter custom duration')}
-          onPress={handleToggleCustomEditor}
-          accent={phaseInk}
-          accentSoft={phaseSoft}
-          accentBorder={phaseBorder}
-          style={[styles.presetChip, styles.customChip]}
-          textStyle={[styles.presetText, NUMERIC_TEXT_STYLE, { fontFamily: FONTS.numeric }]}
-        />
-      </Animated.View>
+      <DurationChips
+        winding={winding}
+        windable={windable}
+        presets={sortedPresets}
+        minutesOf={(item) => getPresetMinutesForPhase(item, stage)}
+        selected={chosenPreset?.id}
+        custom={chosenPreset ? null : customDurationMinutes}
+        editing={customEditorOpen}
+        asks={(item) => worked > 0 && question !== `preset:${item.id}`}
+        onPreset={handlePresetSelect}
+        onCustom={handleToggleCustomEditor}
+        blendKey={stage}
+        accent={phaseInk}
+        accentSoft={phaseSoft}
+        accentBorder={phaseBorder}
+        style={[styles.presetRow, quietStyle]}
+        chipStyle={styles.presetChip}
+        customStyle={styles.customChip}
+        textStyle={styles.presetText}
+      />
 
       {/* Satır içi Özel Süre Giriş Alanı */}
       <Collapsible open={customEditorOpen} style={styles.customEditorWrap}>
@@ -1137,7 +1114,7 @@ export default function PomodoroScreen({
   );
   // Dikkat dağıtmayan hızlı fikir yakalama
   const capture = (
-    <Animated.View style={aroundHero}>
+    <Animated.View testID="focus-capture" style={aroundHero}>
     <TactilePressable
       accessibilityRole="button"
       accessibilityLabel={t(
@@ -1242,7 +1219,7 @@ export default function PomodoroScreen({
             {!sideways && header}
             {!sideways && modeSwitch}
             {watchPanel}
-            <View testID="pomodoro-motion-panel"
+            <View testID={PANEL_ID.pomodoro}
               style={[styles.modePanel, instrumentMode === 'pomodoro' ? styles.modePanelVisible : styles.modePanelHidden]}>
               {!sideways && aroundDial}
               {hero}
@@ -1396,19 +1373,6 @@ const styles = StyleSheet.create({
   dialRingWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  clockOverlay: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.md,
-    gap: 3,
-  },
-  clockFace: { alignItems: 'center', gap: 3 },
-  clockOverlayPressed: {
-    opacity: 0.72,
   },
   clockDigits: {
     letterSpacing: 1,

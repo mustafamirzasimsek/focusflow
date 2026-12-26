@@ -39,6 +39,7 @@ jobs:
           grep -E '^(not ok|# (tests|pass|fail)|RESULT)' /tmp/tests.txt; grep -A30 '^not ok' /tmp/tests.txt | head -150
           cp package-lock.json /tmp/lock.json; npm install --package-lock-only --ignore-scripts --no-audit --no-fund > /tmp/l.txt 2>&1; diff /tmp/lock.json package-lock.json > /tmp/lock.diff; echo "RESULT lock-differs=$?"; head -60 /tmp/lock.diff; cp /tmp/lock.json package-lock.json
           npx expo install --check > /tmp/versions.txt 2>&1 < /dev/null; echo "RESULT expo-versions=$?"; tail -15 /tmp/versions.txt
+          node scripts/stress/compiled.cjs 2>&1 | tail -40
           npx expo config --type public > /tmp/config.txt 2>&1; echo "RESULT expo-config=$?"; tail -40 /tmp/config.txt
           npx expo export --platform android --platform ios --output-dir /tmp/native > /tmp/n.txt 2>&1; echo "RESULT native-bundle=$?"; tail -12 /tmp/n.txt
           exit 0
@@ -68,7 +69,7 @@ jobs:
             npm ci > /tmp/i-$1.txt 2>&1 || tail -20 /tmp/i-$1.txt
             npm i --no-save --no-audit --no-fund expo-atlas@^0.5.0 > /tmp/a-$1.txt 2>&1 || tail -5 /tmp/a-$1.txt
             rm -rf .expo; EXPO_ATLAS=true npx expo export --clear --platform web --output-dir /tmp/$1 > /tmp/e-$1.txt 2>&1 || { tail -40 /tmp/e-$1.txt; npx expo export --clear --platform web --output-dir /tmp/$1 > /tmp/e-$1.txt 2>&1 || tail -40 /tmp/e-$1.txt; }
-            node scripts/harden-public-web.mjs /tmp/$1/index.html && node scripts/add-home-screen-icon.mjs /tmp/$1 && { [ ! -f scripts/preload-first-fonts.mjs ] || { node scripts/preload-first-fonts.mjs /tmp/$1 && node scripts/add-launch-shell.mjs /tmp/$1; }; } && node scripts/prepare-public-offline.mjs github-pages /tmp/$1 && cp /tmp/$1/index.html /tmp/$1/404.html
+            node scripts/harden-public-web.mjs /tmp/$1/index.html && node scripts/add-home-screen-icon.mjs /tmp/$1 && { [ ! -f scripts/add-launch-shell.mjs ] || node scripts/add-launch-shell.mjs /tmp/$1; } && node scripts/prepare-public-offline.mjs github-pages /tmp/$1 && cp /tmp/$1/index.html /tmp/$1/404.html
             node /tmp/bench/size.mjs /tmp/$1 .expo/atlas.jsonl $1
           }
           cp -r scripts/bench /tmp/bench
@@ -81,7 +82,7 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           case "$MESSAGE" in *'[loads]'*)
-            export LOADS_ONLY=1 RUNS=11; cp -r /tmp/after /tmp/nopre; sed -i '/rel="preload" as="font"/d' /tmp/nopre/index.html; grep -c preload /tmp/after/index.html /tmp/nopre/index.html;; esac
+            export LOADS_ONLY=1 RUNS=11;; esac
           timeout 780 node /tmp/bench/bench.mjs || echo "RESULT bench failed"
 
   build:
@@ -107,7 +108,7 @@ jobs:
           grep -rl supabase /tmp/web/guest/_expo | head -3; echo "guest above, account below"; grep -rl supabase /tmp/web/account/_expo | head -3
           GITHUB_PAGES=true EXPO_PUBLIC_BUTINO_EMAIL_AUTH=false npx expo export --clear --platform web --output-dir /tmp/web/pages > /tmp/e3.txt 2>&1 || tail -30 /tmp/e3.txt
           cd "$GITHUB_WORKSPACE"; P=/tmp/web/pages
-          node scripts/harden-public-web.mjs $P/index.html && node scripts/add-home-screen-icon.mjs $P && node scripts/preload-first-fonts.mjs $P && node scripts/add-launch-shell.mjs $P && node scripts/prepare-public-offline.mjs local $P && cp $P/index.html $P/404.html
+          node scripts/harden-public-web.mjs $P/index.html && node scripts/add-home-screen-icon.mjs $P && node scripts/add-launch-shell.mjs $P && node scripts/prepare-public-offline.mjs local $P && cp $P/index.html $P/404.html
           ls -la /tmp/web/* | head -60
           echo "=== guest index"; cat /tmp/web/guest/index.html; echo; echo "=== pages index"; head -c 9000 /tmp/web/pages/index.html; echo; ls -R /tmp/web/guest | grep -v wav | head -80
           SITE=/tmp/web/guest PUB=/tmp/web/page python3 scripts/stress/paketle.py IBMPlexMono_400Regular IBMPlexMono_500Medium IBMPlexMono_600SemiBold IBMPlexMono_700Bold PixelifySans_700Bold | tail -5; ls -la /tmp/web/page /tmp/web/page/js /tmp/web/page/f; ls /tmp/web/page/s | wc -l

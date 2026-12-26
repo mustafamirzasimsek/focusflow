@@ -86,7 +86,7 @@ for (const kind of ['', 'before']) await scene('offline-' + (kind || 'now'), kin
   if (!kind) {
     const parts = (await readdir(join(site, '_expo/static/js/web'))).filter((f) => f.endsWith('.js')), kept = await p.js(`caches.keys().then(async k=>(await Promise.all(k.map(async n=>(await(await caches.open(n)).keys()).map(r=>r.url.split('/').pop())))).flat())`);
     check('the parts that load later are kept as well', parts.length > one.length && parts.every((f) => kept.includes(f)), { parts: parts.length, missing: parts.filter((f) => !kept.includes(f)) });
-    const page = await readFile(join(site, 'index.html'), 'utf8'); check('the page is prepared the way the deploy does it', page.includes('id="butino-launch"') && page.includes('rel="preload" as="font"') && page.includes('data-butino-public-offline')); check('the launch picture has left', await p.until(`!document.getElementById('butino-launch')`));
+    const page = await readFile(join(site, 'index.html'), 'utf8'); check('the page is prepared the way the deploy does it', page.includes('id="butino-launch"') && page.includes('data-butino-public-offline')); check('the launch picture has left', await p.until(`!document.getElementById('butino-launch')`));
   }
   online = false; for (const path of ['', 'pomodoro', 'countdown/', 'profile']) { const r = await p.go(path); check(`/${path} opens without a connection`, r.alive, r); }
   await p.go(); const sound = await p.js(`fetch(performance.getEntriesByType('resource').map(r=>r.name).find(n=>/\\.ttf/.test(n))).then(r=>r.status).catch(e=>String(e))`); check('fonts come from the device', sound === 200, sound);

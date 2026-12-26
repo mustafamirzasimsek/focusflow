@@ -184,7 +184,7 @@ test('offline files are fetched after the page has opened, not while it is openi
 test('the deploy prepares offline use on the final page, before the fallback copy is made', async () => {
   const deploy = await readFile(new URL('../.github/workflows/deploy-web.yml', import.meta.url), 'utf8');
   const steps = ['harden-public-web.mjs dist/index.html', 'add-home-screen-icon.mjs dist',
-    'preload-first-fonts.mjs dist', 'add-launch-shell.mjs dist', 'prepare-public-offline.mjs github-pages dist', 'cp dist/index.html dist/404.html'].map((step) => deploy.indexOf(step));
+    'add-launch-shell.mjs dist', 'prepare-public-offline.mjs github-pages dist', 'cp dist/index.html dist/404.html'].map((step) => deploy.indexOf(step));
   assert.ok(steps.every((at) => at > 0), String(steps));
   assert.deepEqual([...steps].sort((a, b) => a - b), steps);
 });

@@ -1,11 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { rollDirection, toRollingSlots } from '@/utils/rollingText';
 
-function Glyph({ char, direction, lineHeight, height, maxScale, style, still, ghost }: {
+/** Basamaklar bir arada değil, birler basamağından başlayarak art arda döner. */
+const CARRY_MS = 26;
+/** Eş genişlikli rakam yazısında bir hanenin yazı boyuna oranı. */
+const MONO_ADVANCE = 0.6;
+
+function Glyph({ char, order, direction, lineHeight, height, maxScale, style, still, ghost, quick, width }: {
   char: string;
+  /** Sağdan kaçıncı basamak. */
+  order: number;
   direction: 1 | -1;
   lineHeight: number;
   height: number;
@@ -13,6 +20,9 @@ function Glyph({ char, direction, lineHeight, height, maxScale, style, still, gh
   style: StyleProp<TextStyle>;
   still: boolean;
   ghost: boolean;
+  quick: boolean;
+  /** Verilirse boş kalan hane kapanır, dolan hane açılır; yanındakiler sıçramaz. */
+  width?: number;
 }) {
   const [state, setState] = useState({ char, previous: '', turn: 0, direction });
   if (state.char !== char) setState({ char, previous: state.char, turn: state.turn + 1, direction });
@@ -21,10 +31,15 @@ function Glyph({ char, direction, lineHeight, height, maxScale, style, still, gh
   // Tamamlanan son dönüş. Yeni karakter geldiği anda ilerleme kendiliğinden sıfırdan başlar.
   const settled = useSharedValue(turn);
   useEffect(() => {
-    settled.set(still ? turn : withTiming(turn, {
-      duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
-    }));
-  }, [settled, still, turn]);
+    settled.set(still ? turn : withDelay(quick ? 0 : Math.min(4, order) * CARRY_MS, withTiming(turn, {
+      duration: quick ? MOTION_DURATIONS.fast : MOTION_DURATIONS.roll, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
+    })));
+  }, [order, quick, settled, still, turn]);
+  const filled = char === '' ? 0 : 1;
+  const room = useSharedValue(filled);
+  useEffect(() => {
+    room.set(still ? filled : withTiming(filled, { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }));
+  }, [filled, room, still]);
 
   const incoming = useAnimatedStyle(() => {
     const left = still ? 0 : Math.max(0, Math.min(1, turn - settled.get()));
@@ -38,7 +53,8 @@ function Glyph({ char, direction, lineHeight, height, maxScale, style, still, gh
   // Basamak dönerken pencerenin dışına taşmaz; durunca rakamın ışığı serbestçe yayılır.
   const frame = useAnimatedStyle(() => ({
     overflow: still || settled.get() >= turn ? 'visible' : 'hidden',
-  }), [still, turn]);
+    ...(width === undefined ? {} : { width: width * room.get() }),
+  }), [still, turn, width]);
 
   return (
     <Animated.View aria-hidden style={[{ height }, frame]}>
@@ -59,7 +75,7 @@ function Glyph({ char, direction, lineHeight, height, maxScale, style, still, gh
  * Mekanik sayaç: yalnızca değişen basamak döner. Eş genişlikli rakam yazı tipiyle kullanılır.
  * Ekran okuyucu tek bir metin duyar.
  */
-export function RollingText({ value, height, maxScale, textStyle, style, still = false, silent = false, ghost = false, testID }: {
+export function RollingText({ value, height, maxScale, textStyle, style, still = false, silent = false, ghost = false, quick = false, cells, testID }: {
   value: string;
   height: number;
   /** Sabit boyutlu bir kabın içindeyse yazının büyüyebileceği sınır. */
@@ -72,20 +88,26 @@ export function RollingText({ value, height, maxScale, textStyle, style, still =
   silent?: boolean;
   /** LCD ekranda yanmayan hücreler: her basamağın arkasında belli belirsiz bir 8. */
   ghost?: boolean;
+  /** Parmağın altında değişen değer: basamaklar bekletmeden döner. */
+  quick?: boolean;
+  /** En uzun değerin hane sayısı. Verilirse uzayıp kısalan değerde haneler yumuşak açılır ve kapanır. */
+  cells?: number;
   testID?: string;
 }) {
   const { reducedMotion } = useMotionPreference();
   // Sistem yazı boyutu satır yüksekliğini büyütür; pencere de aynı oranda büyür, basamak kesilmez.
   const { fontScale } = useWindowDimensions();
+  const size = StyleSheet.flatten(textStyle)?.fontSize;
+  const width = cells !== undefined && size ? size * MONO_ADVANCE * Math.min(fontScale, maxScale ?? fontScale) : undefined;
   const [track, setTrack] = useState<{ value: string; direction: 1 | -1 }>({ value, direction: 1 });
   if (track.value !== value) setTrack({ value, direction: rollDirection(track.value, value) });
   return (
     <View {...(silent ? { importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true } : { accessible: true, accessibilityLabel: value, ...(Platform.OS === 'web' ? { role: 'img' as const } : {}) })}
       testID={testID} style={[styles.row, style]}>
-      {toRollingSlots(value).map((slot) => (
-        <Glyph key={slot.key} char={slot.char} direction={track.direction}
+      {toRollingSlots(value, width === undefined ? 0 : cells).map((slot) => (
+        <Glyph key={slot.key} char={slot.char} order={slot.key} direction={track.direction}
           lineHeight={height} height={height * Math.min(fontScale, maxScale ?? fontScale)} maxScale={maxScale} style={textStyle}
-          still={still || reducedMotion} ghost={ghost} />
+          still={still || reducedMotion} ghost={ghost} quick={quick} width={width} />
       ))}
     </View>
   );

@@ -5,8 +5,9 @@ export interface RollingSlot {
 }
 
 /** Metni sağdan numaralanan karakter yuvalarına ayırır (9 → 10 geçişinde birler basamağı sabit kalır). */
-export function toRollingSlots(text: string): RollingSlot[] {
+export function toRollingSlots(text: string, cells = 0): RollingSlot[] {
   const chars = Array.from(text);
+  while (chars.length < cells) chars.unshift('');
   return chars.map((char, index) => ({ key: chars.length - 1 - index, char }));
 }
 

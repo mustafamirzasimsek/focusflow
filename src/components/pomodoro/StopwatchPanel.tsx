@@ -159,7 +159,7 @@ export function StopwatchPanel({
     let frame = 0;
     let started: number | undefined;
     const tick = (now: number) => {
-      started ??= now;
+      if (started === undefined) started = now;
       const time = (now - started) / REWIND_MS;
       setElapsedMs(time >= 1 ? 0 : Math.round(rewindingFrom * (1 - moveEase(time))));
       if (time < 1) frame = requestAnimationFrame(tick);
@@ -209,7 +209,7 @@ export function StopwatchPanel({
       }
       // Resume the display from the same start instant, not an accumulated tick count.
       tick();
-      timer ??= setInterval(tick, STOPWATCH_TICK_MS);
+      if (timer === undefined) timer = setInterval(tick, STOPWATCH_TICK_MS);
     }
 
     if (isWeb) {

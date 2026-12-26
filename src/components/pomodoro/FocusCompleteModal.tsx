@@ -17,6 +17,7 @@ import { SelectChip } from '@/components/ui/SelectChip';
 import { StampCheck } from '@/components/ui/StampCheck';
 import { StrikeText } from '@/components/ui/StrikeText';
 import { TactilePressable } from '@/components/ui/TactilePressable';
+import { attempt } from '@/utils/attempt';
 import { feel } from '@/utils/feel';
 import { extraMinutes, keyboardLift, MAX_EXTRA_MINUTES, MAX_RESUME_NOTE, minutesSince, msUntilNextMinute } from '@/utils/finishWindow';
 import { triggerSelectHaptic } from '@/utils/haptics';
@@ -274,15 +275,12 @@ function FocusCompleteContent({
     if (!summary.todoId || completed || submitting.current) return;
     submitting.current = true;
     setTaskStatus('saving');
-    try {
-      const ok = await onCompleteLinkedTodo(summary.todoId);
+    const { todoId } = summary;
+    await attempt(async () => {
+      const ok = await onCompleteLinkedTodo(todoId);
       if (ok) setCompleted(true);
       setTaskStatus(ok ? 'idle' : 'error');
-    } catch {
-      setTaskStatus('error');
-    } finally {
-      submitting.current = false;
-    }
+    }, () => { submitting.current = false; }, () => setTaskStatus('error'));
   };
 
   // Kadran geldiği yere döner: pencere çekilir, dolu kadran yuvasına oturur, sonra mola başlar ya da

@@ -1,5 +1,5 @@
 import { ultraSurface } from '@/theme/ultraMaterial';
-import React, { useEffect, useRef, useState, type ComponentRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Platform,
   Pressable,
@@ -18,6 +18,7 @@ import {
 import { BevelButton } from '@/components/ui/BevelBox';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
+import { releaseTitle, returnTitle, seatTitle } from '@/components/todo/titleLift';
 import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
 import { SelectChip } from '@/components/ui/SelectChip';
 import { StampCheck } from '@/components/ui/StampCheck';
@@ -39,6 +40,7 @@ import {
   type TodoSubtask,
 } from '@/types/todo';
 import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
+import { attempt } from '@/utils/attempt';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
 export interface TaskPayload {
@@ -53,6 +55,8 @@ export interface TaskPayload {
 interface TaskModalProps {
   visible: boolean;
   editingTodo: TodoItem | null;
+  /** Görevin listedeki güncel başlığı; pencere kapanırken yazı o satıra döner. */
+  titleOf: (id: string) => string | undefined;
   onClose: () => void;
   /** `fromY`, başlık kutusunun ekrandaki yüksekliği: yeni görevin satırı oradan yola çıkar. */
   onSave: (payload: TaskPayload, fromY: number | null) => Promise<boolean>;
@@ -61,11 +65,14 @@ interface TaskModalProps {
 const newSubtaskId = (count: number) => `sub-${Date.now()}-${count + 1}`;
 
 function TaskForm({
+  titleFieldRef,
   visible,
   editingTodo,
   onClose,
   onSave,
 }: {
+  /** Başlık kutusu: düzenlenen görevin başlığı buraya oturur ve buradan döner. */
+  titleFieldRef: RefObject<ComponentRef<typeof TextInput> | null>;
   visible: boolean;
   editingTodo: TodoItem | null;
   onClose: () => void;
@@ -103,6 +110,11 @@ function TaskForm({
     active.current = visible;
     return () => { active.current = false; };
   }, [visible]);
+  useLayoutEffect(() => {
+    titleFieldRef.current = titleInputRef.current;
+    seatTitle(titleInputRef.current);
+    return () => { titleFieldRef.current = null; };
+  }, [titleFieldRef]);
   const [detailsOpen, setDetailsOpen] = useState(Boolean(editingTodo));
   const [focusedField, setFocusedField] = useState<'title' | 'note' | 'subtask' | null>(null);
 
@@ -244,7 +256,7 @@ function TaskForm({
     let saved = false;
     let fromY: number | null = null;
     readFlightRect(titleInputRef.current as unknown as FlightNode | null, (rect) => { fromY = rect?.y ?? null; });
-    try {
+    await attempt(async () => {
       saved = await onSave({
         title: trimmed,
         note: note.trim() ? note.trim() : undefined,
@@ -253,16 +265,13 @@ function TaskForm({
         schedule,
         subtasks: finalSubtasks.length > 0 ? finalSubtasks : undefined,
       }, fromY);
-    } catch {
-      saved = false;
-    } finally {
+    }, () => {
       writing.current = false;
-      if (active.current) {
-        setSaving(false);
-        if (saved) onClose();
-        else setError('storage');
-      }
-    }
+      if (!active.current) return;
+      setSaving(false);
+      if (saved) onClose();
+      else setError('storage');
+    }, () => { saved = false; });
   };
 
   const titleBorderColor = error === 'title'
@@ -714,13 +723,14 @@ function TaskForm({
   );
 }
 
-export function TaskModal({ visible, editingTodo, onClose, onSave }: TaskModalProps) {
+export function TaskModal({ visible, editingTodo, titleOf, onClose, onSave }: TaskModalProps) {
   const { palette } = useAppTheme();
   const { t } = useI18n();
 
   const [prevVisible, setPrevVisible] = useState(visible);
   const [sessionTodo, setSessionTodo] = useState<TodoItem | null>(editingTodo);
   const [sessionId, setSessionId] = useState(0);
+  const titleFieldRef = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   if (visible !== prevVisible) {
     setPrevVisible(visible);
@@ -735,7 +745,8 @@ export function TaskModal({ visible, editingTodo, onClose, onSave }: TaskModalPr
   return (
     <InteractiveBottomSheet
       visible={visible}
-      onClose={onClose}
+      onClose={() => { releaseTitle(); onClose(); }}
+      onLeave={() => { if (sessionTodo) returnTitle(titleFieldRef.current, titleOf(sessionTodo.id) ?? sessionTodo.title); }}
       title={modalTitle}
       headerIcon={
         sessionTodo ? (
@@ -747,6 +758,7 @@ export function TaskModal({ visible, editingTodo, onClose, onSave }: TaskModalPr
       maxWidth={460}
     >
       <TaskForm
+        titleFieldRef={titleFieldRef}
         key={`${sessionTodo?.id ?? 'new-task'}-${sessionId}`}
         visible={visible}
         editingTodo={sessionTodo}

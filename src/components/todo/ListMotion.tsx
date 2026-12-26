@@ -27,6 +27,10 @@ const HOST = '[data-testid="todo-list"]';
 /** Tamamlanan görev yerinden ayrılmadan önce damgası görünsün. */
 export const COMPLETE_HOLD_MS = 270;
 const MAX_STAGGERED_ROWS = 8;
+/** Geri alınan satır, alttakiler ona yer açınca girer. */
+const GAP_MS = 80;
+const WAVE_ROWS = 10;
+const WAVE_MS = 460;
 const RETURN = springCss(MOTION_SPRINGS.cardHome);
 
 function readRows(): Map<string, HTMLElement> {
@@ -69,6 +73,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
   }
 
   componentDidUpdate(previous: ListMotionProps, _state: unknown, snapshot: Snapshot | null) {
+    this.celebrate(previous.items);
     if (!snapshot) return;
     const rows = readRows();
     const nextTops = new Map<string, number>();
@@ -79,13 +84,13 @@ export class ListMotion extends React.Component<ListMotionProps> {
     const wasDone = new Map(previous.items.map((item) => [item.id, item.completed]));
     const filtered = snapshot.ghosts.length > 1;
     const toggled = this.props.items.some((item) => wasDone.has(item.id) && wasDone.get(item.id) !== item.completed);
-    const delay = toggled ? COMPLETE_HOLD_MS : filtered ? 20 : 0;
+    const delay = toggled ? COMPLETE_HOLD_MS : 0;
 
     for (const { id, fromY } of plan.moved) {
       const row = rows.get(id);
       row?.getAnimations?.().forEach((animation) => animation.cancel());
       row?.animate?.([{ transform: `translateY(${fromY}px)` }, { transform: 'none' }],
-        { duration: MOTION_DURATIONS.reorder, delay, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
+        { duration: MOTION_DURATIONS.reorder, delay, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
     }
     plan.entered.slice(0, MAX_STAGGERED_ROWS).forEach((id, order) => {
       const row = rows.get(id);
@@ -97,9 +102,24 @@ export class ListMotion extends React.Component<ListMotionProps> {
       row?.animate?.([
         { opacity: 0, transform: 'translateY(-10px) scale(0.975)' },
         { opacity: 1, transform: 'none' },
-      ], { duration: MOTION_DURATIONS.reveal, delay: 40 + delay + order * 26, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
+      ], { duration: MOTION_DURATIONS.reveal, delay: (filtered ? MOTION_DURATIONS.instant : 40) + delay + order * 26, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
     });
     this.fadeOut(snapshot.ghosts, filtered ? MOTION_DURATIONS.instant : 120);
+  }
+
+  /** Son açık görev de bitti: satırlar yukarıdan aşağı, sırayla basılan tuşlar gibi bir kez içe göçer. */
+  private celebrate(before: readonly TodoItem[]) {
+    const { items, enabled } = this.props;
+    if (Platform.OS !== 'web' || !enabled || before === items || items.length < 2) return;
+    if (!items.every((item) => item.completed) || items.length !== before.length || before.every((item) => item.completed)) return;
+    const rows = readRows();
+    items.slice(0, WAVE_ROWS).forEach((item, order) => {
+      rows.get(item.id)?.animate?.([
+        { transform: 'none', easing: MOTION_CURVES_CSS.enter },
+        { transform: 'scale(0.965)', offset: 0.32, easing: MOTION_CURVES_CSS.move },
+        { transform: 'none' },
+      ], { duration: WAVE_MS, delay: COMPLETE_HOLD_MS + MOTION_DURATIONS.reorder - 60 + order * 52, composite: 'add' });
+    });
   }
 
   /** Geri alınan görev gittiği yerden, yeni görev yazıldığı kutudan gelir. */
@@ -108,10 +128,10 @@ export class ListMotion extends React.Component<ListMotionProps> {
     if (arrival.from === 'left') {
       const frames = [{ transform: 'translateX(-104%)' }, { transform: 'none' }];
       try {
-        row.animate?.(frames, { duration: RETURN.duration, easing: RETURN.easing, fill: 'backwards' });
+        row.animate?.(frames, { duration: RETURN.duration, delay: GAP_MS, easing: RETURN.easing, fill: 'backwards' });
       } catch {
         // `linear()` eğrisini bilmeyen tarayıcı.
-        row.animate?.(frames, { duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES_CSS.enter, fill: 'backwards' });
+        row.animate?.(frames, { duration: MOTION_DURATIONS.reorder, delay: GAP_MS, easing: MOTION_CURVES_CSS.glide, fill: 'backwards' });
       }
       return;
     }
@@ -133,7 +153,7 @@ export class ListMotion extends React.Component<ListMotionProps> {
     if (flight && cell) flight.onfinish = flight.oncancel = () => { cell.style.zIndex = ''; };
   }
 
-  /** Süzgeç değişiminde birçok satır birden gider; yazılar üst üste binmesin diye daha hızlı çekilir. */
+  /** Süzgeç değişiminde birçok satır birden gider; kalan satırlar üstünden geçerken onlar hızla söner. */
   private fadeOut(ghosts: Snapshot['ghosts'], duration: number) {
     const content = document.querySelector(HOST)?.firstElementChild;
     if (!(content instanceof HTMLElement)) return;
@@ -142,10 +162,10 @@ export class ListMotion extends React.Component<ListMotionProps> {
       node.dataset.todoGhost = '';
       node.setAttribute('aria-hidden', 'true');
       node.inert = true;
-      Object.assign(node.style, { position: 'absolute', top: `${top}px`, left: '0', right: '0', pointerEvents: 'none' });
+      Object.assign(node.style, { position: 'absolute', top: `${top}px`, left: '0', right: '0', pointerEvents: 'none', zIndex: '-1' });
       content.appendChild(node);
       const fade = node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }],
-        { duration, easing: MOTION_CURVES_CSS.move, fill: 'forwards' });
+        { duration, easing: MOTION_CURVES_CSS.enter, fill: 'forwards' });
       fade.onfinish = fade.oncancel = () => node.remove();
     }
   }

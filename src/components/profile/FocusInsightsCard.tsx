@@ -2,6 +2,7 @@ import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   ReduceMotion,
@@ -10,8 +11,11 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import { useWeekScrub, type WeekScrub } from '@/components/profile/useWeekScrub';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
+import { RollingText } from '@/components/ui/RollingText';
+import { RollLabel } from '@/components/ui/RollLabel';
 import { TactilePressable } from '@/components/ui/TactilePressable';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BAR_LIGHT, SessionLogCard } from '@/components/profile/SessionLogCard';
@@ -47,6 +51,15 @@ const REST_SEGMENT = { width: 14, height: 4, borderRadius: 2 } as const;
 /** 360 pt genişlikte ve normal yazı boyunda özetin sağına ikinci satır sığar; daha darında grafiği iterdi. */
 const ACTIVE_DAYS_MIN_WIDTH = 350;
 
+/** Parmak gezinirken altındaki gün tam ışıkta kalır, uzaklaştıkça öbürleri geri çekilir. */
+function DayColumn({ order, scrub, label, children }: { order: number; scrub: WeekScrub; label: string; children: React.ReactNode }) {
+  const focus = useAnimatedStyle(() => {
+    const near = Math.max(0, 1 - Math.abs(scrub.at.get() - order));
+    return { opacity: 1 - 0.58 * scrub.on.get() * (1 - near), transform: [{ translateY: -3 * scrub.on.get() * near }] };
+  }, [order]);
+  return <Animated.View accessible accessibilityLabel={label} style={[styles.barCol, focus]}>{children}</Animated.View>;
+}
+
 function RhythmBar({ height, order, color, visible, reducedMotion, rest = false }: {
   height: number;
   /** Haftanın kaçıncı günü; çubuklar soldan sağa sırayla yükselir. */
@@ -63,7 +76,7 @@ function RhythmBar({ height, order, color, visible, reducedMotion, rest = false 
       currentHeight.set(height);
     } else if (visible && currentHeight.get() !== height) {
       currentHeight.set(withDelay(order * 34, withTiming(height, {
-        duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
+        duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
       })));
     }
     return () => cancelAnimation(currentHeight);
@@ -111,6 +124,14 @@ export function FocusInsightsCard({
     [series]
   );
   const locale = lang === 'tr' ? 'tr-TR' : 'en-US';
+  const { day: pickedDay, gesture, scrub, measure } = useWeekScrub(series.length, reducedMotion,
+    () => { void triggerSelectHaptic(settings.hapticsEnabled); });
+  const picked = pickedDay === null ? null : series[pickedDay] ?? null;
+  const fullDayName = ({ dateKey, isToday }: { dateKey: string; isToday: boolean }) => {
+    if (isToday) return t('Bugün', 'Today');
+    const [year, month, date] = dateKey.split('-').map(Number);
+    return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(year, month - 1, date));
+  };
   const dateRange = useMemo(() => {
     const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
     const day = (key: string) => {
@@ -198,8 +219,14 @@ export function FocusInsightsCard({
 
             <View style={[styles.summaryRow, { borderBottomColor: palette.divider }]}>
               <View style={styles.summaryCopy}>
-                <Text accessibilityRole="header" style={[styles.weeklyUnit, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>{t('7 günlük odak', '7-day focus')}</Text>
-                <Text testID="weekly-focus-duration" style={[styles.weeklyValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numericBold }]}>{formatFocusMinutes(weeklyMinutes, lang)}</Text>
+                <View accessibilityRole="header">
+                <RollLabel quick={picked !== null} height={16} align="flex-start" style={styles.weeklyLabel} text={picked ? fullDayName(picked) : t('7 günlük odak', '7-day focus')}
+                  textStyle={[styles.weeklyUnit, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]} />
+                </View>
+                {/* Gün seçiliyken çubuğun üstündeki dakika okunur; saat hanesi açılıp kapanmaz. */}
+                <RollingText testID="weekly-focus-duration" height={28} still={!isActive} quick={picked !== null} cells={12}
+                  value={picked ? `${picked.minutes} ${t('dk', 'min')}` : formatFocusMinutes(weeklyMinutes, lang)}
+                  textStyle={[styles.weeklyValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numericBold }]} />
               </View>
               <View style={styles.summaryAside}>
                 <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{dateRange}</Text>
@@ -244,7 +271,8 @@ export function FocusInsightsCard({
                       {t(`Günlük odak (dk) · Hedef ${dailyGoalMinutes} dk`, `Focus per day (min) · Goal ${dailyGoalMinutes} min`)}
                     </Text>
                   )}
-                  <View style={styles.barsRow}>
+                  <GestureDetector gesture={gesture} touchAction="pan-y">
+                  <View testID="weekly-bars" collapsable={false} style={styles.barsRow} onLayout={(event) => measure(event.nativeEvent.layout.width)}>
                     {series.map((day, order) => {
                       const ratio =
                         day.minutes > 0 ? Math.max(0.1, day.minutes / maxMinutes) : 0;
@@ -259,14 +287,14 @@ export function FocusInsightsCard({
                       const dayName = day.isToday ? t('Bugün', 'Today') : day.shortLabel;
 
                       return (
-                        <View
+                        <DayColumn
                           key={day.dateKey}
-                          accessible
-                          accessibilityLabel={rest ? t(`${dayName}: dinlenme`, `${dayName}: rest day`)
+                          order={order}
+                          scrub={scrub}
+                          label={rest ? t(`${dayName}: dinlenme`, `${dayName}: rest day`)
                             : day.minutes > 0 ? t(`${dayName}: ${day.minutes} dakika`, `${dayName}: ${day.minutes} minutes`)
                             : day.isToday ? t(`${dayName}: henüz odak yok`, `${dayName}: no focus yet`)
                             : t(`${dayName}: kayıt yok`, `${dayName}: no record`)}
-                          style={styles.barCol}
                         >
                           <Text
                             numberOfLines={1}
@@ -313,10 +341,11 @@ export function FocusInsightsCard({
                           >
                             {day.shortLabel}
                           </Text>
-                        </View>
+                        </DayColumn>
                       );
                     })}
                   </View>
+                  </GestureDetector>
                 </View>
             {weeklyMinutes === 0 ? (
               <View style={[styles.emptyWell, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]}>
@@ -505,6 +534,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     lineHeight: 28,
   },
+  weeklyLabel: { minWidth: 172 },
   weeklyUnit: {
     fontSize: 12,
     fontWeight: '500',

@@ -92,6 +92,28 @@ export function SlotFilterBar({
   const showSearchRow = searchOpen || query.length > 0;
 
   const filtersAnchor = useTourAnchor('filters');
+  const categories = (
+    <>
+        <SelectChip label={t('Hepsi', 'All')} selected={selectedCategory === 'hepsi'} onPress={() => handleCategoryPress('hepsi')} />
+
+        {CATEGORY_LIST.map((cat) => {
+          const primary = cat.colorKey === 'primary';
+          const accent = primary ? palette.brand.primary : palette[cat.colorKey];
+          return (
+            <SelectChip
+              key={cat.id}
+              label={getCategoryLabel(cat.id, lang)}
+              selected={selectedCategory === cat.id}
+              onPress={() => handleCategoryPress(cat.id)}
+              accent={palette.text[cat.colorKey]}
+              accentSoft={primary ? palette.brand.primarySoft : (palette[`${cat.colorKey}Soft` as keyof typeof palette] as string)}
+              accentBorder={primary ? palette.brand.primaryBorder : accent}
+              dotColor={accent}
+            />
+          );
+        })}
+    </>
+  );
   return (
     <View ref={filtersAnchor} collapsable={false} style={styles.wrapper}>
       {/* İhtiyaç halinde açılan arama ve sıralama satırı */}
@@ -200,34 +222,11 @@ export function SlotFilterBar({
           />
         ) : null}
         {!compactCategories ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.inlineCategories}
-          contentContainerStyle={styles.categoryScroll}>{renderCategories()}</ScrollView> : null}
+          contentContainerStyle={styles.categoryScroll}>{categories}</ScrollView> : null}
       </View>
-      {compactCategories ? <Collapsible open={categoriesExpanded} style={styles.wrappedCategories}>{renderCategories()}</Collapsible> : null}
+      {compactCategories ? <Collapsible open={categoriesExpanded} style={styles.wrappedCategories}>{categories}</Collapsible> : null}
     </View>
   );
-
-  function renderCategories() {
-    return <>
-        <SelectChip label={t('Hepsi', 'All')} selected={selectedCategory === 'hepsi'} onPress={() => handleCategoryPress('hepsi')} />
-
-        {CATEGORY_LIST.map((cat) => {
-          const primary = cat.colorKey === 'primary';
-          const accent = primary ? palette.brand.primary : palette[cat.colorKey];
-          return (
-            <SelectChip
-              key={cat.id}
-              label={getCategoryLabel(cat.id, lang)}
-              selected={selectedCategory === cat.id}
-              onPress={() => handleCategoryPress(cat.id)}
-              accent={palette.text[cat.colorKey]}
-              accentSoft={primary ? palette.brand.primarySoft : (palette[`${cat.colorKey}Soft` as keyof typeof palette] as string)}
-              accentBorder={primary ? palette.brand.primaryBorder : accent}
-              dotColor={accent}
-            />
-          );
-        })}
-    </>;
-  }
 }
 
 const styles = StyleSheet.create({

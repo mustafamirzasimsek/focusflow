@@ -9,13 +9,15 @@ const ROOM = 400;
  * Yerinde değişen kısa yazı: eskisi yukarı çıkar, yenisi alttan gelir. `fit` verilirse kutu yeni yazının
  * genişliğine birlikte kayar; yanındaki simge sıçramaz.
  */
-export function RollLabel({ text, textStyle, height, maxScale, fit = false, align = 'center', style }: {
+export function RollLabel({ text, textStyle, height, maxScale, fit = false, quick = false, align = 'center', style }: {
   text: string;
   textStyle?: StyleProp<TextStyle>;
   height: number;
   /** Sabit boyutlu bir kabın içindeyse yazının büyüyebileceği sınır. */
   maxScale?: number;
   fit?: boolean;
+  /** Parmağın altında değişen yazı: beklemeden döner. */
+  quick?: boolean;
   align?: 'center' | 'flex-start';
   style?: StyleProp<ViewStyle>;
 }) {
@@ -27,14 +29,14 @@ export function RollLabel({ text, textStyle, height, maxScale, fit = false, alig
   const { previous, turn } = state;
   const settled = useSharedValue(turn);
   useEffect(() => {
-    settled.set(reducedMotion ? turn : withTiming(turn, { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }));
-  }, [reducedMotion, settled, turn]);
+    settled.set(reducedMotion ? turn : withTiming(turn, { duration: quick ? MOTION_DURATIONS.fast : 300, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never }));
+  }, [quick, reducedMotion, settled, turn]);
 
   const width = useSharedValue(0);
   const [measured, setMeasured] = useState(false);
   const measure = (next: number) => {
     if (next <= 0) return;
-    width.set(!measured || reducedMotion ? next : withTiming(next, { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }));
+    width.set(!measured || reducedMotion ? next : withTiming(next, { duration: 300, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never }));
     if (!measured) setMeasured(true);
   };
 

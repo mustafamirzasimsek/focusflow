@@ -46,6 +46,7 @@ import { sceneDepth } from '@/theme/sceneDepth';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, MIN_TOUCH_TARGET, RADIUS, SHEET_RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
+import { useStableCallback } from '@/utils/useStableCallback';
 
 const UPWARD_RUBBER_BAND = 0.25;
 const MAX_UPWARD_PULL = -40;
@@ -55,6 +56,8 @@ const DEFAULT_SHEET_HEIGHT = 440;
 export interface InteractiveBottomSheetProps {
   visible: boolean;
   onClose: () => void;
+  /** Sayfa düğmeyle ya da üstünden kapatılıyor; inmeye başladığı an. Parmakla indirilince çağrılmaz. */
+  onLeave?: () => void;
   title: string;
   headerIcon?: React.ReactNode;
   maxWidth?: number;
@@ -71,6 +74,7 @@ export interface InteractiveBottomSheetProps {
 export function InteractiveBottomSheet({
   visible,
   onClose,
+  onLeave,
   title,
   headerIcon,
   maxWidth = 480,
@@ -112,6 +116,7 @@ export function InteractiveBottomSheet({
   // açılış hareketi baştan oynamaz.
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; }, [onClose]);
+  const leave = useStableCallback(() => onLeave?.());
   const shown = useRef(false);
 
   const finishCloseIfCurrent = useCallback(
@@ -127,17 +132,13 @@ export function InteractiveBottomSheet({
     [isDismissing, lifecycleToken, passedThreshold]
   );
 
-  const finishGestureDismiss = useCallback(
-    (token: number) => {
-      finishCloseIfCurrent(token, true);
-    },
-    [finishCloseIfCurrent]
-  );
+  const finishGestureDismiss = useStableCallback((token: number) => finishCloseIfCurrent(token, true));
 
   const animateClosed = useCallback(
     (notifyParent: boolean) => {
       if (isDismissing.get() === 1) return;
       isDismissing.set(1);
+      leave();
       shieldTaps();
       const token = lifecycleToken.get();
       const targetY = Math.max(sheetHeight.get() + BOTTOM_SKIRT_HEIGHT, DEFAULT_SHEET_HEIGHT);
@@ -181,6 +182,7 @@ export function InteractiveBottomSheet({
       backdropProgress,
       finishCloseIfCurrent,
       isDismissing,
+      leave,
       lifecycleToken,
       reducedMotion,
       sheetHeight,
@@ -282,8 +284,6 @@ export function InteractiveBottomSheet({
             passedThreshold.set(0);
           }
         })
-        // Gesture Handler invokes this after the drag, never during rendering.
-        // eslint-disable-next-line react-hooks/refs
         .onEnd((event) => {
           'worklet';
           if (isDismissing.get() === 1) return;

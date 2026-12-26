@@ -3,8 +3,9 @@ import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { playNativeUiTap } from '@/utils/soundEffects';
 import { PRESS_AT_ONCE, withOwnSound } from '@/utils/uiTapPolicy';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -20,13 +21,18 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
-import { useMaterial } from '@/theme/material';
+import { lightLayer, useMaterial } from '@/theme/material';
 import { ColorBlend } from '@/components/ui/ColorBlend';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { darken } from '@/theme/surfaceRecipes';
 import { insetRadius, type Palette, RADIUS } from '@/theme/tokens';
+import { leanDegrees, pressPoint } from '@/utils/pressPoint';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** Camda parmağın altında toplanan ışığın çapı. */
+const GLOW = 132;
+const GLOW_LIGHT = lightLayer('radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.16) 38%, rgba(255, 255, 255, 0) 70%)');
 
 export type BevelBoxVariant = 'raised' | 'inset' | 'flat' | 'elevated';
 
@@ -75,8 +81,9 @@ export interface BevelButtonProps extends Omit<PressableProps, 'style'> {
 }
 
 /**
- * Uygulamanın tuşu. Mat temada altından kenarı görünen kalıp bir tuştur: basınca kenarına gömülür.
- * Camda kenar yoktur; tuş parmağın altında hafifçe küçülür. Hareket bütünüyle UI iş parçacığındadır.
+ * Uygulamanın tuşu. Mat temada altından kenarı görünen kalıp bir tuştur: basınca kenarına gömülür ve gerçek
+ * bir tuş gibi basılan tarafa hafifçe yatar. Camda kenar yoktur; tuş parmağın altında hafifçe küçülür ve ışık
+ * parmağın değdiği yerde toplanır. Hareket bütünüyle UI iş parçacığındadır.
  */
 export function BevelButton({
   children,
@@ -100,6 +107,11 @@ export function BevelButton({
   const { reducedMotion } = useMotionPreference();
   const tourRef = useTourAnchor(tourAnchor);
   const press = useSharedValue(0);
+  const lean = useSharedValue(0);
+  const touchX = useSharedValue(0);
+  const touchY = useSharedValue(0);
+  const glow = useSharedValue(0);
+  const measured = useRef(0);
 
   useEffect(() => {
     if (disabled) press.set(0);
@@ -115,11 +127,27 @@ export function BevelButton({
   const face = useAnimatedStyle(() => {
     const held = active ? Math.max(1, press.get()) : press.get();
     if (reducedMotion) return { transform: [{ translateY: active ? travel : 0 }, { scale: 1 }] };
-    return { transform: [{ translateY: travel * held }, { scale: 1 - (travel ? 0 : 0.035) * press.get() }] };
+    return { transform: [
+      { translateY: travel * held }, { scale: 1 - (travel ? 0 : 0.035) * press.get() }, { rotateZ: `${lean.get() * press.get()}deg` },
+    ] };
   }, [active, reducedMotion, travel]);
   const held = useAnimatedStyle(() => ({ opacity: active ? 1 : Math.min(1, Math.max(0, press.get())) }), [active]);
 
+  const spot = useAnimatedStyle(() => ({
+    opacity: glow.get(),
+    transform: [{ translateX: touchX.get() - GLOW / 2 }, { translateY: touchY.get() - GLOW / 2 }, { scale: 0.6 + 0.4 * glow.get() }],
+  }));
+
   const handlePressIn: PressableProps['onPressIn'] = (event) => {
+    if (!disabled && !reducedMotion) {
+      const at = pressPoint(event, measured.current);
+      lean.set(travel ? leanDegrees(at.side, at.width, 1.3, 1.6) : 0);
+      if (!lip && at.width > 0) {
+        touchX.set(at.x || at.width / 2);
+        touchY.set(at.y);
+        glow.set(withTiming(1, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter }));
+      }
+    }
     if (!disabled) press.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn, easing: MOTION_CURVES.enter }));
     onPressIn?.(event);
   };
@@ -127,6 +155,7 @@ export function BevelButton({
     press.set(reducedMotion
       ? withTiming(0, { duration: MOTION_DURATIONS.pressOut, easing: MOTION_CURVES.enter })
       : withSpring(0, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }));
+    if (!lip) glow.set(withTiming(0, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.move }));
     onPressOut?.(event);
   };
 
@@ -150,6 +179,7 @@ export function BevelButton({
       onPress={onPress ? (event) => { if (!ownSound) playNativeUiTap(settings.soundEnabled); onPress(event); } : undefined}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
+      onLayout={Platform.OS === 'web' ? rest.onLayout : (event) => { measured.current = event.nativeEvent.layout.width; rest.onLayout?.(event); }}
       style={[styles.outer, lip
         ? { backgroundColor: neutral && !accent ? palette.bevelDark : darken(restFill, 0.42), borderColor: edge }
         : [raised, { backgroundColor: restFill, borderColor: edge }], style]}
@@ -158,6 +188,7 @@ export function BevelButton({
       <Animated.View style={[styles.face, lip ? [{ backgroundColor: restFill, marginBottom: lip }, raised] : null, contentStyle, face]}>
         {blendKey !== undefined && <ColorBlend blendKey={blendKey} color={restFill} style={styles.blend} />}
         <Animated.View pointerEvents="none" style={[styles.held, { backgroundColor: heldFill }, held]} />
+        {lip || reducedMotion ? null : <Animated.View pointerEvents="none" style={[styles.glow, GLOW_LIGHT, spot]} />}
         {children}
       </Animated.View>
     </AnimatedPressable>
@@ -184,4 +215,5 @@ const styles = StyleSheet.create({
   // Web'de konumlu katman, konumsuz simgenin üstüne çizilir; tuşun yüzeyi her zaman simgenin altında kalır.
   held: { ...StyleSheet.absoluteFill, zIndex: -1, borderRadius: insetRadius('md', 1) },
   blend: { zIndex: -1, borderRadius: insetRadius('md', 1) },
+  glow: { position: 'absolute', left: 0, top: 0, width: GLOW, height: GLOW, zIndex: -1 },
 });

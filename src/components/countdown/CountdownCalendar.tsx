@@ -29,7 +29,7 @@ function CalendarPage({ page, direction, children }: { page: string; direction: 
     before.current = page;
     if (reducedMotion) { arrival.set(1); return; }
     arrival.set(0);
-    arrival.set(withTiming(1, { duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }));
+    arrival.set(withTiming(1, { duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never }));
   }, [arrival, page, reducedMotion]);
   const style = useAnimatedStyle(() => ({
     opacity: 0.25 + 0.75 * arrival.get(),

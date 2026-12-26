@@ -98,3 +98,9 @@ test('dial shrinks on short screens, never below a readable size, and never grow
     previous = size;
   }
 });
+
+test('a value that gets shorter keeps its empty cells on the left', () => {
+  const long = toRollingSlots('6 sa 25 dk', 10), short = toRollingSlots('50 dk', 10);
+  assert.deepEqual(long.map((slot) => slot.key), short.map((slot) => slot.key));
+  assert.equal(short.map((slot) => slot.char).join('|'), '||||||5|0| |d|k'.slice(1));
+});

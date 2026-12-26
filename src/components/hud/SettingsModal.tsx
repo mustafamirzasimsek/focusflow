@@ -9,7 +9,7 @@ import { useMascot, useMascotName, withMascotName } from '@/context/MascotContex
 import { LIQUID_GLASS_FILL } from '@/theme/glassTokens';
 import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { startTransition, useEffect, useRef, useState } from 'react';
 import {
   AppState,
   Linking,
@@ -53,6 +53,7 @@ import {
 } from '@/theme/tokens';
 import { SHOW_SUBSCRIPTIONS, type SubscriptionTier } from '@/types/subscription';
 import { isProThemeMode, THEME_MODES, type ThemeMode } from '@/types/todo';
+import { attempt } from '@/utils/attempt';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
@@ -396,7 +397,7 @@ export function SettingsModal({
       return;
     }
 
-    try {
+    await attempt(async () => {
       // Throws while the task list is unreadable; that must end in the failure toast, not a crash.
       const json = await exportBackupJson();
       if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined') {
@@ -416,9 +417,7 @@ export function SettingsModal({
         });
       }
       showToast(t('Yedek oluşturuldu', 'Backup created'));
-    } catch {
-      showToast(t('Yedek oluşturulamadı. Tekrar dene.', 'Could not create the backup. Try again.'));
-    }
+    }, () => undefined, () => showToast(t('Yedek oluşturulamadı. Tekrar dene.', 'Could not create the backup. Try again.')));
   };
 
   const hasCompleted = stats.completedCount > 0;
@@ -453,9 +452,22 @@ export function SettingsModal({
       {sectionNames[id]}
     </Text>
   );
+  // Pencere önce görünen üst bölümle açılır. Altta kalan bölümler açılış hareketi bitince kurulur; hareket onları beklemez.
+  const [whole, setWhole] = useState(false);
+  if (whole && !motion.mounted) setWhole(false);
+  const jumpWhenPlaced = useRef<Section | null>(null);
+  useEffect(() => {
+    if (!motion.mounted) return;
+    const rest = setTimeout(() => startTransition(() => setWhole(true)), motion.reducedMotion ? 0 : 460);
+    return () => { clearTimeout(rest); offsets.current = {}; jumpWhenPlaced.current = null; };
+  }, [motion.mounted, motion.reducedMotion]);
   const jumpTo = (id: Section) => {
     const y = offsets.current[id];
-    if (y === undefined) return;
+    if (y === undefined) {
+      jumpWhenPlaced.current = id;
+      setWhole(true);
+      return;
+    }
     if (Platform.OS === 'web') {
       const node = headings.current[id] as unknown as HTMLElement | null;
       if (node && typeof node.setAttribute === 'function') {
@@ -464,6 +476,12 @@ export function SettingsModal({
       }
     }
     bodyRef.current?.scrollTo({ y: Math.max(0, y - SPACING.sm), animated: !motion.reducedMotion });
+  };
+  const placeSection = (id: Section, y: number) => {
+    offsets.current[id] = y;
+    if (jumpWhenPlaced.current !== id) return;
+    jumpWhenPlaced.current = null;
+    jumpTo(id);
   };
 
   return (
@@ -580,7 +598,7 @@ export function SettingsModal({
               </View>
 
               {/* Each palette offers both finishes in one card. */}
-              <View style={styles.section} onLayout={(event) => { offsets.current.appearance = event.nativeEvent.layout.y; }}>
+              <View style={styles.section} onLayout={(event) => { placeSection('appearance', event.nativeEvent.layout.y); }}>
                 {sectionLabel('appearance')}
 
                 <View accessibilityRole="radiogroup" accessibilityLabel={t('Tema ve görünüm', 'Theme and finish')} style={styles.themeGrid}>
@@ -725,8 +743,10 @@ export function SettingsModal({
                 ) : null}
               </View>
 
+              {!whole ? <View style={{ minHeight: dialogMaxHeight }} /> : (
+              <>
               {/* Dil Seçici — English & Türkçe */}
-              <View style={styles.section} onLayout={(event) => { offsets.current.language = event.nativeEvent.layout.y; }}>
+              <View style={styles.section} onLayout={(event) => { placeSection('language', event.nativeEvent.layout.y); }}>
                 {sectionLabel('language')}
 
                 <View
@@ -802,7 +822,7 @@ export function SettingsModal({
               </View>
 
               {/* Donanım Tercihleri */}
-              <View style={styles.section} onLayout={(event) => { offsets.current.experience = event.nativeEvent.layout.y; }}>
+              <View style={styles.section} onLayout={(event) => { placeSection('experience', event.nativeEvent.layout.y); }}>
                 {sectionLabel('experience')}
 
                 <View
@@ -891,7 +911,7 @@ export function SettingsModal({
               </View>
 
               {/* Veri & Hakkında */}
-              <View style={styles.section} onLayout={(event) => { offsets.current.data = event.nativeEvent.layout.y; }}>
+              <View style={styles.section} onLayout={(event) => { placeSection('data', event.nativeEvent.layout.y); }}>
                 {sectionLabel('data')}
                 <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
                   {t(
@@ -1480,6 +1500,8 @@ export function SettingsModal({
                   ) : null}
                 </View>
               ) : null}
+              </>
+              )}
             </ScrollView>
             </Animated.View>
           </View>

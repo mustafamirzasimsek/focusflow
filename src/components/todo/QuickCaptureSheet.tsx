@@ -18,6 +18,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
 import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
 import type { FlightRect } from '@/components/nav/focusFlightGeometry';
+import { attempt } from '@/utils/attempt';
 
 export interface QuickCaptureSheetProps {
   visible: boolean;
@@ -81,16 +82,15 @@ function QuickCaptureForm({
     setSaving(true);
     setError(null);
     let saved = false;
-    try {
+    await attempt(async () => {
       saved = await onCapture(trimmed, spot);
-    } finally {
+    }, () => {
       writing.current = false;
-      if (active.current) {
-        setSaving(false);
-        if (saved) onClose();
-        else setError(t('Görev kaydedilemedi. Tekrar dene.', 'Task could not be saved. Try again.'));
-      }
-    }
+      if (!active.current) return;
+      setSaving(false);
+      if (saved) onClose();
+      else setError(t('Görev kaydedilemedi. Tekrar dene.', 'Task could not be saved. Try again.'));
+    });
   };
 
   const borderColor = error

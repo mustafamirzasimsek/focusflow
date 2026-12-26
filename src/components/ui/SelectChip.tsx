@@ -38,7 +38,7 @@ function RollingLabel({ label, style }: { label: string; style: React.ComponentP
   const { previous, turn } = face;
   const settled = useSharedValue(turn);
   useEffect(() => {
-    settled.set(reducedMotion ? turn : withTiming(turn, { duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }));
+    settled.set(reducedMotion ? turn : withTiming(turn, { duration: MOTION_DURATIONS.roll, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never }));
   }, [reducedMotion, settled, turn]);
   const incoming = useAnimatedStyle(() => {
     const left = reducedMotion ? 0 : Math.max(0, Math.min(1, turn - settled.get()));

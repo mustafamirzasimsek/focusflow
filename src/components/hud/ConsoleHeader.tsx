@@ -1,4 +1,4 @@
-import { useMaterial } from '@/theme/material';
+import { lightLayer, useMaterial } from '@/theme/material';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import React, { useEffect, useRef } from 'react';
@@ -11,6 +11,8 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import {
@@ -27,7 +29,7 @@ import { BevelButton } from '@/components/ui/BevelBox';
 import { RollingText } from '@/components/ui/RollingText';
 import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
-import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING } from '@/theme/tokens';
 import { getGreetingTr, type MemoryStats } from '@/utils/todoHelpers';
@@ -44,10 +46,13 @@ interface ConsoleHeaderProps {
 }
 
 const COMPACT_SCROLL_DISTANCE = 56;
+const GLINT_WIDTH = 72;
+/** Ortası parlak, iki ucu yumuşak; düz bir parça dolguda delik gibi dururdu. */
+const GLINT_LIGHT = lightLayer('linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.8) 50%, rgba(255, 255, 255, 0) 100%)');
 
 /** Günün ilerlemesi: dolgu yeni orana kayar, son görev bitince üstünden bir kez ışık geçer. */
-function DayProgressFill({ ratio, color, sheen, motionActive }: {
-  ratio: number; color: string; sheen: string; motionActive: boolean;
+function DayProgressFill({ ratio, color, motionActive }: {
+  ratio: number; color: string; motionActive: boolean;
 }) {
   const { reducedMotion } = useMotionPreference();
   const still = reducedMotion || !motionActive;
@@ -60,27 +65,56 @@ function DayProgressFill({ ratio, color, sheen, motionActive }: {
     const completedNow = ratio >= 1 && before.current < 1;
     before.current = ratio;
     fill.set(still ? ratio : withTiming(ratio, {
-      duration: MOTION_DURATIONS.slow, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never,
+      duration: MOTION_DURATIONS.slow, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
     }));
     if (completedNow && !still) {
       glint.set(0);
       glint.set(withDelay(MOTION_DURATIONS.normal, withTiming(1, {
-        duration: MOTION_DURATIONS.slow * 2, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never,
+        duration: 720, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never,
       })));
     }
   }, [fill, glint, ratio, still]);
 
   const fillStyle = useAnimatedStyle(() => ({ width: `${fill.get() * 100}%` }));
   const glintStyle = useAnimatedStyle(() => ({
-    opacity: glint.get() >= 1 ? 0 : 0.55,
-    transform: [{ translateX: interpolate(glint.get(), [0, 1], [-46, track.get()]) }],
+    opacity: glint.get() >= 1 ? 0 : 0.85,
+    transform: [{ translateX: interpolate(glint.get(), [0, 1], [-GLINT_WIDTH, track.get()]) }],
   }));
   return (
     <View style={styles.progressLane} onLayout={(event) => { track.set(event.nativeEvent.layout.width); }}>
       <Animated.View style={[styles.progressFill, { backgroundColor: color }, fillStyle]} />
-      <Animated.View pointerEvents="none" style={[styles.progressGlint, { backgroundColor: sheen }, glintStyle]} />
+      <Animated.View pointerEvents="none" style={[styles.progressGlint, GLINT_LIGHT, glintStyle]} />
     </View>
   );
+}
+
+/** Biten görev maskotu yerinde hoplatır; son görev bitince iki kez hoplar. Boşta kıpırdamaz. */
+function MascotHop({ done, all, still, children }: { done: number; all: boolean; still: boolean; children: React.ReactNode }) {
+  const hop = useSharedValue(0);
+  const before = useRef(done);
+  useEffect(() => {
+    const finished = done > before.current;
+    before.current = done;
+    if (!finished || still) return;
+    const rise = (height: number) => withSequence(
+      withTiming(-0.35, { duration: 80, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }),
+      withTiming(height, { duration: 170, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }),
+      withTiming(0, { duration: 150, easing: MOTION_CURVES.exit, reduceMotion: ReduceMotion.Never }),
+      withTiming(-0.22, { duration: 60, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }),
+      withSpring(0, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }),
+    );
+    hop.set(all ? withSequence(withDelay(120, rise(1.25)), rise(0.8)) : withDelay(60, rise(1)));
+  }, [all, done, hop, still]);
+  const pose = useAnimatedStyle(() => {
+    const height = Math.max(0, hop.get());
+    const squash = Math.max(0, -hop.get());
+    return { transform: [
+      { translateY: -7 * height + 3 * squash },
+      { scaleX: 1 + 0.16 * squash - 0.04 * height }, { scaleY: 1 - 0.2 * squash + 0.05 * height },
+      { rotateZ: `${4 * height}deg` },
+    ] };
+  });
+  return <Animated.View pointerEvents="none" aria-hidden style={pose}>{children}</Animated.View>;
 }
 
 /**
@@ -258,9 +292,9 @@ export function ConsoleHeader({
                     borderColor: palette.borderSubtle },
                 ]}
               >
-                <View pointerEvents="none" aria-hidden>
+                <MascotHop done={stats.completedCount} all={allCompleted} still={!isActive || reducedMotion}>
                   <MascotAvatar id={mascotId} size={40} pose={mascotPose} />
-                </View>
+                </MascotHop>
               </Pressable>
               {/* Dar sütunda ad düğmelerin altına girmez; maskot yeter. */}
               {narrow && width < 740 ? null : <View style={styles.brandTextWrap}>
@@ -391,7 +425,7 @@ export function ConsoleHeader({
                 },
               ]}
             >
-              <DayProgressFill ratio={completionRatio} motionActive={isActive} sheen={palette.bevelLight}
+              <DayProgressFill ratio={completionRatio} motionActive={isActive}
                 color={allCompleted ? palette.success : palette.brand.primary} />
             </View>
 
@@ -546,7 +580,7 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: RADIUS.sm,
   },
-  progressGlint: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 46 },
+  progressGlint: { position: 'absolute', top: 0, bottom: 0, left: 0, width: GLINT_WIDTH },
   ratioWrap: {
     flexDirection: 'row',
     alignItems: 'center',

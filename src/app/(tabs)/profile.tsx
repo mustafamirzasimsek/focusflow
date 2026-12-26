@@ -50,6 +50,7 @@ import {
   type Palette,
 } from '@/theme/tokens';
 import { AVATAR_PRESETS, type AvatarPresetId } from '@/types/auth';
+import { attempt } from '@/utils/attempt';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { sumRecentFocusMinutes } from '@/utils/focusSummary';
@@ -158,7 +159,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
     }
 
     setSaving(true);
-    try {
+    await attempt(async () => {
       const res = await updateProfile({
         display_name: displayName.trim() || null,
         username: trimmedUsername || null,
@@ -176,9 +177,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         setDraftGoal(null);
         showToast(t('Profil kaydedildi', 'Profile saved'));
       }
-    } finally {
-      setSaving(false);
-    }
+    }, () => setSaving(false));
   };
 
   const resetProfileDrafts = () => {

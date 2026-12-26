@@ -46,6 +46,7 @@ import {
   type SubscriptionPlanId,
   type SubscriptionPlanSpec,
 } from '@/types/subscription';
+import { attempt } from '@/utils/attempt';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
@@ -345,7 +346,7 @@ function PaywallContent() {
     if (isBusy) return;
     setIsRestoring(true);
     setRestoreNote(null);
-    try {
+    await attempt(async () => {
       const restored = await restorePurchases();
       if (restored) {
         feel('saved', settings);
@@ -354,9 +355,7 @@ function PaywallContent() {
         void triggerSelectHaptic(settings.hapticsEnabled);
         setRestoreNote('Aktif satın alım kaydı bulunamadı.');
       }
-    } finally {
-      setIsRestoring(false);
-    }
+    }, () => setIsRestoring(false));
   }, [isBusy, restorePurchases, settings]);
 
   const rootAnimatedStyle = useAnimatedStyle(() => ({

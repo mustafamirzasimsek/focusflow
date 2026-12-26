@@ -48,6 +48,7 @@ import {
   useMotionPreference,
 } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
+import { scrollEdge } from '@/theme/scrollEdge';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
@@ -55,10 +56,11 @@ import {
   NUMERIC_TEXT_STYLE,
   RADIUS,
 } from '@/theme/tokens';
-import { CATEGORY_MAP, PRIORITY_MAP, type TodoItem } from '@/types/todo';
+import { CATEGORY_MAP, isUltraTheme, PRIORITY_MAP, type TodoItem } from '@/types/todo';
 import { triggerImpactHaptic, triggerSelectHaptic } from '@/utils/haptics';
 import { getSubtaskProgress } from '@/utils/todoHelpers';
 import { resolveTodoSwipe } from '@/utils/todoSwipe';
+import { useStableCallback } from '@/utils/useStableCallback';
 
 /** Üstü çizili yazı ve onay işareti zaten "bitti" der; yazı okunur kalsın. */
 const DONE_OPACITY = 0.92;
@@ -148,7 +150,7 @@ export const TodoItemCard = memo(function TodoItemCard({
     const bodyTarget = item.completed ? DONE_OPACITY : 1;
     const settle = (target: number) => (item.completed
       ? withDelay(STRIKE_DELAY_MS, withTiming(target, { duration: SINK_MS, easing: MOTION_CURVES.move }))
-      : withTiming(target, { duration: MOTION_DURATIONS.fast, easing: MOTION_CURVES.enter }));
+      : withTiming(target, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.glide }));
     contentOpacity.set(animate ? settle(bodyTarget) : bodyTarget);
     sink.set(animate ? settle(item.completed ? 1 : 0) : item.completed ? 1 : 0);
     completionFrame.set(0);
@@ -190,7 +192,7 @@ export const TodoItemCard = memo(function TodoItemCard({
 
   // Kart kayarken satır ekrandan kalkarsa (süzgeç değişti gibi) silme yine de yapılır, bir kez.
   const pendingDelete = useRef<(() => void) | null>(null);
-  const commitSwipeDelete = useCallback(() => {
+  const commitSwipeDelete = useStableCallback(() => {
     pendingDelete.current = null;
     void onDelete(item.id).then((deleted) => {
       if (deleted) return;
@@ -198,7 +200,7 @@ export const TodoItemCard = memo(function TodoItemCard({
       settleDirection.set(0);
       translateX.set(reducedMotion ? 0 : withSpring(0, MOTION_SPRINGS.cardReturn));
     });
-  }, [isCommittingDelete, item.id, onDelete, reducedMotion, settleDirection, translateX]);
+  });
   useEffect(() => () => { pendingDelete.current?.(); }, []);
 
   // Düğmeyle silme, kaydırarak silmeyle aynı yoldan çıkar: kart sola kayar, altından "Sil" görünür.
@@ -464,13 +466,13 @@ export const TodoItemCard = memo(function TodoItemCard({
       exiting={animateCellLifecycle ? FadeOut.duration(MOTION_DURATIONS.instant) : undefined}
       layout={
         animateCellLifecycle
-          ? LinearTransition.duration(MOTION_DURATIONS.reorder).easing(MOTION_CURVES.enter)
+          ? LinearTransition.duration(MOTION_DURATIONS.reorder).easing(MOTION_CURVES.glide)
           : undefined
       }
       {...listRowMarker(item.id)}
       style={[styles.cardMargin, away && styles.away]}
     >
-      <View style={styles.swipeContainer}>
+      <View {...scrollEdge(reducedMotion, settings.liquidGlass || isUltraTheme(palette.mode))} style={styles.swipeContainer}>
         {/* Arka eylem rayları: yumuşak anlamsal successSoft / dangerSoft tonları */}
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.railsLayer]}>
           <Animated.View

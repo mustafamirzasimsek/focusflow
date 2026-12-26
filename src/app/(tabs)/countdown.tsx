@@ -4,17 +4,19 @@ import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { ModuleBadge } from '@/components/icons/ModuleBadge';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckPixelIcon, ChronoHourglassIcon, ClosePixelIcon, EditPixelIcon, PlusPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
 import { CountdownCalendar, type DateSummaryRef } from '@/components/countdown/CountdownCalendar';
+import { attempt } from '@/utils/attempt';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { useCountdownAlerts } from '@/components/countdown/useCountdownAlerts';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { MotionReveal } from '@/components/ui/MotionReveal';
+import { countdownPart, liftCountdown, seatCountdown } from '@/components/countdown/pickFlight';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { RollingText } from '@/components/ui/RollingText';
 import { SelectChip } from '@/components/ui/SelectChip';
@@ -177,6 +179,17 @@ function Action({ label, onPress, primary, disabled, icon, busy, pendingWidth, t
   );
 }
 
+/** Büyük karttaki başlık. Web'de seçilen satırdan taşınır, yerel uygulamada yerinde belirir. */
+function PickedCopy({ id, children }: { id: string; children: React.ReactNode }) {
+  return Platform.OS === 'web' ? <View {...countdownPart('hero')} style={styles.heroCopy}>{children}</View>
+    : <MotionReveal key={id} duration={420} travel={16} from={0.2} style={styles.heroCopy}>{children}</MotionReveal>;
+}
+
+function WaitingRow({ id, children }: { id: string; children: React.ReactNode }) {
+  return Platform.OS === 'web' ? <View {...countdownPart('row', id)}>{children}</View>
+    : <MotionReveal duration={420} travel={-20} from={0.2}>{children}</MotionReveal>;
+}
+
 export default function CountdownScreen({
   isActive = true,
   onFocusFromCountdown,
@@ -199,7 +212,7 @@ export default function CountdownScreen({
   const [events, setEvents] = useState<CountdownEvent[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [attempt, setAttempt] = useState({ startOver: false });
+  const [opening, setOpening] = useState({ startOver: false });
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<'saved' | 'deleted' | null>(null);
   const titleField = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -232,7 +245,7 @@ export default function CountdownScreen({
   useEffect(() => {
     let alive = true;
     void Promise.all([
-      countdownList.open(attempt),
+      countdownList.open(opening),
       AsyncStorage.getItem(COUNTDOWN_EDITOR_KEY).then((raw) => ({ raw, ok: true }), () => ({ raw: null, ok: false })),
     ]).then(([, editor]) => {
       if (!alive) return;
@@ -250,7 +263,7 @@ export default function CountdownScreen({
       if (alive) { setLoaded(true); setLoadError(true); }
     });
     return () => { alive = false; };
-  }, [attempt]);
+  }, [opening]);
   // Restoring a backup changes the list while this screen has it open.
   useEffect(() => countdownList.subscribe(setEvents), []);
   useEffect(() => {
@@ -314,18 +327,16 @@ export default function CountdownScreen({
     if (busy.current) return;
     busy.current = true;
     setSaving(true);
-    try {
+    await attempt(async () => {
       await writer({ draft: null, is12h, period });
       setDraft(null);
       setDraftRestored(false);
       setError(null);
       setDraftWriteError(false);
-    } catch {
-      setError('storage');
-    } finally {
+    }, () => {
       busy.current = false;
       setSaving(false);
-    }
+    }, () => setError('storage'));
   };
   const changeFormat = (use12h: boolean) => {
     if (use12h === is12h || !draft) return;
@@ -341,7 +352,7 @@ export default function CountdownScreen({
     busy.current = true;
     setSaving(true);
     setError(null);
-    try {
+    await attempt(async () => {
       if (pending && draft) await writer({ draft, is12h, period, pending });
       // Another tab, or a restored backup, may have changed the list since this screen opened it.
       await countdownList.update(change);
@@ -351,12 +362,10 @@ export default function CountdownScreen({
         // If clearing fails, the pending item matches the newly saved event on next launch.
         await writer({ draft: null, is12h, period }).catch(() => {});
       }
-    } catch {
-      setError('storage');
-    } finally {
+    }, () => {
       busy.current = false;
       setSaving(false);
-    }
+    }, () => setError('storage'));
   };
   const save = () => {
     if (!draft) return;
@@ -417,6 +426,8 @@ export default function CountdownScreen({
   // Mesaj kapanırken yazısı değişmesin diye son geri bildirim tutulur.
   const [shownFeedback, setShownFeedback] = useState(feedback);
   if (feedback && feedback !== shownFeedback) setShownFeedback(feedback);
+  const shownId = active?.id;
+  useLayoutEffect(() => seatCountdown(), [shownId]);
   const showAdd = !draft && loaded && !loadError && Boolean(active);
   const countdownHeaderAnchor = useTourAnchor('countdown-header');
   const countdownRemainingAnchor = useTourAnchor('countdown-remaining');
@@ -446,9 +457,9 @@ export default function CountdownScreen({
         {!loaded ? <Text style={[styles.note, { color: p.inkMuted }]}>{t('Geri sayımlar açılıyor…', 'Loading countdowns…')}</Text>
           : loadError ? <View style={styles.state}>
             <Text accessibilityRole="alert" style={[styles.note, { color: p.text.danger }]}>{t('Kayıtlar açılamadı. Var olan verilerine dokunulmadı.', 'Could not open countdowns. Your existing data was not changed.')}</Text>
-            <Action label={t('Tekrar dene', 'Try again')} primary onPress={() => setAttempt({ startOver: false })} />
+            <Action label={t('Tekrar dene', 'Try again')} primary onPress={() => setOpening({ startOver: false })} />
             <Text style={[styles.note, { color: p.inkMuted }]}>{t('Tekrar denemek işe yaramazsa boş bir listeyle başlayabilirsin. Eski kayıt cihazda ayrıca saklanır.', 'If trying again does not help, you can start with an empty list. The old record is kept on this device.')}</Text>
-            <Action label={t('Boş listeyle başla', 'Start with an empty list')} onPress={() => setAttempt({ startOver: true })} />
+            <Action label={t('Boş listeyle başla', 'Start with an empty list')} onPress={() => setOpening({ startOver: true })} />
           </View> : draft ? (
             <MotionReveal key={draft.id ?? 'new'} duration={180} travel={5} ultraRole="card" style={[styles.form, panel(p), material.card]}>
               <Text accessibilityRole="header" style={[styles.formTitle, { color: p.ink }]}>
@@ -500,7 +511,8 @@ export default function CountdownScreen({
           ) : active ? (
             <>
               <MotionReveal duration={180} travel={5} ultraRole="hero" style={[styles.hero, panel(p), material.card]}>
-                <MotionReveal key={active.id} duration={200} travel={6} style={styles.heroCopy}>
+                {/* Alttan seçilen sayaç yukarı çıkar, yerini bıraktığı kart aşağı iner; rakamlar yeni süreye döner. */}
+                <PickedCopy id={active.id}>
                 <View style={styles.wrap}>
                   <View style={[styles.kindBadge, { backgroundColor: p.brand.primarySoft }]}>
                     <ChronoHourglassIcon size={15} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
@@ -508,8 +520,8 @@ export default function CountdownScreen({
                   </View>
                   <Text style={[styles.small, { color: p.inkMuted }]}>{fmt(active.targetMs)}</Text>
                 </View>
-                <Text accessibilityRole="header" style={[styles.eventTitle, { color: p.ink }]}>{active.title}</Text>
-                </MotionReveal>
+                <Text {...countdownPart('title')} accessibilityRole="header" style={[styles.eventTitle, { color: p.ink }]}>{active.title}</Text>
+                </PickedCopy>
                 <View ref={countdownRemainingAnchor} collapsable={false}><TimerFace targetMs={active.targetMs} compact={width < 400} stacked={stackDigits} active={isActive} /></View>
                 <View>
                 {onFocusFromCountdown && active.targetMs > sortTime ? (
@@ -563,10 +575,11 @@ export default function CountdownScreen({
               {ordered.length > 1 && <View style={styles.state}>
                 <Text style={[styles.kicker, { color: p.inkMuted }]}>{t('DİĞER GERİ SAYIMLAR', 'OTHER COUNTDOWNS')}</Text>
                 {ordered.filter((item) => item.id !== active.id).map((item) => (
-                  <MotionReveal key={item.id} duration={200} travel={6}>
+                  <WaitingRow key={item.id} id={item.id}>
                   <TactilePressable {...ultraSurface(p.mode, 'row')} accessibilityRole="button" accessibilityLabel={item.title}
                     accessibilityHint={`${fmt(item.targetMs)} · ${item.targetMs <= sortTime ? t('Bitti', 'Ended') : t(...kindNames[item.kind])}`}
                     disabled={saving} onPress={() => {
+                      liftCountdown(item.id, reducedMotion);
                       setFeedback(null); setSelectedId(item.id); setDeleteId(null); setError(null);
                       // Alttan seçilen sayaç yukarıdaki kartta açılır; kart ekranın dışında kalmasın.
                       scroller.current?.scrollTo({ y: 0, animated: !reducedMotion });
@@ -575,13 +588,13 @@ export default function CountdownScreen({
                     style={[styles.row, material.row, { borderColor: p.borderSubtle }]}>
                     <View style={[styles.rowIcon, { backgroundColor: p.bgSecondary }]}><ChronoHourglassIcon size={19} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} /></View>
                     <View style={styles.titleCopy}>
-                      <Text numberOfLines={reflowTime ? undefined : 2} style={[styles.actionText, { color: p.ink }]}>{item.title}</Text>
+                      <Text {...countdownPart('name')} numberOfLines={reflowTime ? undefined : 2} style={[styles.actionText, { color: p.ink }]}>{item.title}</Text>
                       <Text style={[styles.small, { color: p.inkMuted }]}>
                         {fmt(item.targetMs)} · {item.targetMs <= sortTime ? t('Bitti', 'Ended') : t(...kindNames[item.kind])}
                       </Text>
                     </View>
                   </TactilePressable>
-                  </MotionReveal>
+                  </WaitingRow>
                 ))}
               </View>}
             </>

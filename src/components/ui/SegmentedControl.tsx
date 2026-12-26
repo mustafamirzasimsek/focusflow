@@ -1,6 +1,8 @@
-import React, { useEffect, type ReactNode } from 'react';
+import React, { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   interpolate,
   interpolateColor,
   ReduceMotion,
@@ -10,10 +12,13 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, insetRadius, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
+import { triggerSelectHaptic } from '@/utils/haptics';
+import { useStableCallback } from '@/utils/useStableCallback';
 
 export interface Segment<Id extends string> {
   id: Id;
@@ -37,7 +42,15 @@ function SegmentLabel({ index, position, label }: { index: number; position: Sha
   );
 }
 
-/** Liste durumu, Pomodoro/Kronometre ve süre türü için tek bölmeli anahtar. */
+/** Kapsül parmağın altındayken ucun ötesine en çok bu kadar bölme esner. */
+const STRETCH = 0.16;
+/** Dokunuş anında okunur, çizim sırasında değil. */
+const sinceStart = () => performance.now();
+
+/**
+ * Liste durumu, Pomodoro/Kronometre ve süre türü için tek bölmeli anahtar. Basılabilir ya da kapsülü
+ * parmakla kaydırılabilir: kapsül parmağı birebir izler, bırakılınca parmağın hızıyla en yakın bölmeye oturur.
+ */
 export function SegmentedControl<Id extends string>({ items, value, onChange, role = 'button', slim = false, trackRef, testID, accessibilityLabel }: {
   items: readonly Segment<Id>[];
   value: Id;
@@ -49,7 +62,7 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
   testID?: string;
   accessibilityLabel?: string;
 }) {
-  const { palette } = useAppTheme();
+  const { palette, settings } = useAppTheme();
   const material = useMaterial();
   const { reducedMotion } = useMotionPreference();
   const count = items.length;
@@ -57,11 +70,58 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
   const position = useSharedValue(selectedIndex);
   const width = useSharedValue(0);
   const press = useSharedValue(0);
+  const dragFrom = useSharedValue(0);
+  const dragging = useSharedValue(false);
+  const over = useSharedValue(selectedIndex);
+  // Kaydırma bitince tarayıcı aynı parmaktan bir de dokunuş üretir; o dokunuş seçimi değiştirmez.
+  const draggedAt = useRef(-1000);
+
+  const detent = useStableCallback(() => { void triggerSelectHaptic(settings.hapticsEnabled); });
+  const hold = useStableCallback(() => { draggedAt.current = sinceStart(); });
+  const settle = useStableCallback((index: number) => {
+    draggedAt.current = sinceStart();
+    const item = items[index];
+    if (item && item.id !== value) onChange(item.id);
+  });
+  const choose = (id: Id) => { if (sinceStart() - draggedAt.current > 120) onChange(id); };
+
+  const slide = useMemo(() => Gesture.Pan()
+    .activeOffsetX([-6, 6])
+    .failOffsetY([-12, 12])
+    .onStart((event) => {
+      cancelAnimation(position);
+      dragging.set(true);
+      dragFrom.set(position.get() - event.translationX / Math.max(1, width.get() / count));
+      over.set(Math.round(position.get()));
+      press.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn, easing: MOTION_CURVES.enter }));
+      scheduleOnRN(hold);
+    })
+    .onUpdate((event) => {
+      const raw = dragFrom.get() + event.translationX / Math.max(1, width.get() / count);
+      const inside = Math.max(0, Math.min(count - 1, raw));
+      const past = raw - inside;
+      position.set(inside + Math.sign(past) * STRETCH * (1 - Math.exp(-Math.abs(past) / 0.5)));
+      const under = Math.round(inside);
+      if (under === over.get()) return;
+      over.set(under);
+      scheduleOnRN(detent);
+    })
+    .onFinalize((event) => {
+      if (!dragging.get()) return;
+      dragging.set(false);
+      press.set(withTiming(0, { duration: MOTION_DURATIONS.pressOut, easing: MOTION_CURVES.enter }));
+      const speed = event.velocityX / Math.max(1, width.get() / count);
+      const target = Math.max(0, Math.min(count - 1, Math.round(position.get() + Math.max(-0.45, Math.min(0.45, speed * 0.09)))));
+      position.set(reducedMotion ? target
+        : withSpring(target, { ...MOTION_SPRINGS.snappy, velocity: Math.max(-9, Math.min(9, speed)), reduceMotion: ReduceMotion.Never }));
+      scheduleOnRN(settle, target);
+    }), [count, detent, dragFrom, dragging, hold, over, position, press, reducedMotion, settle, width]);
 
   useEffect(() => {
+    if (dragging.get()) return;
     position.set(reducedMotion ? selectedIndex
       : withSpring(selectedIndex, { ...MOTION_SPRINGS.snappy, reduceMotion: ReduceMotion.Never }));
-  }, [position, reducedMotion, selectedIndex]);
+  }, [dragging, position, reducedMotion, selectedIndex]);
 
   const thumb = useAnimatedStyle(() => {
     const segment = width.get() / count;
@@ -87,6 +147,7 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
       style={[styles.outer, slim ? styles.bare : [material.well, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]]}
     >
       {slim && <View pointerEvents="none" style={[styles.plate, material.well, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]} />}
+      <GestureDetector gesture={slide} touchAction="pan-y">
       <View
         ref={trackRef}
         collapsable={false}
@@ -109,7 +170,7 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
               aria-selected={role === 'tab' ? selected : undefined}
               aria-pressed={role === 'button' ? selected : undefined}
               accessibilityLabel={item.accessibilityLabel}
-              onPress={() => onChange(item.id)}
+              onPress={() => choose(item.id)}
               onPressIn={() => { if (selected) press.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn, easing: MOTION_CURVES.enter })); }}
               onPressOut={() => { press.set(withTiming(0, { duration: MOTION_DURATIONS.pressOut, easing: MOTION_CURVES.enter })); }}
               style={styles.item}
@@ -120,6 +181,7 @@ export function SegmentedControl<Id extends string>({ items, value, onChange, ro
           );
         })}
       </View>
+      </GestureDetector>
     </View>
   );
 }

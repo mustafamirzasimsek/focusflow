@@ -29,6 +29,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { OnboardingProvider, useOnboarding } from '@/context/OnboardingContext';
 import { SubscriptionProvider, useSubscription } from '@/context/SubscriptionContext';
 import { PALETTES } from '@/theme/tokens';
+import { SCROLL_EDGE_CSS } from '@/theme/scrollEdge';
 import { SURFACE_CSS } from '@/theme/surfaceRecipes';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
 import { THEME_STAGE_CSS } from '@/theme/themeStage';
@@ -41,7 +42,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /** Web'de `swap`: süre dolup ekran açılırsa yazı görünmez kalmaz, yedeğiyle okunur. */
 const face = (source: string | number) => (Platform.OS === 'web' ? { uri: source, display: FontDisplay.SWAP } : source);
-/** Telefon genişliğindeki Liste ekranında görünen yüzler; yayın betiği yalnızca bunları önden ister. */
+/** Telefon genişliğindeki Liste ekranında görünen yüzler. */
 const FIRST_FACES = {
   PixelifySans_700Bold: face(PixelifySans_700Bold),
   IBMPlexMono_600SemiBold: face(IBMPlexMono_600SemiBold),
@@ -124,7 +125,7 @@ function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boo
         #root :focus-visible { outline: 2px solid Highlight !important; }
       }
     `;
-    style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS + SURFACE_CSS;
+    style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS + SURFACE_CSS + SCROLL_EDGE_CSS;
     document.head.appendChild(style);
     const root = document.documentElement;
     const keys = (event: KeyboardEvent) => { if (event.key === 'Tab' || event.key.startsWith('Arrow')) root.dataset.keys = ''; };

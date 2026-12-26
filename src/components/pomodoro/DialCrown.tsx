@@ -21,6 +21,7 @@ import {
   type Coast, coastEase, coastFrom, DEGREES_PER_MINUTE, dialAngle, minuteAt, REWIND_MS, rewindFrom, seatedAngle, turnBetween, WIND_UP_MS, windUpEase,
 } from '@/utils/dialTurn';
 import { createKnobPlay } from '@/utils/knobPlay';
+import { useStableCallback } from '@/utils/useStableCallback';
 
 const HIT = 48;
 /** Kol, dilimlerin ortasından geçen çemberde durur. */
@@ -136,13 +137,13 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
     turned.set(withTiming(minute * DEGREES_PER_MINUTE, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter }));
   }, [coasting, current, turned, unset]);
   const begin = useCallback(() => play.begin(), [play]);
-  const turn = useCallback((minute: number) => {
+  const turn = useStableCallback((minute: number) => {
     if (play.turn(minute)) latest.current.onTurn(minute);
-  }, [play]);
-  const finish = useCallback((minute: number) => {
+  });
+  const finish = useStableCallback((minute: number) => {
     // Parmak daha kalkmadan başka bir düğmeye basıldıysa kol kurulu süreye döner.
     if (play.release()) latest.current.onSet(minute); else park(latest.current.minutes);
-  }, [park, play]);
+  });
 
   // Süzülürken geçilen her dakika sayılır ve duyulur.
   useAnimatedReaction(
@@ -184,7 +185,6 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
       lastAngle.set(dialAngle(event.absoluteX - originX.get(), event.absoluteY - originY.get()));
       held.set(withSpring(1, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.System }));
     })
-    // eslint-disable-next-line react-hooks/refs
     .onUpdate((event) => {
       dragging.set(true);
       const angle = dialAngle(event.absoluteX - originX.get(), event.absoluteY - originY.get());
@@ -208,7 +208,6 @@ export function DialCrown({ size, minutes, min, max, color, blendKey, available,
       if (atEnd && !stopped.get()) scheduleOnRN(onStop);
       stopped.set(atEnd);
     })
-    // eslint-disable-next-line react-hooks/refs
     .onFinalize((event, success) => {
       held.set(withSpring(0, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.System }));
       const moved = dragging.get();
