@@ -673,7 +673,7 @@ export default function PomodoroScreen({
   });
   const tip = BREAK_TIPS[breakTip(dailyStats.completedSessions, stage)];
   const lineTexts: Record<DialLine, string> = {
-    skip: worked < 100 ? t(`${worked} dk, mola mı?`, `${worked} min, break?`) : t('Mola mı?', 'Break?'),
+    skip: worked < 100 ? t(`+${worked} dk, mola?`, `+${worked} min, break?`) : t('Kaydet, mola?', 'Save, break?'),
     reset: t('Sıfırlansın mı?', 'Reset?'),
     done: t('Bitti', 'Done'),
     gameLocked: t('Molada açılır', 'Opens on break'),

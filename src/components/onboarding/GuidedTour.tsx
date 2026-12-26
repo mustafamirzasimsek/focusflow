@@ -4,6 +4,7 @@ import {
   BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
@@ -17,7 +18,9 @@ import { readFlightRect } from '@/components/nav/FocusTaskFlight';
 import { getTourAnchor } from './tourAnchor';
 import { createTourTrip } from './tourVisits';
 import { ThemeStudio } from './ThemeStudio';
-import { getGuidedTourSteps, getTourSpotlight, stableTourSpot, TOUR_PATHS, TOUR_ROUTES, type TourAnchorId, type TourSpot } from './guidedTour';
+import { getGuidedTourSteps, getTourSpotlight, roundedHole, stableTourSpot, TOUR_PATHS, TOUR_ROUTES, type TourAnchorId, type TourSpot } from './guidedTour';
+
+const SPOT_RADIUS = 12;
 
 export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
   const { palette: activePalette, settings, settingsLoaded, setThemeMode } = useAppTheme();
@@ -171,12 +174,9 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
       ]}
     >
       {spotRect && <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
-        {[
-          { left: 0, top: 0, right: 0, height: spotRect.y },
-          { left: 0, top: spotRect.y, width: spotRect.x, height: spotRect.height },
-          { left: spotRect.x + spotRect.width, right: 0, top: spotRect.y, height: spotRect.height },
-          { left: 0, right: 0, top: spotRect.y + spotRect.height, bottom: 0 },
-        ].map((bounds, i) => <View key={i} style={[styles.cover, bounds, { backgroundColor: shade }]} />)}
+        <Svg width={overlaySize.width} height={overlaySize.height} style={StyleSheet.absoluteFill}>
+          <Path fill={shade} fillRule="evenodd" d={`M0 0H${overlaySize.width}V${overlaySize.height}H0Z${roundedHole(spotRect, SPOT_RADIUS)}`} />
+        </Svg>
         <View testID={`tour-spotlight-${spot?.id}`} style={[styles.highlight, { left: spotRect.x, top: spotRect.y, width: spotRect.width, height: spotRect.height, borderColor: palette.primary, shadowColor: palette.ink }]} />
         <View style={[styles.pin, { left: Math.max(6, Math.min(overlaySize.width - 34, spotRect.x + spotRect.width / 2 - 14)), top: topPanel ? Math.max(5, spotRect.y - 29) : Math.min(overlaySize.height - 29, spotRect.y + spotRect.height + 3), backgroundColor: palette.primary }]}>
           <Text style={{ color: palette.primaryText, fontSize: 17, fontFamily: FONTS.uiBold, fontWeight: '700' }}>{topPanel ? '↓' : '↑'}</Text>
@@ -236,8 +236,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14 },
   withStepTop: { justifyContent: 'flex-start' },
   withStepBottom: { justifyContent: 'flex-end' },
-  cover: { position: 'absolute' },
-  highlight: { position: 'absolute', borderWidth: 2, borderRadius: 12, shadowOpacity: 0.38, shadowRadius: 8, shadowOffset: { height: 1, width: 0 } },
+  highlight: { position: 'absolute', borderWidth: 2, borderRadius: SPOT_RADIUS, shadowOpacity: 0.38, shadowRadius: 8, shadowOffset: { height: 1, width: 0 } },
   pin: { position: 'absolute', width: 27, height: 27, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   panel: { width: '100%', maxWidth: 474, flexShrink: 1, borderRadius: 26, borderWidth: 1, overflow: 'hidden', shadowOpacity: 0.21, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
   coachPanel: { maxWidth: 415, borderRadius: 20 },

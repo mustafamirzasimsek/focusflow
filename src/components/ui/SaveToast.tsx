@@ -286,10 +286,12 @@ export function SaveToast({
             style={{ borderColor: palette.borderSubtle }}
             innerStyle={[styles.inner, deck > 0 && styles.innerDeck, stacked && styles.innerStacked]}
           >
-            <View
-              pointerEvents="none"
-              style={[styles.dragPip, { backgroundColor: palette.inkSubtle }]}
-            />
+            {deck > 0 ? null : (
+              <View
+                pointerEvents="none"
+                style={[styles.dragPip, { backgroundColor: palette.inkSubtle }]}
+              />
+            )}
 
             <View style={[styles.left, stacked && styles.leftStacked]}>
               <MemoryCardIcon size={16} color={palette.brand.primary} />
@@ -310,8 +312,10 @@ export function SaveToast({
                 accessibilityRole="button"
                 accessibilityLabel={displayedToast.action ? undefined : t('Son silme işlemini geri al', 'Undo last deletion')}
                 onPress={handleButton}
+                hitSlop={deck > 0 ? 6 : undefined}
                 style={({ pressed }) => [
                   styles.undoBtn,
+                  deck > 0 && styles.deckBtn,
                   stacked && { alignSelf: 'flex-end' },
                   {
                     backgroundColor: palette.brand.primarySoft,
@@ -360,7 +364,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   // Odak ekranında bildirim, fikir yakalama satırının tam üstüne oturur; altından kenarı görünmez.
-  innerDeck: { minHeight: MIN_TOUCH_TARGET, paddingTop: 6, paddingBottom: 4 },
+  innerDeck: { minHeight: MIN_TOUCH_TARGET, paddingTop: 3, paddingBottom: 3 },
+  deckBtn: { minHeight: MIN_TOUCH_TARGET - 8 },
   innerStacked: { flexDirection: 'column', alignItems: 'stretch' },
   leftStacked: { flex: 0 },
   dragPip: {

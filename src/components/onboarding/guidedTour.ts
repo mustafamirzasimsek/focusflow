@@ -44,6 +44,13 @@ export function getTourSpotlight(anchor: TourRect, width: number, height: number
   return { x, y, width: w, height: h };
 }
 
+/** Perdedeki yuvarlak köşeli delik, SVG yolu olarak. Küçük alanda köşe, kenarın yarısını geçmez. */
+export function roundedHole({ x, y, width, height }: TourRect, radius: number): string {
+  const r = Math.min(radius, width / 2, height / 2);
+  const corner = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
+  return `M${x + r} ${y}h${width - 2 * r}${corner(r, r)}v${height - 2 * r}${corner(-r, r)}h${2 * r - width}${corner(-r, -r)}v${2 * r - height}${corner(r, -r)}Z`;
+}
+
 export type TourSpot = { stage: number; id: TourAnchorId; rect: TourRect };
 export function stableTourSpot(previous: TourSpot | null, candidate: TourSpot): TourSpot {
   if (!previous || previous.stage !== candidate.stage || previous.id !== candidate.id) return candidate;

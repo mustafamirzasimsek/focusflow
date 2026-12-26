@@ -43,7 +43,7 @@ interface FocusInsightsCardProps {
 }
 
 /** Dinlenme günü: yuvası olmayan, altta yatan kısa dilim. */
-const REST_SEGMENT = { width: 14, height: 4, borderRadius: 2, opacity: 0.5 } as const;
+const REST_SEGMENT = { width: 14, height: 4, borderRadius: 2 } as const;
 /** 360 pt genişlikte ve normal yazı boyunda özetin sağına ikinci satır sığar; daha darında grafiği iterdi. */
 const ACTIVE_DAYS_MIN_WIDTH = 350;
 
@@ -104,7 +104,7 @@ export function FocusInsightsCard({
   const restKeys = useMemo(() => getRestDayKeys(history, series), [history, series]);
   const { width, fontScale } = useWindowDimensions();
   const onStreak = streakDays >= 2;
-  const activeLabel = t(`Son 7 günde ${activeLast7} gün`, `${activeLast7} of last 7 days`);
+  const activeLabel = t(`Odaklı gün ${activeLast7}/7`, `Focus days ${activeLast7}/7`);
 
   const weeklyMinutes = useMemo(
     () => series.reduce((sum, item) => sum + item.minutes, 0),
@@ -160,7 +160,7 @@ export function FocusInsightsCard({
                 accessible
                 accessibilityLabel={onStreak
                   ? t(`${streakDays} gün odak serisi`, `${streakDays}-day focus streak`)
-                  : t(`Son 7 günde ${activeLast7} gün odaklandın`, `Focused on ${activeLabel}`)}
+                  : t(`Son 7 günde ${activeLast7} gün odaklandın`, `Focused on ${activeLast7} of the last 7 days`)}
                 style={[
                   styles.streakPill,
                   {
@@ -210,7 +210,7 @@ export function FocusInsightsCard({
             </View>
             {isPro && onStreak ? (
               <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                {t('Haftada iki gün dinlensen de serin sürer.', 'You can rest two days a week and keep your streak.')}
+                {t('Haftada iki gün dinlensen de seri bozulmaz.', 'You can rest two days a week and keep your streak.')}
               </Text>
             ) : null}
                 <View ref={weeklyAnchor} collapsable={false} testID="weekly-focus-chart"
@@ -230,9 +230,10 @@ export function FocusInsightsCard({
                         `Goal ${dailyGoalMinutes} minutes. A short line at the bottom is a rest day.`)}
                       style={styles.chartCaption}
                     >
-                      <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                        {t(`Hedef ${dailyGoalMinutes} dk ·`, `Goal ${dailyGoalMinutes} min ·`)}
+                      <Text style={[styles.goalHint, styles.captionText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                        {t(`Günlük odak (dk) · Hedef ${dailyGoalMinutes} dk`, `Focus per day (min) · Goal ${dailyGoalMinutes} min`)}
                       </Text>
+                      <View style={styles.captionGap} />
                       <View style={[REST_SEGMENT, { backgroundColor: palette.inkSubtle }]} />
                       <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
                         {t('dinlenme', 'rest')}
@@ -284,7 +285,8 @@ export function FocusInsightsCard({
                           <View
                             style={[
                               styles.barTrack,
-                              rest ? styles.restTrack : {
+                              rest && styles.restTrack,
+                              {
                                 backgroundColor: palette.surfaceSecondary,
                                 borderColor: day.isToday
                                   ? palette.brand.primaryBorder
@@ -548,8 +550,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     overflow: 'hidden',
   },
-  /** Dinlenme gününün yuvası yoktur; aynı yeri boş tutar ki gün adları hizada kalsın. */
-  restTrack: { alignItems: 'center', backgroundColor: 'transparent', borderColor: 'transparent' },
+  /** Dinlenme günü de haftanın günüdür: yuvası durur, dibinde kısa bir çizgi vardır. */
+  restTrack: { alignItems: 'center', paddingBottom: 3 },
+  captionText: { flexShrink: 1 },
+  captionGap: { flex: 1 },
   barFill: {
     transformOrigin: 'bottom center',
     width: '100%',

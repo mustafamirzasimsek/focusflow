@@ -696,7 +696,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
 }
 
 /**
- * Rehberin tek kapısı: ilk açılışta tek sayfa ("İlk işin ne?"), Ayarlar'dan dört sayfalık tanıtım ya da kısa tur.
+ * Rehberin tek kapısı: ilk açılışta tek sayfa ("İlk görevin ne?"), Ayarlar'dan dört sayfalık tanıtım ya da kısa tur.
  * Hangisinin açılacağını `OnboardingContext` söyler.
  */
 export function OnboardingStoryModal() {

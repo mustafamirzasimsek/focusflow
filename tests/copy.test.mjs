@@ -25,13 +25,13 @@ test('screen texts are calm: no shouting marks, no jargon, no blame', () => {
   }
 });
 
-test('JSON is only a badge beside the backup row', () => {
+test('no screen speaks of JSON', () => {
   const found = pairs.filter(({ tr, en }) => /JSON/.test(tr + en));
-  assert.deepEqual(found, [{ file: 'components/hud/SettingsModal.tsx', tr: 'JSON', en: 'JSON' }]);
+  assert.deepEqual(found, []);
 });
 
 test('the two rest days a week that the card promises are the two the streak allows', () => {
-  assert.ok(pairs.some(({ tr, en }) => tr === 'Haftada iki gün dinlensen de serin sürer.' && en === 'You can rest two days a week and keep your streak.'));
+  assert.ok(pairs.some(({ tr, en }) => tr === 'Haftada iki gün dinlensen de seri bozulmaz.' && en === 'You can rest two days a week and keep your streak.'));
   const focus = { minutes: 25, sessions: 1 };
   const week = (days) => Object.fromEntries(days.map((day) => [`2026-12-${String(day).padStart(2, '0')}`, focus]));
   assert.equal(computeStreak(week([14, 15, 16, 19, 20]), '2026-12-20').days, 5);

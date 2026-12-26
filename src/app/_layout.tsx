@@ -119,7 +119,7 @@ function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boo
         html:not([data-keys]) :is(#root, body) :focus-visible:not(input, textarea) { outline: none !important; }
       }
       /* These fields sit in a frame that turns the accent colour on focus. */
-      #root input[data-framed-field]:focus-visible { outline: none !important; }
+      :is(#root, body) input[data-framed-field]:focus-visible { outline: none !important; }
       @media (forced-colors: active) {
         #root :focus-visible { outline: 2px solid Highlight !important; }
       }

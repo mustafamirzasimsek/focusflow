@@ -405,7 +405,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   const steps = (seen) => seen.filter((x) => /[1-5] \/ 5 · /.test(x.text)).length;
   for (const theme of ['klasik', 'bios']) scene('first-run-walk-' + theme, { fresh: true, boot: false, limit: 110000, local: { [KEYS.settings]: { themeMode: theme, liquidGlass: false, crtEnabled: true, hapticsEnabled: true, soundEnabled: false, motionMode: 'smooth', language: 'tr' } } }, async (p) => {
     await p.until(() => p.find('Buti').catch(() => null), 20000); await sleep(500); await p.tap('Buti', { wait: 300 }); await p.tap('Devam', { wait: 1500 });
-    const first = await topDialog(p); await p.shot('first'); p.check('one page follows the companion, and it covers the app behind it', first?.label === 'İlk işin ne?' && first.solid, first);
+    const first = await topDialog(p); await p.shot('first'); p.check('one page follows the companion, and it covers the app behind it', first?.label === 'İlk görevin ne?' && first.solid, first);
     if (theme === 'klasik') { // The short way in: write the task, pick a length, start.
       await p.tap('25 dakika odaklan', { wait: 500 }); p.check('starting without a task only asks for it', (await p.js('document.activeElement?.dataset.testid')) === 'first-task' && !(await timer(p))?.endTimestamp, await timer(p));
       await p.cdp('Input.insertText', { text: 'Matematik' }); await sleep(200); await p.tap('15 dakika', { exact: true, wait: 300 }); await p.tap('15 dakika odaklan', { wait: 1800 });

@@ -231,7 +231,8 @@ function FocusCompleteContent({
   const noteInput = useRef<React.ComponentRef<typeof TextInput>>(null);
   const kept = useRef({ extra: 0, note: summary.resumeNote, done: false });
   const [extraStored, setExtraStored] = useState(false);
-  const caption = offered > 0 ? t('Devam ettin mi?', 'Kept going?')
+  const caption = taken > 0 ? t('Odak süresi', 'Focus time')
+    : offered > 0 ? t('Devam ettin mi?', 'Kept going?')
     : overdue <= MAX_EXTRA_MINUTES ? t('Odak süresi', 'Focus time')
     : overdue < 120 ? t(`Süre dolalı ${overdue} dakika oldu`, `Time was up ${overdue} minutes ago`)
     : t(`Süre dolalı ${Math.floor(overdue / 60)} saat oldu`, `Time was up ${Math.floor(overdue / 60)} hours ago`);
@@ -261,7 +262,8 @@ function FocusCompleteContent({
   const [taskStatus, setTaskStatus] = useState<'idle' | 'saving' | 'error'>('idle');
   const submitting = useRef(false);
   const longBreak = summary.nextPhase === 'uzun_mola';
-  const duration = t(`${summary.minutes} dk`, `${summary.minutes} min`);
+  const total = summary.minutes + taken;
+  const duration = t(`${total} dk`, `${total} min`);
   const breakLabel = longBreak
     ? t(`Uzun molayı başlat (${summary.nextBreakMinutes} dk)`, `Start long break (${summary.nextBreakMinutes} min)`)
     : t(`Molayı başlat (${summary.nextBreakMinutes} dk)`, `Start break (${summary.nextBreakMinutes} min)`);
@@ -402,7 +404,7 @@ function FocusCompleteContent({
                   <Text accessibilityLiveRegion="polite" style={styles.spoken}>{canAdd && Platform.OS !== 'ios' ? extraNews : ''}</Text>
                 </View>
                 {summary.todoId && summary.todoTitle ? (
-                  <View style={[styles.linked, { borderTopColor: p.divider }]}>
+                  <View style={[styles.linked, { borderTopColor: p.borderSubtle }]}>
                     <Collapsible open={noteOpen} style={styles.noteRoom}>
                       <View ref={field} collapsable={false} {...ultraSurface(p.mode, 'recessed')}
                         style={[styles.noteBox, material.well, { backgroundColor: p.surface, borderColor: framed ? p.brand.primary : p.borderSubtle }]}>
@@ -517,7 +519,8 @@ const styles = StyleSheet.create({
   taskRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   task: { fontSize: 15, lineHeight: 20 },
   taskError: { marginTop: SPACING.sm },
-  stampHit: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
+  // Kutu 24, dokunma alanı 44 pt: fark dışarı taşar ki kutunun kenarı üstündeki alanla hizalı dursun.
+  stampHit: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, marginRight: -(MIN_TOUCH_TARGET - 24) / 2, alignItems: 'center', justifyContent: 'center' },
   actions: { gap: SPACING.xs },
   breakButton: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
   dismiss: { minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACING.sm },

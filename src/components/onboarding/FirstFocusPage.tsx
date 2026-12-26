@@ -195,7 +195,7 @@ export function FirstFocusPage() {
 
   return (
     <Animated.View ref={root} testID="first-focus-page" role="dialog" aria-modal accessibilityViewIsModal
-      accessibilityLabel={t('İlk işin ne?', 'What’s your first task?')}
+      accessibilityLabel={t('İlk görevin ne?', 'What’s your first task?')}
       style={[StyleSheet.absoluteFill, styles.root, departure, { backgroundColor: palette.bg }]}>
       <Animated.View style={[styles.fill, { top: keyboard.shift, paddingTop: topPad, paddingBottom: bottomPad }, arrival]}>
         <ScrollView ref={scroller} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
@@ -225,7 +225,7 @@ export function FirstFocusPage() {
                 <View style={styles.form} onLayout={(event) => { place.current.form = event.nativeEvent.layout.height; }}>
                   <MotionReveal delay={26} travel={6}>
                     <Text accessibilityRole="header" style={[styles.title, compact && styles.titleCompact, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
-                      {t('İlk işin ne?', 'What’s your first task?')}
+                      {t('İlk görevin ne?', 'What’s your first task?')}
                     </Text>
                   </MotionReveal>
 
@@ -242,7 +242,7 @@ export function FirstFocusPage() {
                         onSubmitEditing={() => void begin()} submitBehavior="submit" returnKeyType="go"
                         maxLength={FIRST_TASK_MAX} editable={!leaving} autoComplete="off"
                         placeholder={t('Örn. Matematik, 3. ünite', 'E.g. Maths, chapter 3')} placeholderTextColor={palette.inkSubtle}
-                        accessibilityLabel={t('İlk işin', 'Your first task')}
+                        accessibilityLabel={t('İlk görevin', 'Your first task')}
                         style={[styles.input, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]} />
                     </View>
                     {unsaved ? (

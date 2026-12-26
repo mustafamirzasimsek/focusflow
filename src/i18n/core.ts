@@ -88,8 +88,8 @@ const THEME_LABELS: Record<
     peach: { label: 'Şeftali Kremi', desc: 'Sıcak pastel', badge: 'ŞEFTALİ' },
     rose: { label: 'Pudra Pembe', desc: 'Krem dokunuşlu gül tonları', badge: 'PUDRA' },
     liquid: { label: 'Kristal', desc: 'Soğuk kristal tonları', badge: 'KRİSTAL' },
-    'ultra-liquid': { label: 'Ultra Liquid Glass · Koyu', desc: 'Obsidyen ve prizmatik kristal', badge: 'ULTRA CAM' },
-    'ultra-liquid-light': { label: 'Ultra Liquid Glass · Açık', desc: 'İnci beyazı ve buz mavisi', badge: 'ULTRA CAM' },
+    'ultra-liquid': { label: 'Ultra Liquid Glass · Koyu', desc: 'Siyah kristal', badge: 'ULTRA CAM' },
+    'ultra-liquid-light': { label: 'Ultra Liquid Glass · Açık', desc: 'Buz mavisi', badge: 'ULTRA CAM' },
   },
   en: {
     klasik: { label: 'Warm Ivory', desc: 'Warm neutral', badge: 'IVORY' },
@@ -100,8 +100,8 @@ const THEME_LABELS: Record<
     peach: { label: 'Peach Cream', desc: 'Warm pastel', badge: 'PEACH' },
     rose: { label: 'Powder Pink', desc: 'Soft rose with cream', badge: 'PINK' },
     liquid: { label: 'Crystal', desc: 'Cool crystal tones', badge: 'CRYSTAL' },
-    'ultra-liquid': { label: 'Ultra Liquid Glass · Dark', desc: 'Obsidian and prismatic crystal', badge: 'ULTRA GLASS' },
-    'ultra-liquid-light': { label: 'Ultra Liquid Glass · Light', desc: 'Pearl white and ice blue', badge: 'ULTRA GLASS' },
+    'ultra-liquid': { label: 'Ultra Liquid Glass · Dark', desc: 'Black crystal', badge: 'ULTRA GLASS' },
+    'ultra-liquid-light': { label: 'Ultra Liquid Glass · Light', desc: 'Ice blue', badge: 'ULTRA GLASS' },
   },
 };
 

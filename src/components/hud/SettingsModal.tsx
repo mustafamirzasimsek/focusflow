@@ -957,7 +957,7 @@ export function SettingsModal({
                             { color: palette.text.primary, fontFamily: FONTS.monoSemiBold },
                           ]}
                         >
-                          {t('JSON', 'JSON')}
+                          {t('YEDEK AL', 'BACK UP')}
                         </Text>
                       </View>
                     ) : (

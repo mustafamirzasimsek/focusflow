@@ -100,3 +100,9 @@ test('Identical/sub-pixel spotlight samples reuse state without losing real move
   assert.equal(stableTourSpot(source, fallback), fallback);
   assert.equal(stableTourSpot(source, next), next);
 });
+
+test('the hole in the shade has round corners that never cross', async () => {
+  const { roundedHole } = await import('../src/components/onboarding/guidedTour.ts');
+  assert.equal(roundedHole({ x: 10, y: 20, width: 100, height: 60 }, 12), 'M22 20h76a12 12 0 0 1 12 12v36a12 12 0 0 1 -12 12h-76a12 12 0 0 1 -12 -12v-36a12 12 0 0 1 12 -12Z');
+  assert.match(roundedHole({ x: 0, y: 0, width: 18, height: 40 }, 12), /^M9 0h0a9 9/);
+});
