@@ -353,7 +353,7 @@ test('the question waits for the light on the dial and never covers another noti
   const data = read('src/context/AppDataContext.tsx');
   const offer = data.slice(data.indexOf('const offerAlerts = '), data.indexOf('const startOrPause = useCallback('));
   assert.match(offer, /if \(Platform\.OS === 'web'\) return;/);
-  assert.match(offer, /endTimestampRef\.current !== deadline \|\| toastTimerRef\.current\) return;/);
+  assert.match(offer, /endTimestampRef\.current !== deadline \|\| toasts\.busy\(\)\) return;/);
   assert.match(offer, /PRISM_LAP_MS : LAP_MS\) \+ ALERT_OFFER_MS/);
   assert.match(data, /if \(fresh && phase === 'odak'\) offerAlerts\(\);/);
 });

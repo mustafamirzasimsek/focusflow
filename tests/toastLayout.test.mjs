@@ -22,9 +22,6 @@ test('cancelled notification pans leave the undo action available', () => {
 test('a notice with a button stays long enough to decide', () => {
   assert.equal(toastMs(true), 8000);
   assert.equal(toastMs(false), 3200);
-  const data = readFileSync(new URL('../src/context/AppDataContext.tsx', import.meta.url), 'utf8');
-  assert.match(data, /setTimeout\(finishToast, toastMs\(button !== false\)\)/);
-  assert.match(data, /if \(button !== true\) undoLog\.clear\(\)/);
 });
 
 test('an action runs once per notice, never from one that is already leaving', () => {

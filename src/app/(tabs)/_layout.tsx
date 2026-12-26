@@ -118,6 +118,7 @@ export default function TabsLayout() {
   const { isVisible: guideOpen } = useOnboarding();
   const {
     undoLastDelete,
+    dismissToast,
     settingsOpen,
     closeSettings,
     stats,
@@ -420,6 +421,7 @@ export default function TabsLayout() {
           <SaveToast
             toast={toast}
             onUndo={undoLastDelete}
+            onDismiss={dismissToast}
             hasFab={routeIndex === 0 || routeIndex === 2}
             deck={routeIndex === 1 ? FOCUS_DECK_HEIGHT : 0}
           />

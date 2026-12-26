@@ -56,6 +56,7 @@ import { TaskPickerModal } from '@/components/pomodoro/TaskPickerModal';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { QuickCaptureSheet } from '@/components/todo/QuickCaptureSheet';
 import { BevelButton } from '@/components/ui/BevelBox';
+import { useQuestionTime } from '@/components/ui/useQuestionTime';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { FRAMED_FIELD } from '@/components/ui/framedField';
 import { RollingText } from '@/components/ui/RollingText';
@@ -250,6 +251,7 @@ export default function PomodoroScreen({
   // Çalışılan süreyi bırakan dokunuş önce kadranın ortasında sorulur; aynı yere ikinci dokunuş onaylar.
   // Tek soru vardır. Duraklatınca, başlatınca ya da süre dolunca kalkar.
   const worked = phase === 'odak' ? elapsedFocusMinutes(totalPhaseSeconds, remainingSeconds) : 0;
+  const questionTime = useQuestionTime();
   const [asked, setAsked] = useState<{ key: string; phase: PomodoroPhase; running: boolean } | null>(null);
   const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -274,7 +276,7 @@ export default function PomodoroScreen({
     void triggerSelectHaptic(settings.hapticsEnabled);
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(key === 'skip' ? skipQuestion : resetQuestion);
     setAsked({ key, phase, running: isRunning });
-    askTimer.current = setTimeout(() => setAsked(null), 3500);
+    askTimer.current = setTimeout(() => setAsked(null), questionTime());
     return false;
   };
   // Kol, rakamlar ve ışık aynı anda geri kurulur; hepsi bu tek işareti izler.
@@ -1019,6 +1021,7 @@ export default function PomodoroScreen({
                 placeholderTextColor={palette.inkSubtle}
                 keyboardType="number-pad"
                 returnKeyType="done"
+                submitBehavior="submit"
                 maxLength={3}
                 onSubmitEditing={handleApplyCustomDuration}
                 accessibilityLabel={t('Özel süre dakika girişi', 'Custom duration in minutes')}

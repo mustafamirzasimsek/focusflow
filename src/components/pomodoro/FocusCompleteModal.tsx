@@ -31,6 +31,8 @@ import { FONTS, insetRadius, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACI
 const HEADER_TOP = 14;
 /** Damgalanan görevin üstü çizildikten sonra not alanı kapanır. */
 const NOTE_FOLD_MS = 400;
+/** Sayaçtaki bir tuşa basan parmak, o anda açılan pencerenin arkasına değip onu kapatmasın. */
+const HURRY_MS = 450;
 
 export interface CompletedSessionSummary {
   minutes: number;
@@ -51,7 +53,7 @@ export interface FocusCompleteModalProps {
   summary: CompletedSessionSummary | null;
   onDismiss: () => void;
   onStartBreak: () => void;
-  /** Kapanırken, nereden kapanırsa kapansın bir kez çağrılır. Pencere açıkken hiçbir şey yazılmaz. */
+  /** Kapanırken ve uygulama arka plana geçince çağrılır; pencere açıkken başka hiçbir şey yazılmaz. */
   onKeep: (extraMinutes: number, resumeNote: string) => void;
   onCompleteLinkedTodo: (todoId: string) => Promise<boolean>;
   /** Kadran şu an ekranda: bitiş onun uçuşuyla başlar. */
@@ -179,6 +181,7 @@ function FocusCompleteContent({
   const roomKey = `${width}x${height}`;
   const { field, style: lifted, measure, setTyping, hold } = useKeyboardLift(motion.reducedMotion);
   const looking = useRef(false);
+  const [openedAt] = useState(() => performance.now());
   // Kadran sayaçtan pencereye uçar: önce yeri bulunur, uçuş bitince pencerenin kadranı devralır.
   // Yazılar kadran üstlerinden geçtikten sonra gelir.
   const [flies] = useState(dialOnScreen && !motion.reducedMotion);
@@ -227,6 +230,7 @@ function FocusCompleteContent({
   const [noteOpen, setNoteOpen] = useState(!summary.todoAlreadyCompleted);
   const noteInput = useRef<React.ComponentRef<typeof TextInput>>(null);
   const kept = useRef({ extra: 0, note: summary.resumeNote, done: false });
+  const [extraStored, setExtraStored] = useState(false);
   const caption = offered > 0 ? t('Devam ettin mi?', 'Kept going?')
     : overdue <= MAX_EXTRA_MINUTES ? t('Odak süresi', 'Focus time')
     : overdue < 120 ? t(`Süre dolalı ${overdue} dakika oldu`, `Time was up ${overdue} minutes ago`)
@@ -238,6 +242,7 @@ function FocusCompleteContent({
     if (canAdd && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(extraNews);
   }, [canAdd, extraNews]);
   const toggleExtra = () => {
+    if (extraStored) return;
     void triggerSelectHaptic(settings.hapticsEnabled);
     const next = taken ? 0 : offered;
     kept.current.extra = next;
@@ -282,15 +287,28 @@ function FocusCompleteContent({
   // kadran yeni süreye kurulur. Sayaç görünmüyorsa pencere doğrudan kapanır.
   const closing = useRef(false);
   const queued = useRef<boolean | null>(null);
+  const keep = useCallback(() => {
+    const { extra, note: written } = kept.current;
+    kept.current.extra = 0;
+    onKeep(extra, written);
+    return extra > 0;
+  }, [onKeep]);
+  // Uygulama arka planda kapanabilir. Eklenen dakikalar ve yazı orada kaybolmasın; yazılan dakika artık geri alınmaz.
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'background' && !kept.current.done && keep()) setExtraStored(true);
+    });
+    return () => listener.remove();
+  }, [keep]);
   const finish = useCallback((starting: boolean) => {
     if (dialLifted.current) onDialHome(starting);
     if (!kept.current.done) {
       kept.current.done = true;
-      onKeep(kept.current.extra, kept.current.note);
+      keep();
     }
     if (starting) onStartBreak(); else onDismiss();
     closing.current = false;
-  }, [onDialHome, onDismiss, onKeep, onStartBreak]);
+  }, [keep, onDialHome, onDismiss, onStartBreak]);
   const leave = useCallback((starting: boolean) => {
     if (closing.current) return;
     // Kadran daha pencereye uçuyor: konar konmaz geri döner.
@@ -344,7 +362,7 @@ function FocusCompleteContent({
         <Pressable accessibilityRole="button" focusable={false} tabIndex={-1} aria-hidden accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           accessibilityLabel={t('Pencereyi kapat', 'Close window')}
-          onPress={() => leave(false)} style={StyleSheet.absoluteFill} />
+          onPress={() => { if (performance.now() - openedAt > HURRY_MS) leave(false); }} style={StyleSheet.absoluteFill} />
 
         <Animated.View onLayout={prepareFlight} style={[styles.dialogWrap, lifted]}>
         <Animated.View accessibilityViewIsModal style={[styles.dialog, THEME_SHADOWS[p.mode].floating, motion.panel]}>
@@ -373,9 +391,10 @@ function FocusCompleteContent({
                     <MotionReveal from={0} travel={6}>
                       <SelectChip rolls testID="extra-minutes" selected={taken > 0} onPress={toggleExtra}
                         label={taken > 0 ? t(`+${offered} dk eklendi`, `${offered} min added`) : t(`+${offered} dk ekle`, `Add ${offered} min`)}
-                        accessibilityLabel={taken > 0
+                        accessibilityLabel={extraStored ? t(`${offered} dakika eklendi.`, `${offered} minutes added.`) : taken > 0
                           ? t(`${offered} dakika eklendi. Geri almak için dokun.`, `${offered} minutes added. Tap to take them back.`)
                           : t(`Süre dolduktan sonraki ${offered} dakikayı ekle`, `Add the ${offered} minutes after the time was up`)}
+                        disabled={extraStored}
                         accent={p.text.success} accentSoft={p.successSoft} accentBorder={p.success}
                         style={styles.extraChip} textStyle={NUMERIC_TEXT_STYLE} />
                     </MotionReveal>

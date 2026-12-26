@@ -91,7 +91,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     p.check('it says that the minutes were saved', (await toasts(p)).some((t) => t.startsWith('12 dk kaydedildi')), await toasts(p));
   });
   play('keep-question-goes', twelve(), async (p) => {
-    await p.tap(SKIP, { wait: 3900 }); p.check('without an answer the question goes away', !(await see(p, 'front')).includes('mola mı'), (await see(p, 'front')).slice(0, 200));
+    await p.tap(SKIP, { wait: 5400 }); p.check('without an answer the question goes away', !(await see(p, 'front')).includes('mola mı'), (await see(p, 'front')).slice(0, 200));
     await p.tap(SKIP, { wait: 400 }); const again = await see(p, 'front'); p.check('a later tap asks again and still writes nothing', again.includes(ASKS) && nothing(await kept(p)), await kept(p));
     await p.tap(PAUSE, { wait: 500 }); const paused = await see(p, 'front'); p.check('pausing takes the question back', paused.includes('Duraklatıldı') && !paused.includes('mola mı'), paused.slice(0, 200));
     await p.tap(SKIP, { wait: 450 }); p.check('a paused focus asks too', (await see(p, 'front')).includes(ASKS)); await p.tap('12 dakikayı kaydet', { wait: 1300 }); p.check('and keeps its 12 minutes', onlyTwelve(await kept(p)) && (await timer(p)).phase === 'kisa_mola', await kept(p));
@@ -110,14 +110,14 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
     await press(way.two ?? way.one, 200); const offer = await waitFor(p, 'Kaydet', 4000, true); await sleep(350); const after = await timer(p), none = await kept(p); if (name === 'reset') await p.shot('offer');
     p.check('the second tap does what was asked for', after.phase === way.phase && after.endTimestamp === null && (await p.clock()) === way.clock, { after, clock: await p.clock() });
     p.check('the 12 minutes are offered, not written', Boolean(offer) && nothing(none) && (await toasts(p)).some((t) => /^12 dk çalıştın/.test(t)), { none, toasts: await toasts(p) });
-    if (offer) { await p.tapAt(offer.x, offer.y, 20); await sleep(70); await p.tapAt(offer.x, offer.y, 20); } await sleep(1300); const k = await kept(p);
+    const rest = offer && await need(p, 'Kaydet', true); /* It rose while it was found. */ if (rest) { await p.tapAt(rest.x, rest.y, 20); await sleep(70); await p.tapAt(rest.x, rest.y, 20); } await sleep(1300); const k = await kept(p);
     p.check('a hurried double tap on Kaydet writes them once', onlyTwelve(k), k); p.check('and it says so', (await toasts(p)).some((t) => t.startsWith('12 dk kaydedildi')), await toasts(p));
   });
   play('keep-other-key', twelve(), async (p) => {
     const before = await timer(p); await p.tap('50 dakika', { wait: 350 }); await p.tap('15 dakika', { wait: 350 }); const asked = await see(p, 'front'), t = await timer(p);
     p.check('a second key asks its own question instead of answering the first', asked.includes(RESETS) && t.endTimestamp === before.endTimestamp && t.presetId === 'klasik', { t, asked: asked.slice(0, 160) });
     await p.tap('Uzun', { exact: true, wait: 350 }); await p.tap(SKIP, { wait: 400 }); p.check('four different keys lose nothing', (await timer(p)).endTimestamp === before.endTimestamp && nothing(await kept(p)) && (await see(p, 'front')).includes(ASKS), await timer(p));
-    await sleep(3700); p.check('the focus is still running', Boolean(await find(p, PAUSE)) && !(await see(p, 'front')).includes('mı?'));
+    await sleep(5300); p.check('the focus is still running', Boolean(await find(p, PAUSE)) && !(await see(p, 'front')).includes('mı?'));
   });
   play('keep-ignored-offer', twelve(), async (p) => {
     await p.tap(RESET, { wait: 300 }); await p.tap(SURE, { wait: 200 }); const offer = await waitFor(p, 'Kaydet', 4000, true); p.check('the offer comes', Boolean(offer)); await sleep(6500); p.check('it is still there after seven seconds', Boolean(await find(p, 'Kaydet', true)));
@@ -126,6 +126,10 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   const offered = async (p) => { await p.tap(RESET, { wait: 300 }); await p.tap(SURE, { wait: 200 }); const b = await waitFor(p, 'Kaydet', 4000, true); p.check('the offer comes', Boolean(b)); return b; };
   play('keep-offer-then-start', twelve(), async (p) => { await offered(p); await p.tap(START, { wait: 900 }); const t = await timer(p); await p.tap('Kaydet', { exact: true, wait: 1200 }); p.check('the minutes can still be saved after the next focus began', onlyTwelve(await kept(p)), await kept(p)); p.check('and that focus runs on untouched', t.endTimestamp > 0 && (await timer(p)).endTimestamp === t.endTimestamp, await timer(p)); });
   play('keep-offer-then-done', twelve(), async (p) => { await offered(p); await p.tap('Odak görevini tamamla', { wait: 1200 }); p.check('ticking the task off does not take the offered minutes away', Boolean(await find(p, 'Kaydet', true)) || (await kept(p)).minutes === 12, { toasts: await toasts(p), k: await kept(p) }); });
+  play('keep-offer-then-delete', twelve(), async (p) => {
+    await offered(p); await p.tap('Liste sekmesi', { wait: 600 }); await p.tap('Görevi sil', { wait: 700 }).catch(() => p.tap('Sil', { wait: 700 })); p.check('deleting a task offers its undo', (await toasts(p)).some((t) => t.includes('silindi')), await toasts(p));
+    const back = await p.until(() => find(p, 'Kaydet', true), 11000); p.check('and the minutes are offered again after it', Boolean(back), await toasts(p)); if (back) { await sleep(400); await p.tap('Kaydet', { exact: true, wait: 1200 }); } p.check('and can be saved', onlyTwelve(await kept(p)), await kept(p));
+  });
   const short = (extra = {}) => ({ path: '/pomodoro', timer: running(1480000, { focusedTodoId: 'a' }), ...extra });
   play('keep-short-skip', short(), async (p) => { await p.tap(SKIP, { wait: 1300 }); const t = await timer(p); p.check('under a minute one tap goes to the break', t.phase === 'kisa_mola' && t.endTimestamp === null, t); p.check('nothing is asked, offered or written', !(await see(p)).includes('mola mı') && !(await toasts(p)).length && nothing(await kept(p)), { toasts: await toasts(p), k: await kept(p) }); });
   play('keep-short-preset', short(), async (p) => { await p.tap('50 dakika', { wait: 1300 }); p.check('under a minute one tap changes the length', (await timer(p)).presetId === 'derin' && (await p.clock()) === '50:00', await timer(p)); p.check('nothing is asked, offered or written', !(await see(p)).includes(RESETS) && !(await toasts(p)).length && nothing(await kept(p)), await toasts(p)); });
@@ -182,6 +186,17 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   play('extra-reopened', atEnd(), async (p) => {
     await p.js(`${late(7)};setTimeout(()=>location.reload(),0)`).catch(() => {}); await sleep(600); await p.ready(); await finished(p); p.check('an app that was closed offers them as well', Boolean(await find(p, chip(7))), (await see(p, 'front')).slice(0, 300)); await p.tap(chip(7), { wait: 300 }); await p.key('Escape', 'Escape', 27); await sleep(1900);
     const k = await kept(p); p.check('closing with Escape writes them once', k.minutes === 32 && k.sessions === 1 && k.rows.length === 2, k); await p.reload(); await sleep(1500); const again = await kept(p); p.check('the next opening changes nothing', again.minutes === 32 && again.rows.length === 2 && !(await p.js('__dialog()')), again);
+  });
+  const hide = (p, on) => p.js(`(()=>{for(const k of ['visibilityState','hidden'])if(${on})Object.defineProperty(document,k,{configurable:true,get:()=>k==='hidden'?true:'hidden'});else delete document[k];document.dispatchEvent(new Event('visibilitychange'))})()`).then(() => sleep(500));
+  play('extra-app-killed', atEnd(), async (p) => {
+    await p.js(late(7)); await finished(p); await p.tap(chip(7), { wait: 400 }); await p.tap('Nerede kaldın?', { wait: 200 }); await p.cdp('Input.insertText', { text: 'Sayfa 9' }); await sleep(200); await hide(p, true);
+    const k = await kept(p), note = (await p.read(KEYS.todos)).find((x) => x.id === 'a').resumeNote; p.check('leaving the app keeps the minutes and the note', k.minutes === 32 && k.sessions === 1 && note === 'Sayfa 9', { k, note });
+    await hide(p, false); p.check('the window is still there and the minutes stay added', (await see(p, 'front')).includes('+7 dk eklendi')); await p.tap('7 dakika eklendi', { wait: 400 }).catch(() => {}); await p.tap(CLOSE, { wait: 1900 }); const end = await kept(p); p.check('closing it adds nothing twice', end.minutes === 32 && end.rows.length === 2, end);
+    await p.reload(); const again = await kept(p); p.check('and a new opening has them once', again.minutes === 32 && again.rows.length === 2, again);
+  });
+  play('extra-skip-at-the-end', { path: '/pomodoro', timer: running(6000, { focusedTodoId: 'a' }) }, async (p) => {
+    const b = await need(p, SKIP); for (let i = 0; i < 60 && (await timer(p)).phase === 'odak'; i++) { await p.tapAt(b.x, b.y, 10); await sleep(120); } await p.tapAt(b.x, b.y, 10); await sleep(2200);
+    const k = await kept(p), t = await timer(p); p.check('a skip that meets the end counts one full focus', k.minutes === 25 && k.sessions === 1 && k.rows.length === 1 || k.minutes === 24 && k.sessions === 0, k); p.check('the break is not skipped as well', t.phase === 'kisa_mola', t); p.note('the window', await p.js('__dialog()'));
   });
   for (const [minutes, chipped, says] of [[0, 0, 'Odak süresi'], [60, 60, 'Devam ettin mi?'], [61, 0, 'Süre dolalı 61 dakika oldu'], [190, 0, 'Süre dolalı 3 saat oldu']]) play('extra-late-' + minutes, atEnd(), async (p) => {
     await p.js(late(minutes)); await finished(p); const t = await see(p, 'front'), offers = t.match(/\+\d+ dk ekle/g) ?? []; p.check(chipped ? 'sixty minutes is the most it offers' : 'no minutes are offered', chipped ? offers.join() === `+${chipped} dk ekle` : !offers.length, t); p.check('the line above says why', t.includes(says), t); await p.tap(CLOSE, { wait: 1700 }); const k = await kept(p); p.check('only the focus itself is written', k.minutes === 25 && k.rows.length === 1, k); if (minutes === 190) await p.shot();
@@ -295,7 +310,7 @@ export default ({ scene, KEYS, day, task, running, sleep }) => {
   const AWAKE = 'Sayaç işlerken ekran açık kalsın', wake = (p) => p.js('({asked:__wake.asked,held:__wake.held})');
   const state = (p, label) => p.js(`(()=>{const e=[...document.querySelectorAll('[role=switch]')].find(e=>e.getAttribute('aria-label')?.startsWith(${JSON.stringify(label)}));return e&&{label:e.getAttribute('aria-label'),on:e.getAttribute('aria-checked'),off:e.getAttribute('aria-disabled')==='true'||e.disabled===true}})()`);
   play('set-awake', { path: '/pomodoro', before: WAKE, local: { [KEYS.settings]: settings({ keepScreenOn: true }) } }, async (p) => {
-    const idle = await wake(p); await p.tap(START, { wait: 500 }); const runs = await wake(p); p.check('the screen is held only once the timer runs', idle.asked === 0 && runs.asked === 1 && runs.held === 1, { idle, runs }); await p.tap(PAUSE, { wait: 500 }); const paused = await wake(p); p.check('a pause lets it go', paused.held === 0, paused);
+    const idle = await wake(p); await p.tap(START, { wait: 1600 }); const runs = await wake(p); p.check('the screen is held only once the timer runs', idle.asked === 0 && runs.asked === 1 && runs.held === 1, { idle, runs }); await p.tap(PAUSE, { wait: 500 }); const paused = await wake(p); p.check('a pause lets it go', paused.held === 0, paused);
     await p.tap(RESUME, { wait: 500 }); await p.js('__hide(true)'); await sleep(300); const hidden = await wake(p); await p.js('__hide(false)'); await sleep(500); const back = await wake(p); p.check('coming back to the tab asks again', hidden.held === 0 && back.held === 1 && back.asked === 3, { hidden, back });
     await p.reload(); const reopened = await wake(p); p.check('a running timer holds it after reopening', reopened.held === 1, reopened); await p.tap(RESET, { wait: 300 }); await p.tap(SURE, { wait: 600 }); const end = await wake(p); p.check('a reset lets it go', end.held === 0, end);
     await p.tap('Kronometre', { wait: 900 }); await p.tap('Başlat', { exact: true, wait: 500 }); const watch = await wake(p); await p.tap('Duraklat', { exact: true, wait: 500 }); p.check('the stopwatch holds it as well', watch.held === 1 && (await wake(p)).held === 0, { watch, after: await wake(p) });

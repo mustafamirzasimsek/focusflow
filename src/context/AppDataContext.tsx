@@ -12,7 +12,7 @@ import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CompletedSessionSummary } from '@/components/pomodoro/FocusCompleteModal';
 import { LAP_MS, PRISM_LAP_MS } from '@/components/pomodoro/FocusDial';
-import type { ToastAction, ToastState } from '@/components/ui/SaveToast';
+import type { ToastState } from '@/components/ui/SaveToast';
 import { translateText } from '@/i18n/core';
 import {
   computeStreakDays,
@@ -80,7 +80,8 @@ import { createPomodoroDisplayClock } from '@/utils/pomodoroDisplayClock';
 import { pomodoroCompletionId, NATIVE_POMODORO_KEY } from '@/utils/pomodoroCheckpoint';
 import { createFocusJournal } from '@/utils/focusJournal';
 import { createFocusReceipt, markPomodoroTodo, readPendingReceipts, type NativePomodoroReceipt } from '@/utils/pomodoroReceipt';
-import { shortTitle, toastMs } from '@/utils/toastLayout';
+import { createToastDeck, type ToastAction } from '@/utils/toastDeck';
+import { shortTitle } from '@/utils/toastLayout';
 import {
   arrivedSchedule,
   computeMemoryStats,
@@ -137,6 +138,7 @@ interface AppDataContextValue {
   /** `button`: `true` silinenleri geri alır, `ToastAction` kendi işini yapar. Düğmeli bildirim daha uzun kalır. */
   showToast: (message: string, button?: boolean | ToastAction) => void;
   showPassiveToast: (message: string) => void;
+  dismissToast: () => void;
   settingsOpen: boolean;
   openSettings: () => void;
   closeSettings: () => void;
@@ -213,9 +215,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [todoWriter] = useState(() => createTodoWriteQueue<TodoItem>(saveTodos, [], changedTodos));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const queuedPassiveToast = useRef<string | null>(null);
   const [undoLog] = useState(() => createUndoLog<TodoItem>());
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [toasts] = useState(() => createToastDeck({
+    undoGone: undoLog.clear,
+    // Aynı milisaniyede gelen ikinci bildirim de yenidir; ekran onu numarasından tanır.
+    show: (news) => setToast((last) => news && {
+      id: Math.max(Date.now(), (last?.id ?? 0) + 1), message: news.message,
+      ...(typeof news.button === 'object' ? { action: news.button } : { canUndo: news.button }),
+    }),
+  }));
 
   // --- Pomodoro state ---
   const [preset, setPreset] = useState<PomodoroPreset>(POMODORO_PRESETS[0]);
@@ -470,9 +478,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       });
     return () => {
       active = false;
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toasts.stop();
     };
-  }, [journal, showFocusRecords]);
+  }, [journal, showFocusRecords, toasts]);
 
   const openSettings = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
@@ -483,33 +491,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     setSettingsOpen(false);
   }, []);
 
-  const finishToast = useCallback(function advanceToast() {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = null;
-    undoLog.clear();
-    const pending = queuedPassiveToast.current;
-    queuedPassiveToast.current = null;
-    if (!pending) {
-      setToast(null);
-      return;
-    }
-    setToast({ id: Date.now(), message: pending });
-    toastTimerRef.current = setTimeout(advanceToast, toastMs(false));
-  }, [undoLog]);
-
-  const showToast = useCallback((message: string, button: boolean | ToastAction = false) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    if (button !== true) undoLog.clear(); // Its button is gone from the screen.
-    // Aynı milisaniyede gelen ikinci bildirim de yenidir; ekran onu numarasından tanır.
-    setToast((shown) => ({ id: Math.max(Date.now(), (shown?.id ?? 0) + 1), message, ...(typeof button === 'object' ? { action: button } : { canUndo: button }) }));
-    toastTimerRef.current = setTimeout(finishToast, toastMs(button !== false));
-  }, [finishToast, undoLog]);
-
-  const showPassiveToast = useCallback((message: string) => {
-    // A completed countdown must not replace a task’s actionable Undo.
-    queuedPassiveToast.current = message;
-    if (!toastTimerRef.current) finishToast();
-  }, [finishToast]);
+  const { say: showToast, later: showPassiveToast, finish: finishToast } = toasts;
 
   const commitTodos = useCallback(async (
     updater: (prev: TodoItem[]) => TodoItem[],
@@ -534,7 +516,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // Only report success after local storage confirms the write.
   const confirmTodoSaved = useCallback((message: string) => {
     void triggerSuccessHaptic(settings.hapticsEnabled);
-    showToast(message);
+    showToast(message, false, true);
   }, [settings.hapticsEnabled, showToast]);
 
   // `shown` verilirse kaydın kendisi ekranda görünür (görev satırına ya da sekmeye uçar); ayrıca bildirim çıkmaz.
@@ -590,7 +572,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       }
       if (next.find((item) => item.id === id)?.completed) {
         feel('stamp', settings);
-        showToast(translateText(settings.language, 'Görev tamamlandı', 'Task completed'));
+        showToast(translateText(settings.language, 'Görev tamamlandı', 'Task completed'), false, true);
       } else {
         feel('unstamp', settings);
       }
@@ -655,16 +637,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [commitTodos, finishToast, settings, showToast, undoLog]);
 
   // --- Pomodoro Completion & Tick ---
+  /** Görev değişikliğini geri alan düğme; odak bitince ya da bırakılınca geri alınacak bir şey kalmaz. */
+  const switchOffer = useRef<ToastAction | null>(null);
+  /** Bitiş penceresi açık: yeni gelen mola o sırada atlanmaz. */
+  const promptUp = useRef(false);
   /** Sayacı yeni aşamanın başında durdurur. Aynı anda gelen ikinci dokunuş da eski aşamayı görmez. */
   const enterPhase = useCallback((nextPhase: PomodoroPhase, nextCycleCount: number) => {
     const { preset: curPreset, customPhaseDurations: curCustomDurations } = latestRef.current;
     latestRef.current = { ...latestRef.current, phase: nextPhase, cycleCount: nextCycleCount };
     endTimestampRef.current = null;
+    toasts.withdraw(switchOffer.current);
+    switchOffer.current = null;
     setIsRunning(false);
     setPhase(nextPhase);
     setCycleCount(nextCycleCount);
     setRemainingSeconds(getPhaseDurationSeconds(nextPhase, curPreset, curCustomDurations[nextPhase]));
-  }, [setRemainingSeconds]);
+  }, [setRemainingSeconds, toasts]);
 
   const applyPhaseCompletion = useCallback(
     (expectedDeadline: number, receipt?: NativePomodoroReceipt) => {
@@ -699,6 +687,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           }));
           const linkedTodo = curTodos.find((t) => t.id === receipt.taskId);
           const breakSeconds = getPhaseDurationSeconds(nextPhase, curPreset, curCustomDurations[nextPhase]);
+          promptUp.current = true;
           setCompletedSessionPrompt({
             minutes: receipt.minutes,
             endedAt: receipt.completedAt,
@@ -813,6 +802,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const { language } = latestRef.current;
       showToast(translateText(language, `${receipt.minutes} dk çalıştın`, `You focused ${receipt.minutes} min`), {
         label: translateText(language, 'Kaydet', 'Save'),
+        keep: true,
         run: () => {
           if (!recordPartial(receipt)) return;
           feel('stamp', latestRef.current);
@@ -933,7 +923,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     const deadline = endTimestampRef.current;
     if (alertOffer.current) clearTimeout(alertOffer.current);
     alertOffer.current = setTimeout(() => {
-      if (endTimestampRef.current !== deadline || toastTimerRef.current) return;
+      if (endTimestampRef.current !== deadline || toasts.busy()) return;
       void offerNativePomodoroAlerts((accept) => {
         const { language } = latestRef.current;
         showToast(translateText(language, 'Süre bitince haber vereyim mi?', "Ping you when time's up?"), {
@@ -1025,7 +1015,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const savedSkipAt = useRef(0);
   const skipPhase = useCallback((): boolean => {
-    if (!timerReady || finishIfDue()) return false;
+    if (!timerReady || promptUp.current || finishIfDue()) return false;
     // Onaylayan parmak bir kez daha değerse yeni gelen mola da atlanmasın.
     if (Math.abs(Date.now() - savedSkipAt.current) < contactMs('rewind')) return false;
     const { phase: curPhase, preset: curPreset, customPhaseDurations: durations, cycleCount: cycle, focusedTodoId: task } = latestRef.current;
@@ -1106,18 +1096,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     const title = shortTitle(curTodos.find((item) => item.id === id)?.title ?? '');
     setFocusedTodo(id);
     if (!underWay || previous === id || !title) return;
-    showToast(translateText(language, `Bu odak artık şu göreve yazılacak: ${title}`, `This focus now counts for: ${title}`), {
-      label: translateText(language, 'Geri Al', 'Undo'),
+    const takeBack: ToastAction = {
+      label: translateText(language, 'Geri al', 'Undo'),
       undo: true,
       run: () => {
         // Eski görev bu arada silindiyse odak görevsiz kalır; başka görev seçildiyse o seçime dokunulmaz.
         const kept = latestRef.current.todos.some((item) => item.id === previous) ? previous : null;
         setFocusedTodo((current) => current === id ? kept : current);
         feel('restore', latestRef.current);
-        finishToast();
       },
-    });
-  }, [displayClock, finishToast, showToast, timerReady]);
+    };
+    switchOffer.current = takeBack;
+    showToast(translateText(language, `Bu odak artık şu göreve yazılacak: ${title}`, `This focus now counts for: ${title}`), takeBack);
+  }, [displayClock, showToast, timerReady]);
 
   const logManualFocusMinutes = useCallback(
     (minutes: number) => {
@@ -1162,6 +1153,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const dismissCompletedSessionPrompt = useCallback(() => {
+    promptUp.current = false;
     setCompletedSessionPrompt(null);
   }, []);
 
@@ -1178,10 +1170,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         partial: true,
       }));
     }
-    if (todoId && resumeNote !== completedSessionPrompt.resumeNote) {
-      void commitTodos((prev) => withResumeNote(prev, todoId, resumeNote));
-    }
-  }, [commitTodos, completedSessionPrompt, recordPartial]);
+    if (!todoId) return;
+    const saveNote = async () => {
+      if (await commitTodos((prev) => withResumeNote(prev, todoId, resumeNote), undefined, true)) return;
+      // Pencere kapanmış olabilir; yazı kaybolmasın diye bildirimde bekler.
+      const { language } = latestRef.current;
+      showToast(translateText(language, 'Kaldığın yer kaydedilemedi.', 'Your note could not be saved.'), {
+        label: translateText(language, 'Tekrar dene', 'Try again'), keep: true, run: () => { void saveNote(); },
+      });
+    };
+    void saveNote();
+  }, [commitTodos, completedSessionPrompt, recordPartial, showToast]);
 
   const startBreakFromPrompt = useCallback(() => {
     if (!timerReady || !completedSessionPrompt || endTimestampRef.current !== null) return;
@@ -1191,6 +1190,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       customPhaseDurations: curCustomDurations,
     } = latestRef.current;
     // A stale card must never start an unrelated phase or replace a running timer.
+    promptUp.current = false;
     setCompletedSessionPrompt(null);
     if (curPhase !== completedSessionPrompt.nextPhase) return;
 
@@ -1256,6 +1256,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       restoreBackup,
       showToast,
       showPassiveToast,
+      dismissToast: finishToast,
       settingsOpen,
       openSettings,
       closeSettings,
@@ -1307,6 +1308,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       restoreBackup,
       showToast,
       showPassiveToast,
+      finishToast,
       settingsOpen,
       openSettings,
       closeSettings,

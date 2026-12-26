@@ -108,15 +108,18 @@ export function FirstFocusPage() {
     busy.current = true;
     setLeaving(true);
     Keyboard.dismiss();
-    await Promise.all([saveCompletion(), keyboardGone()]);
+    await keyboardGone();
     // Başlangıcın sesi, titreşimi ve kadrandaki ışığı buradan gelir; üstüne başka ses binmez.
     if (await startFocusOn(title, preset)) {
+      // Önce iş kaydedilir: o sırada kapanan uygulama bu sayfayı yeniden açar, yazılanı yutmaz.
+      void saveCompletion();
       router.navigate('/pomodoro');
       leave(TAB_SETTLE_MS);
       return;
     }
     // Sayaç başlayamadıysa yazılan iş yine de listeye girer.
     if (await keepTask(false)) {
+      void saveCompletion();
       if (pathname !== '/') router.navigate('/');
       leave(0);
     } else stay();

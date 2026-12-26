@@ -55,10 +55,14 @@ test('the page lifts just enough to show the main button and never hides the tit
   assert.equal(liftForKeyboard({ top: 60, bottom: 300, room: 138 }), 60);
 });
 
-test('completion is saved before the focus starts, and the page plays no sound over the start', () => {
+test('the task is saved before the welcome counts as seen, and the page plays no sound over the start', () => {
   const page = read('src/components/onboarding/FirstFocusPage.tsx');
   const begin = page.slice(page.indexOf('const begin = async'), page.indexOf('const exit = async'));
-  const order = ['saveCompletion()', 'startFocusOn(title, preset)', "router.navigate('/pomodoro')", 'keepTask(false)', 'stay()'].map((step) => begin.indexOf(step));
+  let from = 0;
+  const order = ['startFocusOn(title, preset)', 'saveCompletion()', "router.navigate('/pomodoro')", 'keepTask(false)', 'saveCompletion()', 'stay()'].map((step) => {
+    from = begin.indexOf(step, from + 1);
+    return from;
+  });
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])));
   assert.doesNotMatch(begin, /feel\(/);
   assert.match(page, /ownSound=\{ready\}/);

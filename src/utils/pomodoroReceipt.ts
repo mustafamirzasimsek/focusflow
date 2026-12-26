@@ -22,7 +22,8 @@ export type NativePomodoroReceipt = {
   plannedMinutes?: number;
 };
 
-/** What the timer hands over. The id and the 1 to 180 minutes are what older versions accept from a waiting session. */
+/** What the timer hands over. The id and the 1 to 180 minutes are what older versions accept from a waiting
+ * session; they count a waiting partial one as a whole session, because they do not know `partial`. */
 export function createFocusReceipt({ platform, completedAt, minutes, taskId, todos, partial, plannedMinutes }: {
   platform: 'native' | 'web';
   completedAt: number;

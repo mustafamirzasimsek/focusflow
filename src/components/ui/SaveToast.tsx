@@ -21,18 +21,11 @@ import {
   useMotionPreference,
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
+import type { ToastAction } from '@/utils/toastDeck';
 import { getToastLayout } from '@/utils/toastLayout';
 import { playNativeUiTap } from '@/utils/soundEffects';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { FONTS, MIN_TOUCH_TARGET, RADIUS, THEME_SHADOWS } from '@/theme/tokens';
-
-/** Bildirimin düğmesi. Sesini ve titreşimini `run` verir; genel tuş sesi üstüne binmez. */
-export interface ToastAction {
-  label: string;
-  run: () => void;
-  /** Bir şeyi geri alır: düğmede geri al oku durur. */
-  undo?: boolean;
-}
 
 export interface ToastState {
   id: number;
@@ -367,7 +360,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   // Odak ekranında bildirim, fikir yakalama satırının tam üstüne oturur; altından kenarı görünmez.
-  innerDeck: { minHeight: MIN_TOUCH_TARGET },
+  innerDeck: { minHeight: MIN_TOUCH_TARGET, paddingTop: 6, paddingBottom: 4 },
   innerStacked: { flexDirection: 'column', alignItems: 'stretch' },
   leftStacked: { flex: 0 },
   dragPip: {

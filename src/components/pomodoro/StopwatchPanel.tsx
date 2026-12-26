@@ -14,6 +14,7 @@ import { FocusDial } from '@/components/pomodoro/FocusDial';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { TactilePressable } from '@/components/ui/TactilePressable';
+import { useQuestionTime } from '@/components/ui/useQuestionTime';
 import { PlayPauseIcon } from '@/components/icons/PlayPauseIcon';
 import { RollLabel } from '@/components/ui/RollLabel';
 import { timerStorage } from '@/storage/timerStorage';
@@ -236,11 +237,12 @@ export function StopwatchPanel({
   // Soru, Pomodoro'da olduğu gibi kadranın kendi satırında sorulur; başlatınca ya da kaydedince kalkar.
   const [resetArmed, setResetArmed] = useState(false);
   const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const questionTime = useQuestionTime();
   const armReset = useCallback((armed: boolean) => {
     if (armTimer.current) clearTimeout(armTimer.current);
-    armTimer.current = armed ? setTimeout(() => setResetArmed(false), 3500) : null;
+    armTimer.current = armed ? setTimeout(() => setResetArmed(false), questionTime()) : null;
     setResetArmed(armed);
-  }, []);
+  }, [questionTime]);
   useEffect(() => () => {
     if (armTimer.current) clearTimeout(armTimer.current);
   }, []);

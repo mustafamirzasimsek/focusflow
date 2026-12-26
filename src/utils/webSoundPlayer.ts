@@ -5,16 +5,20 @@ interface Voice { node: AudioBufferSourceNode; gain: GainNode; lane: VoiceLane }
 /** Kesilen ses tık diye kopmaz: dokunuş hemen, uzun çalan ses yeni sesin altında yavaşça söner. */
 const RELEASE_S: Record<VoiceLane, number> = { touch: 0.014, main: 0.16, layer: 0.16 };
 const TOUCH_VOICES = 4;
+/** İnmeyen ses bu kadar süre yeniden istenmez; çevrimdışıyken her dokunuş bütün sesleri baştan istemesin. */
+const RETRY_AFTER_MS = 20_000;
 
 /** One audio context for all short cues. Unlock it on an actual user gesture. */
 export function createWebSoundPlayer(
   createContext: () => AudioContext | undefined,
   loadBytes: (source: number) => Promise<ArrayBuffer>,
+  now: () => number = () => performance.now(),
 ) {
   let context: AudioContext | undefined;
   let voices: Voice[] = [];
   const buffers = new Map<number, Promise<AudioBuffer>>();
   const decoded = new Map<number, AudioBuffer>();
+  const failedAt = new Map<number, number>();
 
   function getContext() {
     if (!context || context.state === 'closed') {
@@ -37,9 +41,11 @@ export function createWebSoundPlayer(
     if (!result) {
       result = loadBytes(source).then((bytes) => ctx.decodeAudioData(bytes)).then((buffer) => {
         if (buffers.get(source) === result) decoded.set(source, buffer);
+        failedAt.delete(source);
         return buffer;
       }).catch((error: unknown) => {
         if (buffers.get(source) === result) buffers.delete(source);
+        failedAt.set(source, now());
         throw error;
       });
       buffers.set(source, result);
@@ -49,7 +55,12 @@ export function createWebSoundPlayer(
 
   function prepare(sources: number[]) {
     const ctx = getContext();
-    if (ctx) for (const source of sources) void load(ctx, source).catch(() => {});
+    if (!ctx) return;
+    for (const source of sources) {
+      const failed = failedAt.get(source);
+      if (failed !== undefined && now() - failed < RETRY_AFTER_MS) continue;
+      void load(ctx, source).catch(() => {});
+    }
   }
 
   function release(voice: Voice) {

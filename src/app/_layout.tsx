@@ -114,6 +114,10 @@ function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boo
       /* Koddan odaklanan, klavyeyle gezilmeyen katmanlar bütün ekranı çerçevelemez. */
       #root [tabindex="-1"]:focus-visible { outline: none !important; }
       #root [data-testid="mascot-picker"]:focus-visible { outline: none !important; }
+      /* Çerçeve klavyeyle gezene görünür. Bir pencere kapanınca odak tuşuna döner; parmakla kullanan orada kutu görmez. */
+      @media (forced-colors: none) {
+        html:not([data-keys]) :is(#root, body) :focus-visible:not(input, textarea) { outline: none !important; }
+      }
       /* These fields sit in a frame that turns the accent colour on focus. */
       #root input[data-framed-field]:focus-visible { outline: none !important; }
       @media (forced-colors: active) {
@@ -122,7 +126,16 @@ function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boo
     `;
     style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS + SURFACE_CSS;
     document.head.appendChild(style);
-    return () => style.remove();
+    const root = document.documentElement;
+    const keys = (event: KeyboardEvent) => { if (event.key === 'Tab' || event.key.startsWith('Arrow')) root.dataset.keys = ''; };
+    const pointer = () => { delete root.dataset.keys; };
+    window.addEventListener('keydown', keys, true);
+    window.addEventListener('pointerdown', pointer, true);
+    return () => {
+      style.remove();
+      window.removeEventListener('keydown', keys, true);
+      window.removeEventListener('pointerdown', pointer, true);
+    };
   }, []);
 
   // Sayfanın kendi zemini de temadadır: tarayıcı çubukları ve kenar boşlukları beyaz kalmaz.
