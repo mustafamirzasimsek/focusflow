@@ -9,7 +9,7 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, PALETTES } from '@/theme/tokens';
+import { FONTS, PALETTES, tracking } from '@/theme/tokens';
 import { hasOwnFinish, isOpenAir, isProThemeMode, THEME_MODES } from '@/types/todo';
 import { MotionReveal } from '../ui/MotionReveal';
 import { MascotAvatar } from './MascotAvatar';
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   top: { minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   topIdentity: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 7 },
   avatar: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, width: 35, height: 35, marginBottom: 2 },
-  label: { fontSize: 12, fontFamily: FONTS.monoSemiBold, letterSpacing: 0.9, flexShrink: 1 },
+  label: { fontSize: 12, fontFamily: FONTS.monoSemiBold, letterSpacing: tracking(0.9), flexShrink: 1 },
   mascot: { borderRadius: 38, alignSelf: 'flex-start', padding: 5, marginBottom: 8 },
   title: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 29, marginBottom: 6 },
   smallTitle: { fontSize: 23 },

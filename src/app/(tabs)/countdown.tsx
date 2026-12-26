@@ -1,4 +1,4 @@
-import { hasOwnFinish } from '@/types/todo';
+import { hasOwnFinish, isOpenAir } from '@/types/todo';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
@@ -28,7 +28,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, insetRadius, NUMERIC_TEXT_STYLE, RADIUS, type Palette } from '@/theme/tokens';
+import { FONTS, insetRadius, NUMERIC_TEXT_STYLE, RADIUS, type Palette, tracking } from '@/theme/tokens';
 import {
   clockFieldsFor, countdownMinuteParts, COUNTDOWN_KINDS, dateShortcut, sortCountdowns, to24Hour, validateCountdownSchedule,
   type CountdownEvent, type CountdownKind,
@@ -197,6 +197,7 @@ export default function CountdownScreen({
   const { palette: p, settings, settingsLoaded } = useAppTheme();
   const material = useMaterial();
   const ultra = hasOwnFinish(settings.themeMode);
+  const air = isOpenAir(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
   const { isRunning, hasActiveTimerProgress, showPassiveToast } = useAppData();
   const hasCurrentFocus = isRunning || hasActiveTimerProgress;
@@ -435,7 +436,7 @@ export default function CountdownScreen({
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: settings.liquidGlass || ultra ? 'transparent' : p.bg }]}>
       <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll,
         { paddingBottom: (showAdd ? 28 + ADD_CLEARANCE : 28) + (liquidWeb && !draft ? LIQUID_DOCK_CLEARANCE : 0) }]}>
-        <View ref={countdownHeaderAnchor} collapsable={false} style={[styles.top, reflowHeader && styles.topStacked, { borderBottomColor: p.borderSubtle }]}>
+        <View ref={countdownHeaderAnchor} collapsable={false} style={[styles.top, reflowHeader && styles.topStacked, { borderBottomColor: air ? 'transparent' : p.borderSubtle }]}>
           <View style={[styles.headerMain, reflowHeader && styles.headerMainStacked]}>
             <ModuleBadge kind="countdown" palette={p} />
             <View style={styles.titleCopy}>
@@ -516,7 +517,7 @@ export default function CountdownScreen({
                 <View style={styles.wrap}>
                   <View style={[styles.kindBadge, { backgroundColor: p.brand.primarySoft }]}>
                     <ChronoHourglassIcon size={15} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
-                    <Text style={[styles.kicker, { color: p.text.primary }]}>{t(...kindNames[active.kind]).toLocaleUpperCase(lang === 'tr' ? 'tr-TR' : 'en-GB')}</Text>
+                    <Text style={[styles.kicker, { color: p.text.primary }]}>{air ? t(...kindNames[active.kind]) : t(...kindNames[active.kind]).toLocaleUpperCase(lang === 'tr' ? 'tr-TR' : 'en-GB')}</Text>
                   </View>
                   <Text style={[styles.small, { color: p.inkMuted }]}>{fmt(active.targetMs)}</Text>
                 </View>
@@ -611,7 +612,7 @@ export default function CountdownScreen({
               <Action tourAnchor="countdown-add" label={t('İlk geri sayımı ekle', 'Add your first countdown')} icon="add" primary placement="center" onPress={openNew} />
             </MotionReveal>
           )}
-        <Text style={[styles.footer, { color: p.inkMuted }, showAdd && styles.footerClear]}>{t('Cihaz saatiyle çalışır · Yalnızca bu cihazda saklanır', 'Uses your device clock · Saved only on this device')}</Text>
+        <Text style={[styles.footer, { color: p.inkMuted }, air && [styles.airFooter, { backgroundColor: p.surface }], showAdd && styles.footerClear]}>{t('Cihaz saatiyle çalışır · Yalnızca bu cihazda saklanır', 'Uses your device clock · Saved only on this device')}</Text>
       </ScrollView>
       {draft && loaded && !loadError ? (
         <View style={[styles.deck, { borderTopColor: p.borderSubtle, backgroundColor: settings.liquidGlass || ultra ? 'transparent' : p.bg },
@@ -655,7 +656,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: FONTS.displayBold, fontSize: 27, lineHeight: 32 },
   titleCompact: { fontSize: 23, lineHeight: 28 },
   formTitle: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 20, lineHeight: 25 },
-  kicker: { fontFamily: FONTS.monoSemiBold, fontSize: 12, letterSpacing: 0.6 },
+  kicker: { fontFamily: FONTS.monoSemiBold, fontSize: 12, letterSpacing: tracking(0.6) },
   small: { fontFamily: FONTS.ui, fontSize: 13, lineHeight: 18 },
   note: { fontFamily: FONTS.ui, fontSize: 14, lineHeight: 20 },
   eventTitle: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 26, lineHeight: 31 },
@@ -703,5 +704,6 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 63, height: 63, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.lg, borderWidth: 1 },
   // Ekle düğmesi yazının üstüne binmez.
   footerClear: { paddingHorizontal: 64 },
+  airFooter: { alignSelf: 'center', borderRadius: 18, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 6 },
   footer: { fontSize: 12, lineHeight: 18, fontFamily: FONTS.ui, textAlign: 'center' },
 });

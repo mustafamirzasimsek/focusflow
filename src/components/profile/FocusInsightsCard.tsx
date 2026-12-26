@@ -34,7 +34,7 @@ import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/mo
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 import { formatFocusMinutes } from '@/utils/weeklySplit';
@@ -89,7 +89,7 @@ function RhythmBar({ height, order, color, visible, reducedMotion, rest = false 
   return (
     <Animated.View
       testID={rest ? 'weekly-rest-day' : 'weekly-rhythm-bar'}
-      style={[styles.barFill, rest ? REST_SEGMENT : gel.tube ?? BAR_LIGHT, { backgroundColor: color, height: Math.max(1, height) }, growthStyle]}
+      style={[styles.barFill, rest ? REST_SEGMENT : gel.tube ?? BAR_LIGHT, { backgroundColor: gel.tint(color), height: Math.max(1, height) }, growthStyle]}
     />
   );
 }
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 12,
-    letterSpacing: 0.9,
+    letterSpacing: tracking(0.9),
   },
   metaHint: {
     fontSize: 12,

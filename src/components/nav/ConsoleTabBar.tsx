@@ -1,5 +1,6 @@
 import { OpticalTrial } from '@/theme/OpticalTrial';
 import { hasOwnFinish, isOpenAir } from '@/types/todo';
+import { useGel } from '@/theme/openAir/gel';
 import { AirObject, type AirObjectName } from '@/components/openAir/AirObject';
 import { useMaterial } from '@/theme/material';
 import { ultraSurface } from '@/theme/ultraMaterial';
@@ -200,6 +201,7 @@ function ConsoleTabItem({
   }, [focusProgress, give, iconScale, reducedMotion, routeName, signature]);
 
   const air = isOpenAir(palette.mode);
+  const gel = useGel();
   const crystalInk = air || (Platform.OS === 'web' && crystal) ? palette.ink : undefined;
   const iconColor = isFocused ? palette.brand.primary : crystalInk ?? palette.inkMuted;
 
@@ -315,7 +317,7 @@ function ConsoleTabItem({
         ) : null}
 
         {compact && isPomodoro && hasActiveTimerProgress && (
-          <View pointerEvents="none" style={[styles.compactLed, { backgroundColor: isRunning ? palette.warning : palette.brand.primary }]} />
+          <View pointerEvents="none" style={[styles.compactLed, gel.dot, { backgroundColor: gel.tint(isRunning ? palette.warning : palette.brand.primary) }]} />
         )}
         {isProfile && hasUser ? (
           <View

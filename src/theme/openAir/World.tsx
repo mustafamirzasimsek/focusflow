@@ -7,7 +7,7 @@ import { lightLayer } from '@/theme/material';
 import { useMotionPreference } from '@/theme/motion';
 import { DEEP, daySky, MENISCUS, skyLayer, sunLayer } from './airSky';
 import { ART } from './art';
-import { CALM_MS, useAwake, useWaking } from './awake';
+import { CALM_MS, justArrived, useAwake, useWaking } from './awake';
 import { BubbleBurst, BURST_MS, SlowBubbles } from './Bubbles';
 import { meadowPlace } from './worldLayout';
 import { DIVE_MS, MEADOW_HORIZON, PARALLAX, SURFACE_MS } from './worldScale';
@@ -176,8 +176,8 @@ export const DiveFront = React.memo(function DiveFront({ dark }: { dark: boolean
   const { width, height } = useWindowDimensions();
   const { reducedMotion } = useMotionPreference();
   const under = useDive();
-  const [burst, setBurst] = useState({ under, id: 1 });
-  // Mod açılınca ve her dalışta baloncuklar bir kez yükselir; yüzeye çıkarken yükselmez.
+  const [burst, setBurst] = useState(() => ({ under, id: justArrived() ? 1 : -1 }));
+  // Moda girince ve her dalışta baloncuklar bir kez yükselir; yüzeye çıkarken yükselmez.
   if (burst.under !== under) setBurst({ under, id: under ? Math.abs(burst.id) + 1 : burst.id });
   const { id } = burst;
   useEffect(() => {

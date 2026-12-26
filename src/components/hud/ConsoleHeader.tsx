@@ -34,7 +34,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
 import { bubbleLook } from '@/theme/openAir/Bubbles';
 import { isOpenAir } from '@/types/todo';
-import { FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { getGreetingTr, type MemoryStats } from '@/utils/todoHelpers';
 
 interface ConsoleHeaderProps {
@@ -137,6 +137,7 @@ export function ConsoleHeader({
   const { palette, settings, toggleThemeMode } = useAppTheme();
   const material = useMaterial();
   const air = isOpenAir(palette.mode);
+  const gel = useGel();
   const mascotAnchor = useTourAnchor('mascot');
   const headerAnchor = useTourAnchor('list-header');
   const { lang, t } = useI18n();
@@ -310,7 +311,7 @@ export function ConsoleHeader({
                   <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }, air && styles.airTitle]}>
                     {air ? 'Butino' : 'BUTINO'}
                   </Text>
-                  {narrow ? null : <View style={[styles.syncLed, { backgroundColor: ledColor }]} />}
+                  {narrow ? null : <View style={[styles.syncLed, gel.dot, { backgroundColor: gel.tint(ledColor) }]} />}
                 </View>
                 <View style={styles.pulseRow}>
                   {!compactHeader ? (<>
@@ -512,7 +513,7 @@ const styles = StyleSheet.create({
   },
   airTitle: { letterSpacing: -0.1, lineHeight: 26 },
   airTrack: { height: 14, borderRadius: 9999 },
-  bubbleSlot: { width: 50, height: 50, borderRadius: 25, borderColor: 'transparent' },
+  bubbleSlot: { width: 50, height: 50, borderRadius: 25, borderColor: 'transparent', ...lightLayer('radial-gradient(circle at 50% 100%, rgba(150, 226, 255, 0.95) 0%, rgba(70, 168, 232, 0.72) 62%, rgba(46, 142, 214, 0.8) 100%)') },
   bubblePressed: { transform: [{ scale: 0.94 }] },
   bubble: { position: 'absolute', left: -1, top: -1 },
   mascotSlot: { width: 44, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
@@ -551,7 +552,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 21,
-    letterSpacing: 1.2,
+    letterSpacing: tracking(1.2),
     lineHeight: 24,
   },
   syncLed: {

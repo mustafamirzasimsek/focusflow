@@ -5,6 +5,7 @@ import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { useI18n } from '@/i18n/useI18n';
 import { lightLayer, materialFor } from '@/theme/material';
 import { useMotionPreference } from '@/theme/motion';
+import { announceArrival } from '@/theme/openAir/awake';
 import { preloadOpenAir } from '@/theme/openAir/airWeb';
 import { bubbleLook } from '@/theme/openAir/Bubbles';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -23,7 +24,7 @@ const LOOK = {
 } as const;
 /** Kapı, girilecek dünyanın kendi yazısıyla yazılır; ayarların yazısı değişmez. */
 const FACE = Platform.OS === 'web' ? { bold: '"Butino Air Bold", system-ui, sans-serif', text: '"Butino Air", system-ui, sans-serif' } : { bold: undefined, text: undefined };
-const BUBBLE = 96;
+const BUBBLE = 108;
 
 /** Akşam sekizden sabah altıya kadar, koyu temadan çıkan kişiyi gece karşılar. */
 function startsAtNight(dark: boolean, hour: number): boolean {
@@ -58,6 +59,7 @@ export function OpenAirGate({ ready, onEnter }: {
   useEffect(() => { if (ready && !inside) preloadOpenAir(night); }, [inside, night, ready]);
 
   const enter = () => {
+    announceArrival();
     setThemeMode(night ? 'open-air-night' : 'open-air');
     onEnter();
   };
@@ -66,12 +68,12 @@ export function OpenAirGate({ ready, onEnter }: {
       <Image source={VIEW[time]} resizeMode="cover" style={styles.view} />
       <View style={[StyleSheet.absoluteFill, lightLayer(night
         ? 'linear-gradient(90deg, rgba(6, 22, 58, 0.62) 0%, rgba(6, 22, 58, 0.3) 52%, rgba(6, 22, 58, 0) 78%)'
-        : 'linear-gradient(90deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.34) 50%, rgba(255, 255, 255, 0) 78%)')]} />
+        : 'linear-gradient(90deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.24) 50%, rgba(255, 255, 255, 0) 78%)')]} />
     </>
   );
   const bubble = (
     <Animated.View aria-hidden pointerEvents="none" style={[styles.bubble, reducedMotion ? null : FLOAT]}>
-      <View style={styles.rider}><MascotAvatar size={56} still /></View>
+      <View style={styles.rider}><MascotAvatar size={68} still /></View>
       <View style={[StyleSheet.absoluteFill, bubbleLook(BUBBLE)]} />
       <View style={[styles.small, bubbleLook(17), { left: -13, bottom: 6 }]} />
       <View style={[styles.small, bubbleLook(10), { right: -4, top: 2 }]} />
@@ -98,11 +100,11 @@ export function OpenAirGate({ ready, onEnter }: {
           <>
             {scene}
             {bubble}
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, PANE]} />
             <View style={styles.content}>
               {words}
               <GelButton label={t('Dışarı çık', 'Go outside')} look={look} pressed={pressed} />
             </View>
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, PANE]} />
           </>
         )}
       </Pressable>
@@ -129,7 +131,7 @@ export function OpenAirGate({ ready, onEnter }: {
             );
           })}
         </View>
-        <Pressable testID="open-air-return" {...OWN_SOUND} accessibilityRole="button"
+        <Pressable testID="open-air-return" {...OWN_SOUND} accessibilityRole="button" style={styles.back}
           accessibilityLabel={t('İçeri dön: önceki temana geç', 'Go back inside: return to your theme')}
           onPress={() => setThemeMode(normalizeHomeTheme(settings.homeTheme))}>
           {({ pressed }) => <GelButton label={t('İçeri dön', 'Go back inside')} look={look} pressed={pressed} />}
@@ -156,13 +158,14 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.985 }] },
   view: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   content: { flex: 1, padding: 14, gap: 12, alignItems: 'flex-start', justifyContent: 'space-between' },
-  words: { maxWidth: 232, paddingRight: 8, gap: 3 },
+  words: { alignSelf: 'stretch', paddingRight: BUBBLE + 12, gap: 3 },
   title: { fontSize: 23, lineHeight: 29, fontWeight: '700' },
   line: { fontSize: 14, lineHeight: 19 },
+  back: { minHeight: MIN_TOUCH_TARGET },
   gel: { minHeight: MIN_TOUCH_TARGET, minWidth: 128, paddingHorizontal: 22, borderWidth: 1, borderRadius: MIN_TOUCH_TARGET / 2, alignItems: 'center', justifyContent: 'center' },
   gelText: { fontSize: 15.5, lineHeight: 20, fontWeight: '700' },
   sunk: { transform: [{ scale: 0.965 }], opacity: 0.94 },
-  bubble: { position: 'absolute', right: 20, top: 26, width: BUBBLE, height: BUBBLE },
+  bubble: { position: 'absolute', right: 14, top: 14, width: BUBBLE, height: BUBBLE },
   rider: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', paddingTop: 6 },
   small: { position: 'absolute' },
   times: { flexDirection: 'row', borderWidth: 1, borderRadius: 24, padding: 2 },

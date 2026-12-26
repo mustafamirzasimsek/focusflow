@@ -5,7 +5,7 @@ import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, useWind
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotionReveal } from '@/components/ui/MotionReveal';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS } from '@/theme/tokens';
+import { FONTS, tracking } from '@/theme/tokens';
 
 type Language = 'tr' | 'en';
 type Localized = Readonly<Record<Language, string>>;
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   scroll: { flexShrink: 1 },
   body: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12 },
   masthead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  eyebrow: { fontSize: 12, letterSpacing: 1.6, fontFamily: FONTS.displayBold, marginBottom: 5 },
+  eyebrow: { fontSize: 12, letterSpacing: tracking(1.6), fontFamily: FONTS.displayBold, marginBottom: 5 },
   title: { fontSize: 25, fontFamily: FONTS.uiBold, fontWeight: '700', marginBottom: 4 },
   description: { fontSize: 14, fontFamily: FONTS.ui, marginBottom: 11 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, rowGap: 8 },

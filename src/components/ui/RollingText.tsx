@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { useOpenAir } from '@/theme/openAir/useOpenAir';
 import { rollDirection, toRollingSlots } from '@/utils/rollingText';
 
 /** Basamaklar bir arada değil, birler basamağından başlayarak art arda döner. */
@@ -95,10 +96,12 @@ export function RollingText({ value, height, maxScale, textStyle, style, still =
   testID?: string;
 }) {
   const { reducedMotion } = useMotionPreference();
+  const air = useOpenAir();
   // Sistem yazı boyutu satır yüksekliğini büyütür; pencere de aynı oranda büyür, basamak kesilmez.
   const { fontScale } = useWindowDimensions();
   const size = StyleSheet.flatten(textStyle)?.fontSize;
-  const width = cells !== undefined && size ? size * MONO_ADVANCE * Math.min(fontScale, maxScale ?? fontScale) : undefined;
+  // Açık Hava'nın yazısı eş genişlikte değildir; harfler kendi yerini alır.
+  const width = cells !== undefined && size && !air ? size * MONO_ADVANCE * Math.min(fontScale, maxScale ?? fontScale) : undefined;
   const [track, setTrack] = useState<{ value: string; direction: 1 | -1 }>({ value, direction: 1 });
   if (track.value !== value) setTrack({ value, direction: rollDirection(track.value, value) });
   return (

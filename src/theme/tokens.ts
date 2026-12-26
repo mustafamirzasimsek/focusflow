@@ -541,6 +541,13 @@ export function insetRadius(size: keyof typeof CORNERS, gap: number): number {
     : Math.max(3, CORNERS[size] - gap);
 }
 
+/**
+ * Konsol etiketlerinin açık harf aralığı. Açık Hava kendi yazısını sıkıştırmadan yazar; orada aralık kalkar (yalnız web).
+ */
+export function tracking(px: number): number {
+  return Platform.OS === 'web' ? `var(--butino-track, ${px}px)` as unknown as number : px;
+}
+
 export interface ShadowPresets {
   card: ViewStyle;
   elevated: ViewStyle;

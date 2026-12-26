@@ -51,6 +51,7 @@ import {
   RADIUS,
   SPACING,
   THEME_SHADOWS,
+  tracking,
 } from '@/theme/tokens';
 import { SHOW_SUBSCRIPTIONS, type SubscriptionTier } from '@/types/subscription';
 import { isProThemeMode, THEME_MODES, type ThemeMode } from '@/types/todo';
@@ -1539,7 +1540,7 @@ const styles = StyleSheet.create({
   },
   langPillText: {
     fontSize: 12,
-    letterSpacing: 0.4,
+    letterSpacing: tracking(0.4),
   },
   backdrop: {
     flex: 1,

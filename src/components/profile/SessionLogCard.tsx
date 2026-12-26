@@ -49,7 +49,7 @@ function SplitBar({ ratio, order, color, reducedMotion }: {
   return (
     <Animated.View
       testID="weekly-split-bar"
-      style={[styles.splitBar, gel.fill ? [gel.fill, styles.gelBar] : BAR_LIGHT, { backgroundColor: color, width: `${ratio * 100}%` }, growthStyle]}
+      style={[styles.splitBar, gel.fill ? [gel.fill, styles.gelBar] : BAR_LIGHT, { backgroundColor: gel.tint(color), width: `${ratio * 100}%` }, growthStyle]}
     />
   );
 }

@@ -10,7 +10,7 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, wi
 import { getThemeDisplay } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
-import { FONTS, PALETTES } from '@/theme/tokens';
+import { FONTS, PALETTES, tracking } from '@/theme/tokens';
 
 type Props = { modes: readonly ThemeMode[]; mode: ThemeMode; glass: boolean; onMode: (mode: ThemeMode) => void; onGlass: (glass: boolean) => void };
 
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   mask: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   specimen: { position: 'relative', minHeight: 122, paddingHorizontal: 11, paddingVertical: 9, gap: 7, overflow: 'hidden' },
   instanceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
-  wordmark: { fontSize: 15, fontFamily: FONTS.displayBold, letterSpacing: 1.2 },
+  wordmark: { fontSize: 15, fontFamily: FONTS.displayBold, letterSpacing: tracking(1.2) },
   stamp: { fontSize: 9, fontFamily: FONTS.monoSemiBold, letterSpacing: .8 },
   task: { position: 'relative', flexDirection: 'row', alignItems: 'center', minHeight: 38, justifyContent: 'space-between', gap: 7, paddingHorizontal: 8, borderWidth: 1, borderRadius: 9, overflow: 'hidden' },
   check: { width: 14, height: 14, borderRadius: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

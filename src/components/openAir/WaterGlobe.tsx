@@ -71,11 +71,13 @@ const SPARKS = [{ x: 0.24, y: 0.82, r: 0.036 }, { x: 0.31, y: 0.7, r: 0.022 }, {
  * Su dolu cam küre: kadranın ortası. Suyun yüksekliği süredir. Su değişince çalkalanır, dokununca canlanır,
  * bırakınca durulur.
  */
-export const WaterGlobe = React.memo(function WaterGlobe({ size, level, tone, quick = false, live = true }: {
+export const WaterGlobe = React.memo(function WaterGlobe({ size, level, tone, dark = false, quick = false, live = true }: {
   size: number;
   /** 0 boş, 1 dolu. */
   level: number;
   tone: WaterTone;
+  /** Gece: kürenin havası ay ışığı rengindedir, arkası karanlık olsa da rakamlar okunur. */
+  dark?: boolean;
   /** Parmak kolu çeviriyor: su beklemeden izler. */
   quick?: boolean;
   /** Ekranda değilse ya da uçuyorsa su kıpırdamaz. */
@@ -114,7 +116,7 @@ export const WaterGlobe = React.memo(function WaterGlobe({ size, level, tone, qu
   const sway = useAnimatedStyle(() => ({ transform: [{ rotate: `${tilt.get()}deg` }] }));
 
   return (
-    <View pointerEvents="none" aria-hidden testID="air-globe" style={[styles.free, styles.ball, AIR_INSIDE,
+    <View pointerEvents="none" aria-hidden testID="air-globe" style={[styles.free, styles.ball, dark ? NIGHT_INSIDE : AIR_INSIDE,
       { left: inset, top: inset, width: span, height: span, borderRadius: span / 2 }]}>
       <View style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: span / 2 }]}>
         <Animated.View style={[styles.free, { left: 0, top: 0, width: span, height: span * 1.35 }, {
@@ -152,6 +154,7 @@ export const WaterGlobe = React.memo(function WaterGlobe({ size, level, tone, qu
 
 /** Suyun üstündeki hava: gökyüzünü geçiren ince cam. */
 const AIR_INSIDE = lightLayer('radial-gradient(circle at 50% 34%, rgba(255, 255, 255, 0.86) 0%, rgba(222, 245, 255, 0.72) 44%, rgba(132, 202, 240, 0.86) 74%)');
+const NIGHT_INSIDE = lightLayer('radial-gradient(circle at 50% 30%, #F1FFFE 0%, #CDF6F6 40%, #7FCDE2 74%)');
 /** Camın kalınlığı: kenara doğru koyulaşır, en dışta ışık çizgisi kalır. Yüzdeler köşegene göredir. */
 const RIM = {
   ...lightLayer('radial-gradient(circle at 50% 50%, rgba(10, 92, 168, 0) 56%, rgba(10, 92, 168, 0.28) 65%, rgba(8, 63, 124, 0.52) 69.4%, rgba(255, 255, 255, 0.92) 70.7%)'),

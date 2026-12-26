@@ -36,6 +36,7 @@ ${A} {
   --butino-face-strong: "Butino Air Bold", ${FALLBACK};
   --butino-face-text: "Butino Air", ${FALLBACK};
   --butino-face-ui: "Butino Air", ${FALLBACK};
+  --butino-track: normal;
   --air-line: rgba(26, 110, 176, .42);
   --air-dock: linear-gradient(180deg, rgba(255,255,255,.90) 0%, rgba(255,255,255,.58) 47%, rgba(178,226,250,.46) 51%, rgba(236,250,255,.78) 100%);
   --air-dock-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255,255,255,.55), inset 0 -14px 20px -14px rgba(96,206,255,.75), 0 0 0 1px rgba(16,96,160,.26), 0 16px 28px -14px rgba(6,60,120,.72);

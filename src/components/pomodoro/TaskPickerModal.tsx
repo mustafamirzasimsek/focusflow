@@ -12,7 +12,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
@@ -102,7 +102,7 @@ export function TaskPickerModal({
                   {isSelected ? (
                     <CursorTriangleIcon size={9} color={palette.brand.primary} />
                   ) : (
-                    <View style={[styles.dot, gel.dot, { backgroundColor: accent }]} />
+                    <View style={[styles.dot, gel.dot, { backgroundColor: gel.tint(accent) }]} />
                   )}
                   <View style={styles.itemTextWrap}>
                     <Text
@@ -247,6 +247,6 @@ const styles = StyleSheet.create({
   },
   clearText: {
     fontSize: 12,
-    letterSpacing: 0.5,
+    letterSpacing: tracking(0.5),
   },
 });

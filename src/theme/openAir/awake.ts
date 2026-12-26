@@ -19,6 +19,15 @@ export function wake(): void {
   for (const listener of listeners) listener();
 }
 
+let arrivedAt = -Infinity;
+/** Moda ayarlardaki kapıdan girildi: baloncuklar o anda bir kez yükselir, uygulama açılınca yükselmez. */
+export function announceArrival(): void {
+  arrivedAt = Date.now();
+}
+export function justArrived(): boolean {
+  return Date.now() - arrivedAt < 4000;
+}
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

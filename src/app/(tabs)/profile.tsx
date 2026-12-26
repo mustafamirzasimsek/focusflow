@@ -49,6 +49,7 @@ import {
   SPACING,
   THEME_SHADOWS,
   type Palette,
+  tracking,
 } from '@/theme/tokens';
 import { AVATAR_PRESETS, type AvatarPresetId } from '@/types/auth';
 import { attempt } from '@/utils/attempt';
@@ -462,7 +463,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   >
                     {stat.label}
                   </Text>
-                  <View style={[styles.statDot, gel.dot, { backgroundColor: stat.dotColor }]} />
+                  <View style={[styles.statDot, gel.dot, { backgroundColor: gel.tint(stat.dotColor) }]} />
                 </View>
 
                 <View style={styles.statValueRow}>
@@ -1173,7 +1174,7 @@ const styles = StyleSheet.create({
   },
   mastheadEyebrow: {
     fontSize: 12,
-    letterSpacing: 1.1,
+    letterSpacing: tracking(1.1),
   },
   mastheadTitle: {
     fontSize: 27,
@@ -1206,7 +1207,7 @@ const styles = StyleSheet.create({
   },
   proEyebrowHint: {
     fontSize: 12,
-    letterSpacing: 0.6,
+    letterSpacing: tracking(0.6),
   },
   proTitle: {
     fontSize: 16.5,
@@ -1328,7 +1329,7 @@ const styles = StyleSheet.create({
   },
   sectionEyebrow: {
     fontSize: 12,
-    letterSpacing: 0.9,
+    letterSpacing: tracking(0.9),
   },
   sectionMeta: {
     fontSize: 12,
@@ -1400,7 +1401,7 @@ const styles = StyleSheet.create({
   },
   goalDoneTagText: {
     fontSize: 12,
-    letterSpacing: 0.4,
+    letterSpacing: tracking(0.4),
   },
   goalControls: {
     flexDirection: 'row',

@@ -7,9 +7,12 @@ import { useMascotMoments } from '@/components/onboarding/useMascotMoments';
 import { BevelButton } from '@/components/ui/BevelBox';
 import type { AppLanguage } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
-import { useMaterial } from '@/theme/material';
+import { calmCase } from '@/i18n/calmCase';
+import { lightLayer, useMaterial } from '@/theme/material';
+import { bubbleLook } from '@/theme/openAir/Bubbles';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
+import { isOpenAir } from '@/types/todo';
+import { FONTS, RADIUS, SPACING, tracking } from '@/theme/tokens';
 
 export type EmptyStateVariant = 'all_done' | 'empty' | 'search_empty';
 
@@ -92,6 +95,7 @@ export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel
   const mascotName = useMascotName();
   const mascotId = useMascot().mascot ?? 'buti';
   const { pose } = useMascotMoments(mascotId, isActive);
+  const air = isOpenAir(palette.mode);
   const content = VARIANT_CONTENT[lang][variant];
   const isPrimaryCta = variant === 'empty';
 
@@ -112,14 +116,15 @@ export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel
           accessibilityLabel={withMascotName(content.mascotLabel, mascotName)}
           style={[
             styles.mascotWell,
-            material.well,
-            {
+            air ? styles.airWell : material.well,
+            air ? null : {
               backgroundColor: palette.bgSecondary,
               borderColor: palette.borderSubtle,
             },
           ]}
         >
           <MascotAvatar id={mascotId} scene={content.scene} size={86} pose={pose} />
+          {air && <View pointerEvents="none" aria-hidden style={[styles.airBubble, bubbleLook(BUBBLE)]} />}
         </View>
 
         {/* Yazılar tek durakta okunur. Kart bütün olsaydı ekran okuyucu altındaki düğmeye ulaşamazdı. */}
@@ -133,7 +138,7 @@ export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel
               },
             ]}
           >
-            {content.eyebrow}
+            {air ? calmCase(content.eyebrow, lang) : content.eyebrow}
           </Text>
           <Text
             style={[
@@ -185,6 +190,8 @@ export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel
   );
 }
 
+const BUBBLE = 132;
+
 const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
@@ -194,6 +201,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.md,
   },
+  // Açık Hava: maskot, içine gökyüzü dolmuş büyük bir baloncuğun içinde bekler.
+  airWell: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, borderColor: 'transparent',
+    ...lightLayer('radial-gradient(circle at 50% 108%, rgba(176, 238, 255, 0.95) 0%, rgba(82, 178, 238, 0.66) 66%, rgba(46, 142, 214, 0.74) 100%)') },
+  airBubble: { position: 'absolute', left: -1, top: -1 },
   mascotWell: {
     width: 108,
     height: 108,
@@ -209,7 +220,7 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 12,
-    letterSpacing: 0.8,
+    letterSpacing: tracking(0.8),
   },
   title: {
     fontSize: 17,

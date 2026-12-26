@@ -301,7 +301,7 @@ export const FocusDial = React.memo(function FocusDial({
     const tone = toneOf(paintKey);
     return (
       <View style={{ width: size, height: size }}>
-        <WaterGlobe size={size} tone={tone} quick={turning} live={live}
+        <WaterGlobe size={size} tone={tone} dark={isDark} quick={turning} live={live}
           level={away || tone === 'done' ? 1 : waterLevel({ stage, wound, pastHour, progress: stage === 'set' ? 0 : progressRatio, fills })} />
         <BeadRing size={size} />
         <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>

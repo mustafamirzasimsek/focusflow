@@ -9,7 +9,7 @@ import {
 } from '@/storage/focusHistoryStorage';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS, tracking } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 
@@ -199,7 +199,7 @@ export function FocusHistoryCard({ history, dailyGoalMinutes = 60 }: FocusHistor
                               styles.barFill, gel.tube,
                               {
                                 height: barHeight,
-                                backgroundColor: fillColor,
+                                backgroundColor: gel.tint(fillColor),
                               },
                             ]}
                           />
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 10,
-    letterSpacing: 1.1,
+    letterSpacing: tracking(1.1),
   },
   metaHint: {
     fontSize: 11,

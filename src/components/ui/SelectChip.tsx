@@ -5,6 +5,7 @@ import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/mo
 import { ColorBlend } from '@/components/ui/ColorBlend';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { isOpenAir } from '@/types/todo';
 import { useGel } from '@/theme/openAir/gel';
 import { FONTS, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
 
@@ -81,7 +82,10 @@ export function SelectChip({
     }));
   }, [on, reducedMotion, selected]);
 
-  const ink = accent ?? (palette.isDark ? palette.brand.primaryMuted : palette.text.primary);
+  // Açık Hava'da seçili çip, içi dolu bir jeldir: rengi kenarınki, yazısı ana tuşunki.
+  const air = isOpenAir(palette.mode);
+  const jelly = accentBorder === undefined || accentBorder === palette.brand.primaryBorder ? palette.brand.primary : accentBorder;
+  const ink = air ? palette.brand.onPrimary : accent ?? (palette.isDark ? palette.brand.primaryMuted : palette.text.primary);
   const soft = accentSoft ?? palette.brand.primarySoft;
   const edge = accentBorder ?? palette.brand.primaryBorder;
   const restBg = restBackground ?? palette.surface;
@@ -103,6 +107,7 @@ export function SelectChip({
   const text = useAnimatedStyle(() => ({
     color: interpolateColor(on.get(), [0, 1], [restInk, ink]),
   }), [ink, restInk]);
+  const lit = useAnimatedStyle(() => ({ opacity: on.get() }));
   const dot = useAnimatedStyle(() => ({
     opacity: 0.72 + 0.28 * on.get(),
     transform: [{ scale: reducedMotion ? 1 : 1 + 0.34 * on.get() }],
@@ -130,9 +135,10 @@ export function SelectChip({
       }}
       style={[styles.chip, material.key, style, surface]}
     >
-      {blendKey !== undefined && selected ? <ColorBlend blendKey={blendKey} color={soft} style={styles.blend} /> : null}
+      {air && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.blend, material.accent, { backgroundColor: jelly }, lit]} />}
+      {blendKey !== undefined && selected && !air ? <ColorBlend blendKey={blendKey} color={soft} style={styles.blend} /> : null}
       {leading}
-      {dotColor ? <Animated.View style={[styles.dot, gel.dot, { backgroundColor: dotColor }, dot]} /> : null}
+      {dotColor ? <Animated.View style={[styles.dot, gel.dot, { backgroundColor: gel.tint(dotColor) }, dot]} /> : null}
       {rolls ? <RollingLabel label={label} style={[styles.label, { fontFamily: FONTS.uiSemiBold }, textStyle, text]} />
         : <Animated.Text style={[styles.label, { fontFamily: FONTS.uiSemiBold }, textStyle, text]}>{label}</Animated.Text>}
       {trailing}

@@ -61,7 +61,7 @@ export function DialFlight({ from, to, home = false, onLand }: { from: DialSpot;
       style={[styles.dial, { left: to.x - from.size / 2, top: to.y - from.size / 2, width: from.size, height: from.size }, place]}>
       {air ? (
         <>
-          <WaterGlobe size={from.size} level={home ? 1 : 0.07} tone={home ? 'done' : 'focus'} live={false} />
+          <WaterGlobe size={from.size} level={home ? 1 : 0.07} tone={home ? 'done' : 'focus'} dark={isDark} live={false} />
           <View style={StyleSheet.absoluteFill}><BeadRing size={from.size} tones={home ? FULL_SUN : FULL_LIT} /></View>
         </>
       ) : <SegmentDial size={from.size} lit={DIAL_SEGMENTS} wound={0} cut={prism} colors={colors} />}

@@ -26,6 +26,7 @@ import {
   FONTS,
   NUMERIC_TEXT_STYLE,
   RADIUS,
+  tracking,
 } from '@/theme/tokens';
 import { useMotionPreference } from '@/theme/motion';
 import { GLOBE_ASK, GLOBE_INK } from '@/theme/openAir/airRecipes';
@@ -673,7 +674,7 @@ const styles = StyleSheet.create({
   lockedEyebrow: {
     fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.4,
+    letterSpacing: tracking(0.4),
   },
   lockedDialWell: {
     alignItems: 'center',
@@ -715,7 +716,7 @@ const styles = StyleSheet.create({
   },
   airInstrument: { gap: 14 },
   airWell: { alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
-  airClock: { fontSize: 38, letterSpacing: -0.4 },
+  airClock: { fontSize: 35, letterSpacing: -0.4 },
   airClockLong: { fontSize: 30, letterSpacing: -0.4 },
   airStatus: { fontSize: 13.5, letterSpacing: 0 },
   dialContainer: {
@@ -731,11 +732,11 @@ const styles = StyleSheet.create({
   },
   previewClock: {
     fontSize: 28,
-    letterSpacing: 0.4,
+    letterSpacing: tracking(0.4),
   },
   clockText: {
     fontSize: 30,
-    letterSpacing: 0.4,
+    letterSpacing: tracking(0.4),
   },
   clockTextLong: {
     fontSize: 24,
@@ -743,7 +744,7 @@ const styles = StyleSheet.create({
   ghostClock: { position: 'absolute', left: 0, top: 0, opacity: 0.1 },
   dialStatus: {
     fontSize: 12,
-    letterSpacing: 0.8,
+    letterSpacing: tracking(0.8),
   },
   spoken: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0.01 },
   controlsRow: {
@@ -808,7 +809,7 @@ const styles = StyleSheet.create({
   taskBindLabel: {
     fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.4,
+    letterSpacing: tracking(0.4),
   },
   taskBindTitle: {
     fontSize: 13,
@@ -830,7 +831,7 @@ const styles = StyleSheet.create({
   },
   lapsColHead: {
     fontSize: 12,
-    letterSpacing: 0.4,
+    letterSpacing: tracking(0.4),
   },
   lapRow: {
     flexDirection: 'row',

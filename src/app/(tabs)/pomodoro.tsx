@@ -81,6 +81,7 @@ import {
   RADIUS,
   SPACING,
   insetRadius,
+  tracking,
 } from '@/theme/tokens';
 import {
   CATEGORY_MAP,
@@ -818,7 +819,7 @@ export default function PomodoroScreen({
               ? t(`Odak görevi: ${focusedTodo.title}. Kaldığın yer: ${leftOff}. Değiştir.`, `Focus task: ${focusedTodo.title}. Left off: ${leftOff}. Change task.`)
               : t(`Odak görevi: ${focusedTodo.title}. Değiştir.`, `Focus task: ${focusedTodo.title}. Change task.`)}
             onPress={openManualPicker} style={styles.focusTextHit}>
-            <View style={[styles.catDot, gel.dot, { backgroundColor: focusedAccent }]} />
+            <View style={[styles.catDot, gel.dot, { backgroundColor: gel.tint(focusedAccent) }]} />
             <View style={styles.focusCopy}>
             <Text numberOfLines={1} style={[styles.focusEyebrow, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '500' }]}>
               {leftOff ? t(`Kaldığın yer: ${leftOff}`, `Left off: ${leftOff}`) : t('ODAK GÖREVİ', 'FOCUS TASK')}
@@ -1153,7 +1154,7 @@ export default function PomodoroScreen({
   );
   // Kontroller kaydırılan içeriğin dışında: ekran kısa olsa da başparmağın altında kalır.
   const deck = (
-    <Collapsible open={instrumentMode === 'pomodoro'} style={[styles.controlDeck, { borderTopColor: palette.borderSubtle }, liquidWeb && { paddingBottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
+    <Collapsible open={instrumentMode === 'pomodoro'} style={[styles.controlDeck, { borderTopColor: air ? 'transparent' : palette.borderSubtle }, liquidWeb && { paddingBottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
     <View style={styles.controlsRow}>
       <BevelButton
         ownSound={resetConfirming}
@@ -1329,12 +1330,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 19,
-    letterSpacing: 1.2,
+    letterSpacing: tracking(1.2),
     lineHeight: 21,
   },
   subtitleTag: {
     fontSize: 12,
-    letterSpacing: 0.4,
+    letterSpacing: tracking(0.4),
     lineHeight: 15,
   },
   headerActions: {
@@ -1393,11 +1394,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   clockDigits: {
-    letterSpacing: 1,
+    letterSpacing: tracking(1),
   },
   statusTag: {
     fontSize: 11,
-    letterSpacing: 0.5,
+    letterSpacing: tracking(0.5),
   },
   presetRow: {
     flexDirection: 'row',
@@ -1436,7 +1437,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     paddingHorizontal: 11,
     paddingVertical: 6,
-    letterSpacing: 0.5,
+    letterSpacing: tracking(0.5),
     outlineWidth: 0,
     outlineColor: 'transparent',
   },

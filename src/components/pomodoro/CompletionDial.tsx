@@ -127,7 +127,7 @@ export function CompletionDial({ size, held = false, prompt = false, onSeal }: {
     // Boşalan küre gün ışığıyla dolar; onay değdiği anda damlalar saçılır.
     return (
       <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, opacity: held ? 0 : 1 }}>
-        <WaterGlobe size={size} level={passed > 0 ? 1 : 0.07} tone={passed > 0 ? 'done' : 'focus'} />
+        <WaterGlobe size={size} level={passed > 0 ? 1 : 0.07} tone={passed > 0 ? 'done' : 'focus'} dark={palette.isDark} />
         <View style={StyleSheet.absoluteFill}>
           <BeadRing size={size} tones={Array.from({ length: DIAL_SEGMENTS }, (_, index) => index < passed ? BEADS.done : BEADS.lit)} />
         </View>

@@ -13,7 +13,7 @@ import { usePomodoroSeconds } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, tracking } from '@/theme/tokens';
 import { isGameOver2048, newGame2048, planMove2048, type Direction2048, type Game2048, type MovePlan2048 } from '@/utils/game2048';
 import { formatCountdown } from '@/utils/pomodoroHelpers';
 
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   content: { gap: 10 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   heading: { gap: 2 },
-  kicker: { fontSize: 11, letterSpacing: 1 },
+  kicker: { fontSize: 11, letterSpacing: tracking(1) },
   title: { fontSize: 35, lineHeight: 40, fontWeight: '700' },
   close: { width: 44, height: 44, borderWidth: 1, borderRadius: RADIUS.md, justifyContent: 'center', alignItems: 'center' },
   closeText: { fontSize: 24, lineHeight: 28 },

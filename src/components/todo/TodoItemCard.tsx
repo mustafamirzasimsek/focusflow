@@ -442,7 +442,8 @@ export const TodoItemCard = memo(function TodoItemCard({
 
   // The thin task edge follows the gesture instead of carrying the resting
   // task-priority color into the completion preview.
-  const restingPriorityColor = item.completed ? palette.success : priorityColor;
+  const gel = useGel();
+  const restingPriorityColor = gel.tint(item.completed ? palette.success : priorityColor);
   const priorityEdgeStyle = useAnimatedStyle(() => {
     const distance = translateX.get();
     const settled = settleDirection.get();
@@ -453,7 +454,6 @@ export const TodoItemCard = memo(function TodoItemCard({
     };
   }, [palette.danger, palette.success, restingPriorityColor, settleDirection, translateX]);
   const material = useMaterial();
-  const gel = useGel();
   const raisedLinked = !settings.liquidGlass && isFocusLinked && !item.completed;
   // A virtualized web row is remounted by scrolling. Do not treat that as a new task.
   // Keep swipe and completion motion; those are driven by the user, not virtualization.
@@ -612,7 +612,7 @@ export const TodoItemCard = memo(function TodoItemCard({
 
                       <View pointerEvents="box-none" style={styles.microMeta}>
                         <View {...SEEN_ONLY} style={styles.metaCategory}>
-                          <View style={[styles.catDot, gel.dot, { backgroundColor: categoryColor }]} />
+                          <View style={[styles.catDot, gel.dot, { backgroundColor: gel.tint(categoryColor) }]} />
                           <Text
                             style={[
                               styles.metaText,

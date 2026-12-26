@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, tracking } from '@/theme/tokens';
 import { SHOW_SUBSCRIPTIONS } from '@/types/subscription';
 
 export interface ProBadgeProps {
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     height: 5,
   },
   text: {
-    letterSpacing: 0.7,
+    letterSpacing: tracking(0.7),
   },
   textXs: {
     fontSize: 9,
