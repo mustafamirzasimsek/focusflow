@@ -1,5 +1,5 @@
 import { Platform, type TextStyle, type ViewStyle } from 'react-native';
-import { isUltraTheme } from '@/types/todo';
+import { isOpenAir, isUltraTheme } from '@/types/todo';
 import { surfaceRecipes, type Finish, type SurfaceRecipe } from './surfaceRecipes';
 import { useAppTheme } from './ThemeContext';
 import type { Palette } from './tokens';
@@ -62,7 +62,7 @@ export function materialFor(palette: Palette, finish: Finish): Material {
 }
 
 export function finishOf(mode: Palette['mode'], liquidGlass: boolean): Finish {
-  return isUltraTheme(mode) ? 'ultra' : liquidGlass ? 'glass' : 'matte';
+  return isOpenAir(mode) ? 'air' : isUltraTheme(mode) ? 'ultra' : liquidGlass ? 'glass' : 'matte';
 }
 
 export function useMaterial(): Material {

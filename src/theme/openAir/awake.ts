@@ -1,0 +1,47 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import { AppState, Platform } from 'react-native';
+
+/**
+ * Bulut, su ve ışık sürekli oynamaz: ekrana dokununca canlanır, yavaşlayarak durulur. Böylece masada açık duran
+ * telefon pil harcamaz. Her canlanma `CALM_MS` sürer ve başladığı yerde biter; yenisi ancak biri bitince başlar.
+ */
+export const CALM_MS = 64_000;
+
+let turn = 0;
+let startedAt = -CALM_MS;
+const listeners = new Set<() => void>();
+
+export function wake(): void {
+  const now = Date.now();
+  if (now - startedAt < CALM_MS) return;
+  startedAt = now;
+  turn += 1;
+  for (const listener of listeners) listener();
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+const read = () => turn;
+
+/** Kaçıncı canlanmada olunduğu. Hareket bu sayıyla yeniden başlar. */
+export function useAwake(): number {
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+/** Dünyayı uyandıran şeyler: dokunuş, klavye ve uygulamaya dönüş. */
+export function useWaking(): void {
+  useEffect(() => {
+    wake();
+    const state = AppState.addEventListener('change', (next) => { if (next === 'active') wake(); });
+    if (Platform.OS !== 'web') return () => state.remove();
+    document.addEventListener('pointerdown', wake, { capture: true, passive: true });
+    document.addEventListener('keydown', wake, { capture: true, passive: true });
+    return () => {
+      state.remove();
+      document.removeEventListener('pointerdown', wake, true);
+      document.removeEventListener('keydown', wake, true);
+    };
+  }, []);
+}

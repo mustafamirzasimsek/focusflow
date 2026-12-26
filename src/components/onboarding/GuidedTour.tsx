@@ -9,7 +9,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, PALETTES } from '@/theme/tokens';
-import { isUltraTheme, isProThemeMode, THEME_MODES } from '@/types/todo';
+import { hasOwnFinish, isProThemeMode, THEME_MODES } from '@/types/todo';
 import { MotionReveal } from '../ui/MotionReveal';
 import { MascotAvatar } from './MascotAvatar';
 import { useMascotName } from '@/context/MascotContext';
@@ -137,7 +137,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
   const next = () => {
     if (welcome) { go(-1); return; }
     if (theme && settingsLoaded && (checked !== settings.themeMode || glass !== settings.liquidGlass)) {
-      setThemeMode(checked, isUltraTheme(checked) ? undefined : glass);
+      setThemeMode(checked, hasOwnFinish(checked) ? undefined : glass);
     }
     if (stage === steps.length - 1) finish(true);
     else go(stage + 1);
@@ -146,7 +146,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
     : theme ? t('Bu temayla devam et', 'Continue with this theme')
     : stage === steps.length - 1 ? t('Başlayalım', 'Let’s get started')
     : t('Sonraki', 'Next');
-  const bottom = Math.max(insets.bottom, 8) + (settings.liquidGlass || isUltraTheme(settings.themeMode) ? 64 : 58);
+  const bottom = Math.max(insets.bottom, 8) + (settings.liquidGlass || hasOwnFinish(settings.themeMode) ? 64 : 58);
   const shade = palette.isDark ? '#03050B92' : '#1D20336E';
 
   return (

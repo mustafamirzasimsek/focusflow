@@ -1,4 +1,4 @@
-import { isUltraTheme } from '@/types/todo';
+import { hasOwnFinish } from '@/types/todo';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -54,7 +54,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
   const router = useRouter();
   const { palette, settings } = useAppTheme();
   const isWeb = Platform.OS === 'web';
-  const ultra = isUltraTheme(settings.themeMode);
+  const ultra = hasOwnFinish(settings.themeMode);
   const liquidWeb = isWeb && (settings.liquidGlass || ultra);
   const seeThrough = settings.liquidGlass || ultra;
   const { t } = useI18n();

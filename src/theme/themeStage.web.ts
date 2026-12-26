@@ -9,7 +9,7 @@ interface StagedView {
 type StageDocument = Document & { startViewTransition?: (update: () => void) => StagedView };
 
 const BEAM = 'butino-theme-beam';
-const LAPSE = { scan: 440, bloom: 620 } as const;
+const LAPSE = { scan: 440, bloom: 620, bubble: 1150, pop: 820 } as const;
 
 /**
  * Eski ekranın fotoğrafı üstte beklerken yeni tema altta kurulur; geçiş ancak her yüzey boyandıktan sonra
@@ -24,21 +24,36 @@ export const THEME_STAGE_CSS = `
   html[data-theme-stage="run"]::view-transition { animation-play-state: running !important; }
   html[data-theme-look="scan"]::view-transition { animation: butino-stage ${LAPSE.scan}ms steps(40, end) both; }
   html[data-theme-look="bloom"]::view-transition { animation: butino-stage ${LAPSE.bloom}ms cubic-bezier(.32,.04,.18,1) both; }
+  html[data-theme-look="bubble"]::view-transition { animation: butino-stage ${LAPSE.bubble}ms cubic-bezier(.5,.03,.16,1) both; }
+  html[data-theme-look="pop"]::view-transition { animation: butino-stage ${LAPSE.pop}ms cubic-bezier(.5,.02,.2,1) both; }
   html[data-theme-stage]::view-transition-group(root) { animation: none; }
   html[data-theme-stage]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
   html[data-theme-stage]::view-transition-new(root) { mix-blend-mode: normal; animation: butino-stage-stay ${LAPSE.scan}ms linear both; animation-play-state: paused; }
   html[data-theme-stage="run"]::view-transition-new(root) { animation-play-state: running; }
   html[data-theme-look="scan"]::view-transition-new(root) { clip-path: inset(0 0 calc((1 - var(--stage-p)) * 100%) 0); }
   html[data-theme-look="bloom"]::view-transition-new(root) { clip-path: circle(calc(var(--stage-r) * var(--stage-p)) at var(--stage-x) var(--stage-y)); }
+  html[data-theme-look="bubble"]::view-transition-new(root) { clip-path: circle(calc(var(--stage-r) * var(--stage-p)) at var(--stage-x) var(--stage-y)); }
+  html[data-theme-look="bubble"]::view-transition-old(root) { scale: calc(1 + .035 * var(--stage-p)); transform-origin: var(--stage-x) var(--stage-y); }
+  /* Dönüşte üstte kalan eski ekrandır: dünya, çıktığı düğmeye bir baloncuk gibi küçülür. */
+  html[data-theme-look="pop"]::view-transition-old(root) { z-index: 1; clip-path: circle(calc(var(--stage-r) * (1 - var(--stage-p))) at var(--stage-x) var(--stage-y)); }
   #${BEAM} { position: fixed; pointer-events: none; view-transition-name: ${BEAM}; contain: strict; }
   #${BEAM}[data-look="scan"] { inset: 0 0 auto 0; height: 34px;
     background: linear-gradient(180deg, transparent, var(--stage-glow) 78%, var(--stage-line) 78%, var(--stage-line) 86%, transparent 86%); }
   #${BEAM}[data-look="bloom"] { left: calc(var(--stage-x) - 150px); top: calc(var(--stage-y) - 150px); width: 300px; height: 300px;
     border-radius: 50%; background: radial-gradient(circle closest-side, transparent 91%, var(--stage-glow) 96%, var(--stage-line) 98%, transparent 100%); }
-  html[data-theme-stage]::view-transition-group(${BEAM}) { animation: none; }
+  /* Baloncuğun zarı: ışığa bakan yanda parlak bir hilal, karşı yanda sabun renkleri. */
+  #${BEAM}:is([data-look="bubble"],[data-look="pop"]) { left: calc(var(--stage-x) - 330px); top: calc(var(--stage-y) - 330px); width: 660px; height: 660px; border-radius: 50%;
+    background:
+      radial-gradient(circle closest-side at 47.5% 46.5%, transparent 92%, rgba(255,255,255,.0) 93%, rgba(255,255,255,.95) 100%, transparent 100%),
+      radial-gradient(circle closest-side, transparent 80%, rgba(160,240,255,.20) 88%, rgba(255,190,240,.34) 94%, rgba(190,255,214,.55) 97%, rgba(255,255,255,.95) 98.6%, transparent 100%),
+      conic-gradient(from 210deg, rgba(120,226,255,.34), rgba(255,170,236,.34), rgba(255,240,150,.30), rgba(140,255,196,.34), rgba(120,226,255,.34));
+    -webkit-mask: radial-gradient(circle closest-side, transparent 78%, #000 95%); mask: radial-gradient(circle closest-side, transparent 78%, #000 95%); }
+  html[data-theme-stage]::view-transition-group(${BEAM}) { animation: none; z-index: 2; }
   html[data-theme-stage]::view-transition-new(${BEAM}) { animation: none; mix-blend-mode: normal; }
   html[data-theme-look="scan"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 8, 1); translate: 0 calc(100vh * var(--stage-p) - 29px); }
   html[data-theme-look="bloom"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 2.2, .95); scale: calc(var(--stage-scale) * var(--stage-p)); }
+  html[data-theme-look="bubble"]::view-transition-new(${BEAM}) { opacity: clamp(0, var(--stage-p) * 14, 1); scale: calc(var(--stage-film) * var(--stage-p)); }
+  html[data-theme-look="pop"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 9, 1); scale: calc(var(--stage-film) * (1 - var(--stage-p))); }
 `;
 
 let pointer: { x: number; y: number; at: number } | null = null;
@@ -114,6 +129,7 @@ export function stageTheme(apply: () => void, look: StageLook, still: boolean): 
   root.style.setProperty('--stage-y', `${Math.round(y)}px`);
   root.style.setProperty('--stage-r', `${Math.ceil(reach)}px`);
   root.style.setProperty('--stage-scale', (reach / 147).toFixed(3));
+  root.style.setProperty('--stage-film', (reach / 325).toFixed(3));
   root.dataset.themeLook = look;
   root.dataset.themeStage = 'hold';
   const beam = document.createElement('div');

@@ -1,5 +1,6 @@
-import { isUltraTheme } from '@/types/todo';
+import { hasOwnFinish, isOpenAir } from '@/types/todo';
 import { Ambience } from '@/theme/Ambience';
+import { DiveFront } from '@/theme/openAir/World';
 import { sceneDepth } from '@/theme/sceneDepth';
 import { darken } from '@/theme/surfaceRecipes';
 import { PALETTES } from '@/theme/tokens';
@@ -417,7 +418,7 @@ export default function TabsLayout() {
   return (
     <View style={[styles.container, { backgroundColor: darken(bg, palette.isDark ? 0.55 : 0.2) }]}>
     <Animated.View testID="butino-canvas" style={[styles.container, styles.scene, { backgroundColor: bg }, sceneStyle]}>
-      <Ambience />
+      <Ambience progress={pagerProgress} />
       <View ref={handoffHost} collapsable={false} style={styles.tabsHost} onLayout={handleHostLayout}>
         <GestureDetector gesture={panGesture}>
           <Animated.View
@@ -452,7 +453,7 @@ export default function TabsLayout() {
         {flight && <FocusTaskFlight key={flight.key} title={flight.title} tint={flight.tint}
           source={flight.source} destination={flight.destination} copy={flight.copy} onLand={landFlight} onDone={stopFlight} />}
 
-        <View pointerEvents="box-none" style={[styles.toastLayer, Platform.OS === 'web' && (settings.liquidGlass || isUltraTheme(palette.mode)) && { bottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
+        <View pointerEvents="box-none" style={[styles.toastLayer, Platform.OS === 'web' && (settings.liquidGlass || hasOwnFinish(palette.mode)) && { bottom: 8 + LIQUID_DOCK_CLEARANCE }]}>
           <SaveToast
             toast={toast}
             onUndo={undoLastDelete}
@@ -474,6 +475,7 @@ export default function TabsLayout() {
       />
 
       {capture && <CaptureFlight key={capture.key} title={capture.title} from={capture.from} to={capture.to} onLand={endCapture} />}
+      {isOpenAir(palette.mode) && <DiveFront dark={palette.isDark} />}
       <TapShield />
 
       <SettingsModal

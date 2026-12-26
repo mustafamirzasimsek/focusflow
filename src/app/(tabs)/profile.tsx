@@ -1,4 +1,4 @@
-import { isUltraTheme } from '@/types/todo';
+import { hasOwnFinish } from '@/types/todo';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import React, { useEffect, useState } from 'react';
@@ -93,7 +93,7 @@ function renderAvatarIcon(
 export default function ProfileScreen({ isActive = true }: { isActive?: boolean } = {}) {
   const { palette, settings, toggleThemeMode } = useAppTheme();
   const material = useMaterial();
-  const ultra = isUltraTheme(settings.themeMode);
+  const ultra = hasOwnFinish(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
   const seeThrough = settings.liquidGlass || ultra;
   const profileHeaderAnchor = useTourAnchor('profile-header');

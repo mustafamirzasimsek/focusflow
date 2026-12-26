@@ -439,20 +439,20 @@ const UI_SANS_MEDIUM =
  * Piksel ve sabit genişlikli yazılar web'de birer değişkendir: Açık Hava kendi yazısını `--butino-face-…` ile
  * verir. Telefonda yazı tipi sabittir.
  */
-const face = (name: string, role: 'title' | 'digits' | 'text') =>
+const face = (name: string, role: 'title' | 'digits' | 'text' | 'strong' | 'ui') =>
   Platform.select({ web: `var(--butino-face-${role}, ${name})`, default: name }) ?? name;
 
 export const FONTS = {
   display: face('PixelifySans_500Medium', 'title'),
   displayBold: face('PixelifySans_700Bold', 'title'),
-  ui: UI_SANS_REGULAR,
-  uiMedium: UI_SANS_MEDIUM,
-  uiSemiBold: UI_SANS_MEDIUM,
-  uiBold: UI_SANS_REGULAR,
+  ui: face(UI_SANS_REGULAR, 'ui'),
+  uiMedium: face(UI_SANS_MEDIUM, 'ui'),
+  uiSemiBold: face(UI_SANS_MEDIUM, 'ui'),
+  uiBold: face(UI_SANS_REGULAR, 'ui'),
   mono: face('IBMPlexMono_400Regular', 'text'),
   monoMedium: face('IBMPlexMono_500Medium', 'text'),
-  monoSemiBold: face('IBMPlexMono_600SemiBold', 'text'),
-  monoBold: face('IBMPlexMono_700Bold', 'text'),
+  monoSemiBold: face('IBMPlexMono_600SemiBold', 'strong'),
+  monoBold: face('IBMPlexMono_700Bold', 'strong'),
   numeric: face('IBMPlexMono_600SemiBold', 'digits'),
   numericBold: face('IBMPlexMono_700Bold', 'digits'),
 } as const;

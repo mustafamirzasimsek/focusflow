@@ -1,5 +1,8 @@
-/** Tema değişiminin görüntüsü: mat temalar satır satır taranır, camlar dokunulan yerden açılır. */
-export type StageLook = 'scan' | 'bloom';
+/**
+ * Tema değişiminin görüntüsü: mat temalar satır satır taranır, camlar dokunulan yerden açılır. Açık Hava'ya
+ * basılan düğmeden büyüyen bir baloncukla çıkılır (`bubble`), baloncuk aynı yere küçülünce içeri dönülür (`pop`).
+ */
+export type StageLook = 'scan' | 'bloom' | 'bubble' | 'pop';
 
 /** Tarayıcı dışında geçişi `ThemeCurtain` yapar; bu dosyanın web karşılığı `themeStage.web.ts`. */
 export const THEME_STAGE_CSS = '';

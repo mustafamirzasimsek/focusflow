@@ -1,6 +1,6 @@
 import { stageTheme, trackStageOrigin, type StageLook } from '@/theme/themeStage';
 import { OpticalDemoProvider } from './OpticalDemoContext';
-import { isUltraTheme } from '@/types/todo';
+import { hasOwnFinish, isOpenAir, isUltraTheme } from '@/types/todo';
 import React, {
   createContext,
   useCallback,
@@ -25,6 +25,7 @@ import {
 import { scheduleOnRN } from 'react-native-worklets';
 import type { AppLanguage } from '@/i18n/core';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/todoStorage';
+import { AIR_BODY } from '@/theme/openAir/airRecipes';
 import { glassPalette } from '@/theme/surfaceRecipes';
 import { PALETTES, type Palette } from '@/theme/tokens';
 import { applyThemeFinish, shouldReduceMotion, type MotionMode, type SystemSettings, type ThemeMode } from '@/types/todo';
@@ -63,7 +64,7 @@ interface ThemeState {
 
 function rememberPalette(settings: SystemSettings, previous?: ThemeState): ThemeState {
   const { themeMode } = settings;
-  if (isUltraTheme(themeMode)) return { settings, lightMode: previous?.lightMode ?? 'klasik', darkMode: previous?.darkMode ?? 'bios' };
+  if (hasOwnFinish(themeMode)) return { settings, lightMode: previous?.lightMode ?? 'klasik', darkMode: previous?.darkMode ?? 'bios' };
   return PALETTES[themeMode].isDark
     ? { settings, lightMode: previous?.lightMode ?? 'klasik', darkMode: themeMode }
     : { settings, lightMode: themeMode, darkMode: previous?.darkMode ?? 'bios' };
@@ -75,9 +76,15 @@ function finishedPalette(mode: ThemeMode, glass: boolean): Palette {
   if (!glass) return PALETTES[mode];
   const known = GLASS_PALETTES.get(mode);
   if (known) return known;
-  const made = glassPalette(PALETTES[mode]);
+  const made = isOpenAir(mode) ? glassPalette(PALETTES[mode], AIR_BODY) : glassPalette(PALETTES[mode]);
   GLASS_PALETTES.set(mode, made);
   return made;
+}
+
+/** Açık Hava'ya girerken ve çıkarken ekran bir baloncuğun içinden geçer; öbür geçişler temanın malzemesine göredir. */
+function lookOf(from: SystemSettings, next: SystemSettings): StageLook {
+  if (isOpenAir(from.themeMode) !== isOpenAir(next.themeMode)) return isOpenAir(next.themeMode) ? 'bubble' : 'pop';
+  return hasOwnFinish(next.themeMode) || next.liquidGlass ? 'bloom' : 'scan';
 }
 
 const lookKey = (settings: SystemSettings) => `${settings.themeMode}:${settings.liquidGlass}`;
@@ -161,8 +168,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const changeTheme = useCallback((next: SystemSettings, apply: () => void) => {
     requestedLook.current = lookKey(next);
-    const glass = isUltraTheme(next.themeMode) || next.liquidGlass;
-    const look: StageLook = glass ? 'bloom' : 'scan';
+    const look: StageLook = lookOf(settings, next);
     if (Platform.OS === 'web') {
       stageTheme(apply, look, reducedMotion);
       return;
@@ -184,13 +190,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       'worklet';
       if (finished) scheduleOnRN(liftCurtain);
     }));
-  }, [curtain, curtainTone, liftCurtain, reducedMotion]);
+  }, [curtain, curtainTone, liftCurtain, reducedMotion, settings]);
 
   const setThemeMode = useCallback(
     (mode: ThemeMode, liquidGlass?: boolean) => {
       const next = applyThemeFinish(settings, mode, liquidGlass);
       if (requestedLook.current === lookKey(next)) return;
-      feel(next.liquidGlass || isUltraTheme(next.themeMode) ? 'bloom' : 'scan', settings);
+      feel(lookOf(settings, next) === 'scan' ? 'scan' : 'bloom', settings);
       changeTheme(next, () => updateSettings((prev) => applyThemeFinish(prev, mode, liquidGlass)));
     },
     [changeTheme, settings, updateSettings]
@@ -198,8 +204,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const toggleThemeMode = useCallback(() => {
     // Mat temada ekran satır satır yenilenir, camda ışık yayılır; ses de o hareketi anlatır.
-    feel(settings.liquidGlass || isUltraTheme(settings.themeMode) ? 'bloom' : 'scan', settings);
-    const opposite = (state: SystemSettings, light: ThemeMode, dark: ThemeMode) => applyThemeFinish(state, isUltraTheme(state.themeMode)
+    feel(settings.liquidGlass || hasOwnFinish(settings.themeMode) ? 'bloom' : 'scan', settings);
+    const opposite = (state: SystemSettings, light: ThemeMode, dark: ThemeMode) => applyThemeFinish(state, isOpenAir(state.themeMode)
+      ? (state.themeMode === 'open-air' ? 'open-air-night' : 'open-air')
+      : isUltraTheme(state.themeMode)
       ? (state.themeMode === 'ultra-liquid' ? 'ultra-liquid-light' : 'ultra-liquid')
       : PALETTES[state.themeMode].isDark ? light : dark);
     changeTheme(opposite(settings, lightMode, darkMode),
@@ -247,8 +255,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }));
   }, [settings.hapticsEnabled, updateSettings]);
 
-  const activeSettings = useMemo(() => isUltraTheme(settings.themeMode) ? { ...settings, liquidGlass: false } : settings, [settings]);
-  const glass = isUltraTheme(settings.themeMode) || settings.liquidGlass;
+  const activeSettings = useMemo(() => hasOwnFinish(settings.themeMode) ? { ...settings, liquidGlass: false } : settings, [settings]);
+  const glass = hasOwnFinish(settings.themeMode) || settings.liquidGlass;
   const value = useMemo<ThemeContextValue>(
     () => ({
       palette: finishedPalette(settings.themeMode, glass),

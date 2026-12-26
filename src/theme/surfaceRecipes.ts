@@ -1,5 +1,7 @@
-/** Yüzeyin yapıldığı malzeme: kalıplanmış gövde, renkli reçine ya da optik cam. */
-export type Finish = 'matte' | 'glass' | 'ultra';
+import { AIR_BODY, airRecipes } from './openAir/airRecipes.ts';
+
+/** Yüzeyin yapıldığı malzeme: kalıplanmış gövde, renkli reçine, optik cam ya da Açık Hava'nın parlak jeli. */
+export type Finish = 'matte' | 'glass' | 'ultra' | 'air';
 
 /** Bir yüzeyin üstüne düşen ışık ve bıraktığı gölge. Renk ayrıca paletten gelir. */
 export interface SurfaceRecipe {
@@ -28,6 +30,7 @@ const white = (alpha: number) => `rgba(255, 255, 255, ${alpha})`;
 
 /** Işık her temada yukarıdan gelir: üst kenar parlar, alt kenar gölgede kalır. */
 export function surfaceRecipes(finish: Finish, dark: boolean, shadeRgb: string): SurfaceRecipes {
+  if (finish === 'air') return airRecipes(dark, shadeRgb);
   const shade = (alpha: number) => `rgba(${shadeRgb}, ${alpha})`;
   if (finish === 'matte') {
     return dark ? {
@@ -184,8 +187,8 @@ export const GLASS_BODY = {
 type GlassKey = keyof typeof GLASS_BODY.light;
 
 /** Aynı palet, cam gövdeyle. Ana zemin ve açılan pencereler opak kalır. */
-export function glassPalette<P extends { isDark: boolean } & Record<GlassKey, string>>(palette: P): P {
-  const body = palette.isDark ? GLASS_BODY.dark : GLASS_BODY.light;
+export function glassPalette<P extends { isDark: boolean } & Record<GlassKey, string>>(palette: P, bodies: typeof GLASS_BODY | typeof AIR_BODY = GLASS_BODY): P {
+  const body = palette.isDark ? bodies.dark : bodies.light;
   const next = { ...palette };
   for (const key of Object.keys(body) as GlassKey[]) next[key] = withAlpha(palette[key], body[key]) as P[GlassKey];
   return next;
@@ -195,4 +198,5 @@ export function glassPalette<P extends { isDark: boolean } & Record<GlassKey, st
 export const SURFACE_CSS = `
   html[data-butino-finish="glass"] { --butino-r-sm: 9px; --butino-r-md: 15px; --butino-r-lg: 22px; }
   html[data-butino-finish="ultra"] { --butino-r-sm: 10px; --butino-r-md: 17px; --butino-r-lg: 26px; }
+  html[data-butino-finish="air"] { --butino-r-sm: 13px; --butino-r-md: 22px; --butino-r-lg: 26px; }
 `;

@@ -1,4 +1,4 @@
-import { isUltraTheme } from '@/types/todo';
+import { hasOwnFinish } from '@/types/todo';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
@@ -196,7 +196,7 @@ export default function CountdownScreen({
 }: { isActive?: boolean; onFocusFromCountdown?: () => void }) {
   const { palette: p, settings, settingsLoaded } = useAppTheme();
   const material = useMaterial();
-  const ultra = isUltraTheme(settings.themeMode);
+  const ultra = hasOwnFinish(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
   const { isRunning, hasActiveTimerProgress, showPassiveToast } = useAppData();
   const hasCurrentFocus = isRunning || hasActiveTimerProgress;

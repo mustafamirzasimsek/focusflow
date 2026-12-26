@@ -1,10 +1,11 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
-import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { ReduceMotion, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useAppData } from '@/context/AppDataContext';
 import { AMBIENCE_ALPHA, ambienceLayers, sunPosition, ultraRoom } from './ambienceField';
 import { finishOf, lightLayer } from './material';
 import { MOTION_CURVES, useMotionPreference } from './motion';
+import { World } from './openAir/World';
 import { useAppTheme } from './ThemeContext';
 import { PALETTES } from './tokens';
 
@@ -63,11 +64,16 @@ function UltraRoom({ dark, bg }: { dark: boolean; bg: string }) {
   );
 }
 
-/** Bütün sekmelerin arkasındaki ortak zemin. Mat görünümde zemin düzdür. */
-export function Ambience() {
+function OpenAirWorld({ dark, progress }: { dark: boolean; progress?: SharedValue<number> }) {
+  return <World dark={dark} hour={useHour()} progress={progress} />;
+}
+
+/** Bütün sekmelerin arkasındaki ortak zemin. Mat görünümde zemin düzdür. `progress` sekmelerin yeridir. */
+export function Ambience({ progress }: { progress?: SharedValue<number> }) {
   const { palette, settings } = useAppTheme();
   const finish = finishOf(palette.mode, settings.liquidGlass);
   if (finish === 'matte') return null;
+  if (finish === 'air') return <OpenAirWorld dark={palette.isDark} progress={progress} />;
   const bg = PALETTES[palette.mode].bg;
   if (finish === 'ultra') return <UltraRoom dark={palette.isDark} bg={bg} />;
   const alpha = AMBIENCE_ALPHA.glass[palette.isDark ? 'dark' : 'light'];

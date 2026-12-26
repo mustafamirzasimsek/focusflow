@@ -1,5 +1,5 @@
 import { OpticalTrial } from '@/theme/OpticalTrial';
-import { isUltraTheme } from '@/types/todo';
+import { hasOwnFinish } from '@/types/todo';
 import { useMaterial } from '@/theme/material';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
@@ -383,7 +383,7 @@ export function ConsoleTabBar({
   const { palette, settings } = useAppTheme();
   const material = useMaterial();
   const supportsGlass = useGlassSurface();
-  const ultra = isUltraTheme(palette.mode);
+  const ultra = hasOwnFinish(palette.mode);
   const crystal = settings.liquidGlass;
   const floating = crystal || ultra;
   const glass = crystal && supportsGlass;

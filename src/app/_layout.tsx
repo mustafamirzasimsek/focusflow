@@ -1,6 +1,8 @@
-import { isUltraTheme } from '@/types/todo';
+import { hasOwnFinish, isOpenAir, isUltraTheme } from '@/types/todo';
 import { bindUltraLiquid } from '@/theme/ultraRuntime';
 import { ULTRA_LIQUID_CSS } from '@/theme/ultraWeb';
+import { airWebCss } from '@/theme/openAir/airWeb';
+import { finishOf } from '@/theme/material';
 import { bindGlassMotionBudget } from '@/theme/glassMotionBudget';
 import { bindPrismLenses } from '@/theme/prismLens';
 import { bindLiquidPointer, LIQUID_WEB_CSS } from '@/theme/liquidWeb';
@@ -92,7 +94,7 @@ function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boo
         #root :focus-visible { outline: 2px solid Highlight !important; }
       }
     `;
-    style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS + SURFACE_CSS + SCROLL_EDGE_CSS;
+    style.textContent += ULTRA_LIQUID_CSS + THEME_STAGE_CSS + SURFACE_CSS + SCROLL_EDGE_CSS + airWebCss();
     document.head.appendChild(style);
     return () => style.remove();
   }, []);
@@ -108,7 +110,7 @@ function useWebAccessibility(language: 'tr' | 'en', mode: ThemeMode, liquid: boo
       '--stage-glow': `${palette.brand.primary}${palette.isDark ? '66' : '3d'}`,
     };
     Object.entries(values).forEach(([key, value]) => root.style.setProperty(key, value));
-    root.dataset.butinoFinish = isUltraTheme(palette.mode) ? 'ultra' : liquid ? 'glass' : 'matte';
+    root.dataset.butinoFinish = finishOf(palette.mode, liquid);
     root.style.backgroundColor = palette.bg;
     root.style.colorScheme = palette.isDark ? 'dark' : 'light';
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -175,9 +177,9 @@ function useUltraTheme(mode: ThemeMode, loaded: boolean, sound: boolean) {
   const active = isUltraTheme(mode);
   const variant = mode === 'ultra-liquid-light' ? 'light' : 'dark';
   useEffect(() => {
-    setSoundSet(active && loaded ? 'crystal' : 'console');
+    setSoundSet(hasOwnFinish(mode) && loaded ? 'crystal' : 'console');
     if (loaded) warmSoundEffects(sound);
-  }, [active, loaded, sound]);
+  }, [loaded, mode, sound]);
   // html-local scope purposefully encloses React Native Web modal portals as well.
   useLayoutEffect(() => {
     if (Platform.OS !== 'web' || !loaded || !active) return;
@@ -197,9 +199,24 @@ function useUltraTheme(mode: ThemeMode, loaded: boolean, sound: boolean) {
   }, [active, loaded, variant]);
 }
 
+/** Açık Hava'nın kökteki işareti; açılan pencereler de ana ekranın dışında durduğu için onu buradan okur. */
+function useOpenAirRoot(mode: ThemeMode, loaded: boolean) {
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web' || !loaded || !isOpenAir(mode)) return;
+    const root = document.documentElement;
+    root.dataset.theme = 'open-air';
+    root.dataset.air = mode === 'open-air' ? 'day' : 'night';
+    return () => {
+      if (root.dataset.theme === 'open-air') delete root.dataset.theme;
+      delete root.dataset.air;
+    };
+  }, [loaded, mode]);
+}
+
 function RootShell() {
   const { palette, settings, settingsLoaded, setThemeMode } = useAppTheme();
   useUltraTheme(settings.themeMode, settingsLoaded, settings.soundEnabled);
+  useOpenAirRoot(settings.themeMode, settingsLoaded);
   useWebAccessibility(settings.language, palette.mode, settings.liquidGlass);
   const { isHydrated: subscriptionHydrated, isPro } = useSubscription();
 
