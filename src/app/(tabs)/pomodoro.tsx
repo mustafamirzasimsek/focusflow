@@ -49,7 +49,7 @@ import { WIND_UP_MS } from '@/utils/dialTurn';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
 import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
-import { fadeCopy, takeCopy, type LeavingCopy } from '@/utils/leavingCopy';
+import { fadeCopy, revealWords, takeCopy, type LeavingCopy } from '@/utils/leavingCopy';
 import type { FlightRect } from '@/components/nav/focusFlightGeometry';
 import { TaskPickerModal } from '@/components/pomodoro/TaskPickerModal';
 import { ProBadge } from '@/components/pro/ProBadge';
@@ -137,6 +137,9 @@ const PHASE_TABS: {
 
 
 type FocusInstrumentMode = 'pomodoro' | 'stopwatch';
+const PANEL_ID: Record<FocusInstrumentMode, string> = { pomodoro: 'pomodoro-motion-panel', stopwatch: 'stopwatch-motion-panel' };
+/** Giden sayaç bu sürede söner; gelenin yazıları ondan sonra belirir. */
+const LEAVING_MS = 100;
 
 /** Kadran, uygulama her açıldığında bir kez kendini kurar. Sekmeler arasında gezinmek yeniden başlatmaz. */
 let woundUp = false;
@@ -340,7 +343,7 @@ export default function PomodoroScreen({
     if (modeRef.current === next) return;
     readFlightRect(modeRef.current === 'pomodoro' ? dialNode.current : watchDial.current, (rect) => { leavingTop.current = rect?.y ?? null; });
     leavingFace.current = Platform.OS === 'web' && !reducedMotion
-      ? [modeRef.current === 'pomodoro' ? 'pomodoro-motion-panel' : 'stopwatch-motion-panel', 'focus-capture']
+      ? [PANEL_ID[modeRef.current], 'focus-capture']
         .map((id) => takeCopy(document.querySelector(`[data-testid="${id}"]`))).filter((copy) => copy !== null) : [];
     modeRef.current = next;
     if (feedback) {
@@ -357,7 +360,8 @@ export default function PomodoroScreen({
     readFlightRect(instrumentMode === 'pomodoro' ? dialNode.current : watchDial.current, (rect) => {
       if (!rect || rect.h <= 0) return;
       setGlide((last) => ({ turn: last.turn + 1, from: from - rect.y }));
-      for (const copy of face) fadeCopy(copy, undefined, rect.y - from);
+      for (const copy of face) fadeCopy(copy, LEAVING_MS, rect.y - from);
+      if (face.length > 0) revealWords(document.querySelector(`[data-testid="${PANEL_ID[instrumentMode]}"]`), LEAVING_MS);
     });
   }, [instrumentMode, reducedMotion]);
   useEffect(() => {
@@ -699,7 +703,7 @@ export default function PomodoroScreen({
   );
   const watchPanel = (
     <View
-      testID="stopwatch-motion-panel"
+      testID={PANEL_ID.stopwatch}
       style={[
         styles.modePanel,
         instrumentMode === 'stopwatch' ? styles.modePanelVisible : styles.modePanelHidden,
@@ -1153,7 +1157,7 @@ export default function PomodoroScreen({
             {!sideways && header}
             {!sideways && modeSwitch}
             {watchPanel}
-            <View testID="pomodoro-motion-panel"
+            <View testID={PANEL_ID.pomodoro}
               style={[styles.modePanel, instrumentMode === 'pomodoro' ? styles.modePanelVisible : styles.modePanelHidden]}>
               {!sideways && aroundDial}
               {hero}
