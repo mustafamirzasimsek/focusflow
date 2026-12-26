@@ -1,6 +1,6 @@
 {
   "name": "ps1-gorev-karti",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Butino — Offline-first, hardware-inspired task manager, 24-segment Pomodoro timer, and lap stopwatch built with Expo (SDK 58), React Native Reanimated 4, and Supabase RLS.",
   "license": "MIT",
   "homepage": "https://mustafamirzasimsek.github.io/focusflow/",
