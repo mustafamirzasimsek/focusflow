@@ -39,9 +39,9 @@ function PlusTurn({ open, color }: { open: boolean; color: string }) {
   const { reducedMotion } = useMotionPreference();
   const turn = useSharedValue(0);
   useEffect(() => {
-    turn.set(withTiming(open && !reducedMotion ? 1 : 0, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.glide }));
+    turn.set(withTiming(open && !reducedMotion ? 1 : 0, { duration: MOTION_DURATIONS.select, easing: MOTION_CURVES.glide }));
   }, [open, reducedMotion, turn]);
-  const spin = useAnimatedStyle(() => ({ transform: [{ rotateZ: `${135 * turn.get()}deg` }] }));
+  const spin = useAnimatedStyle(() => ({ transform: [{ rotateZ: `${45 * turn.get()}deg` }] }));
   return <Animated.View style={spin}><PlusPixelIcon size={22} color={color} /></Animated.View>;
 }
 
