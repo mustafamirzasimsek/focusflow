@@ -9,11 +9,16 @@ const ws = new WebSocket(v.webSocketDebuggerUrl); await new Promise((r) => ws.ad
 let n = 0; const wait = new Map(); ws.addEventListener('message', ({ data }) => { const m = JSON.parse(data); if (m.id) { wait.get(m.id)(m.result ?? m.error); wait.delete(m.id); } });
 const send = (method, params = {}, sessionId) => new Promise((r) => { const id = ++n; wait.set(id, r); ws.send(JSON.stringify({ id, method, params, sessionId })); });
 for (const file of readdirSync(dir).filter((f) => f.endsWith('.html'))) {
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank', width: 390, height: 844 });
+  const { browserContextId } = await send('Target.createBrowserContext');
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId, width: 390, height: 844 });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+  await send('Page.enable', {}, sessionId);
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, sessionId);
   await send('Page.navigate', { url: 'file://' + dir + '/' + file }, sessionId); await sleep(700);
-  const { data } = await send('Page.captureScreenshot', { format: 'webp', quality: 86 }, sessionId);
-  writeFileSync(out + '/' + file.replace('.html', '.webp'), Buffer.from(data, 'base64'));
+  const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
+  if (!shot.data) { console.log(file, JSON.stringify(shot)); continue; }
+  const { data } = shot;
+  writeFileSync(out + '/' + file.replace('.html', '.png'), Buffer.from(data, 'base64'));
 }
 chrome.kill(); process.exit(0);
+
