@@ -49,6 +49,7 @@ import { WIND_UP_MS } from '@/utils/dialTurn';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
 import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
+import { fadeCopy, takeCopy, type LeavingCopy } from '@/utils/leavingCopy';
 import type { FlightRect } from '@/components/nav/focusFlightGeometry';
 import { TaskPickerModal } from '@/components/pomodoro/TaskPickerModal';
 import { ProBadge } from '@/components/pro/ProBadge';
@@ -330,24 +331,33 @@ export default function PomodoroScreen({
   // İki sayaç, tek kadran: gelen kadran öbürünün durduğu yerden kendi yerine kayar, çevresi sonra belirir.
   const watchDial = useRef<React.ComponentRef<typeof View> | null>(null);
   const leavingTop = useRef<number | null>(null);
+  /** Giden sayacın son görüntüsü: rakamları, kolu ve tuşları tek karede kaybolmaz, kadranla kayarken söner. */
+  const leavingFace = useRef<LeavingCopy[]>([]);
   const [glide, setGlide] = useState({ turn: 0, from: 0 });
   const glided = useSharedValue(0);
   const modeRef = useRef<FocusInstrumentMode>('pomodoro');
   const selectInstrument = useCallback((next: FocusInstrumentMode, feedback = true) => {
     if (modeRef.current === next) return;
     readFlightRect(modeRef.current === 'pomodoro' ? dialNode.current : watchDial.current, (rect) => { leavingTop.current = rect?.y ?? null; });
+    leavingFace.current = Platform.OS === 'web' && !reducedMotion
+      ? [modeRef.current === 'pomodoro' ? 'pomodoro-motion-panel' : 'stopwatch-motion-panel', 'focus-capture']
+        .map((id) => takeCopy(document.querySelector(`[data-testid="${id}"]`))).filter((copy) => copy !== null) : [];
     modeRef.current = next;
     if (feedback) {
       void triggerSelectHaptic(settings.hapticsEnabled);
     }
     setInstrumentMode(next);
-  }, [settings.hapticsEnabled]);
+  }, [reducedMotion, settings.hapticsEnabled]);
   useLayoutEffect(() => {
     const from = leavingTop.current;
+    const face = leavingFace.current;
     leavingTop.current = null;
+    leavingFace.current = [];
     if (from === null || reducedMotion) return;
     readFlightRect(instrumentMode === 'pomodoro' ? dialNode.current : watchDial.current, (rect) => {
-      if (rect && rect.h > 0) setGlide((last) => ({ turn: last.turn + 1, from: from - rect.y }));
+      if (!rect || rect.h <= 0) return;
+      setGlide((last) => ({ turn: last.turn + 1, from: from - rect.y }));
+      for (const copy of face) fadeCopy(copy, undefined, rect.y - from);
     });
   }, [instrumentMode, reducedMotion]);
   useEffect(() => {
@@ -376,7 +386,7 @@ export default function PomodoroScreen({
     transform: [{ translateY: glide.from * Math.max(0, Math.min(1, glide.turn - glided.get())) }],
   }), [glide]);
   const aroundHero = useAnimatedStyle(() => ({
-    opacity: interpolate(glide.turn - glided.get(), [0, 0.22, 1], [1, 0, 0], Extrapolation.CLAMP),
+    opacity: interpolate(glide.turn - glided.get(), [0.05, 0.45, 1], [1, 0, 0], Extrapolation.CLAMP),
   }), [glide]);
 
   useEffect(() => {
@@ -1041,7 +1051,7 @@ export default function PomodoroScreen({
   );
   // Dikkat dağıtmayan hızlı fikir yakalama
   const capture = (
-    <Animated.View style={aroundHero}>
+    <Animated.View testID="focus-capture" style={aroundHero}>
     <TactilePressable
       accessibilityRole="button"
       accessibilityLabel={t(
