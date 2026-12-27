@@ -1,4 +1,7 @@
-name: Deploy Butino Web Demo to GitHub Pages
+name: Build Butino Web Demo
+
+# Builds the open site and keeps it as an artifact. This repository is private, so its own GitHub Pages
+# is off: the files are published from a second, public repository. See docs/web-demo.md.
 
 on:
   push:
@@ -9,14 +12,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: web-demo-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    permissions:
-      contents: read
-      pages: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -66,33 +66,19 @@ jobs:
           npx expo export --platform web
           node scripts/harden-public-web.mjs dist/index.html
 
-      - name: Prepare GitHub Pages SPA fallback and .nojekyll
+      - name: Lay out the public site
         run: |
           node scripts/add-home-screen-icon.mjs dist
           node scripts/add-launch-shell.mjs dist
           # Last change to the page: the offline worker checks every file against this build.
           node scripts/prepare-public-offline.mjs github-pages dist
-          touch dist/.nojekyll
-          cp dist/index.html dist/404.html
+          node scripts/assemble-public-site.mjs dist public-site
 
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Keep the public site
+        uses: actions/upload-artifact@v4
         with:
-          path: dist
-
-  deploy:
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          name: butino-public-site
+          path: public-site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

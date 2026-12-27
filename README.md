@@ -1,10 +1,12 @@
 # Butino
 
-**Görevlerini düzenle, odaklan ve önemli tarihleri takip et.** Butino, telefon öncelikli ve açık kaynaklı bir odak uygulaması. Görev listesi, Pomodoro, kronometre ve geri sayımlar aynı yerde; temel özellikler hesap gerektirmez.
+**Görevlerini düzenle, odaklan ve önemli tarihleri takip et.** Butino, telefon öncelikli bir odak uygulaması. Görev listesi, Pomodoro, kronometre ve geri sayımlar aynı yerde; temel özellikler hesap gerektirmez.
 
 [**Türkçe**](README.md) · [**English**](README.en.md)
 
-[![CI](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/Lisans-MIT-blue)](LICENSE) [![GitHub Release](https://img.shields.io/github/v/release/mustafamirzasimsek/focusflow)](https://github.com/mustafamirzasimsek/focusflow/releases/latest)
+[![CI](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml)
+
+**Kapalı kaynak.** Bu depo gizlidir, tüm hakları saklıdır ([lisans](LICENSE)). Herkese açık demo ayrı bir depodan yayımlanır: [demo nasıl güncellenir](docs/web-demo.md).
 
 [**Web demosunu aç**](https://mustafamirzasimsek.github.io/focusflow/) · [**Butino 2.0 sürüm notları**](https://github.com/mustafamirzasimsek/focusflow/releases/tag/v2.0.0) · [Değişiklik geçmişi](CHANGELOG.md) · [Sorun bildir](https://github.com/mustafamirzasimsek/focusflow/issues)
 
@@ -44,7 +46,7 @@ Arayüz Türkçe ve İngilizce. Dil değişimi kendi yazdığın görev/notları
 
 **Web:** [Demoyu aç](https://mustafamirzasimsek.github.io/focusflow/). Temel özellikleri hesap açmadan kullan. Görevler ve odak kayıtları kullandığın tarayıcıda kalır; tarayıcı verilerini temizlemeden önce Ayarlar'dan yedek alabilir, sonra geri yükleyebilirsin. Butino’yu ana ekrana eklemek için iPhone’da **Safari → Paylaş → Ana Ekrana Ekle**, Android’de **Chrome → ⋮ → Yükle ve kısayol oluştur** yolunu kullan. Android’de Yükle görünmüyorsa Kısayol oluştur’u seç.
 
-**Kaynak kod / Expo Go:** Node.js 22 ve npm ile:
+**Kaynak kod / Expo Go:** Depoya erişimin varsa, Node.js 22 ve npm ile:
 
 ```sh
 git clone https://github.com/mustafamirzasimsek/focusflow.git
@@ -80,7 +82,7 @@ supabase/         Veritabanı şeması ve erişim kuralları
 tests/            Otomatik testler
 ```
 
-## Geliştirme ve katkı
+## Geliştirme
 
 ```sh
 npx tsc --noEmit
@@ -88,6 +90,6 @@ npx eslint . --max-warnings=0
 npm test
 ```
 
-Sonraki adımlar için [açık işlere](https://github.com/mustafamirzasimsek/focusflow/issues) bak. Hata veya öneri gönderirken cihazı, işletim sistemini ve tekrar üretme adımlarını eklemek yardımcı olur. Güvenlik bulgularında herkese açık Issue açmadan önce [güvenlik politikasına](SECURITY.md) bak.
+Sonraki adımlar için [açık işlere](https://github.com/mustafamirzasimsek/focusflow/issues) bak. Hata veya öneri gönderirken cihazı, işletim sistemini ve tekrar üretme adımlarını eklemek yardımcı olur. Güvenlik bulguları için [güvenlik politikasına](SECURITY.md) bak.
 
-[Katkı rehberi](CONTRIBUTING.md) · [MIT lisansı](LICENSE)
+[Geliştirme kuralları](CONTRIBUTING.md) · [Lisans: tüm hakları saklıdır](LICENSE)
