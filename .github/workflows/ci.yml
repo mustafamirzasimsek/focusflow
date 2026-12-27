@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ['main', 'claude/butino-gizli-depo-73i36u']
+    branches: ['main']
   pull_request:
     branches: ['main']
 
