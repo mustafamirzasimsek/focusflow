@@ -16,8 +16,8 @@ for f in (out/'js').glob('*.js'):
     f.write_text(s,encoding='utf-8')
 shutil.rmtree(out/'notifications',ignore_errors=True); (out/'metadata.json').unlink(missing_ok=True)
 h=(out/'index.html').read_text(encoding='utf-8')
-h=h.replace('lang="en"','lang="tr"').replace('<title>Butino</title>','''<title>Butino 2.2.0 deneme</title>
-    <meta name="claude:search" content="Butino 2.2.0 test build: a focus and task app. Try the open-air mode from the top of Settings, the task list, Pomodoro, stopwatch, countdowns and themes on a phone. Data stays in this browser.">
+h=h.replace('lang="en"','lang="tr"').replace('<title>Butino</title>','''<title>Butino 2.3.0 deneme</title>
+    <meta name="claude:search" content="Butino 2.3.0 test build: a focus and task app. Try the open-air mode and its dolphin calf Puf from the top of Settings, the task list, Pomodoro, stopwatch, countdowns and themes on a phone. Data stays in this browser.">
     <script>
       // Files are found from where this page was served; the app itself expects to start at "/".
       globalThis.__BUTINO_ROOT__ = new URL('.', document.baseURI).href;

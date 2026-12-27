@@ -108,10 +108,16 @@ jobs:
       fail-fast: false
       matrix:
         perf: ['open-air,,4,']
+        ref: ['${{ github.sha }}', 'main']
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: tools
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -123,7 +129,7 @@ jobs:
           EXPO_NO_DOTENV: '1'
           EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
         run: npx expo export --platform web
-      - run: SCENES=./aero-perf.mjs PERF='${{ matrix.perf }}' node scripts/visual/capture.mjs dist /tmp/perf || echo "RESULT perf failed"
+      - run: SCENES=./aero-perf.mjs PERF='${{ matrix.perf }}' node tools/scripts/visual/capture.mjs dist /tmp/perf "^(kapi|dalis|bitis)" || echo "RESULT perf failed"
         timeout-minutes: 14
 
   video:
