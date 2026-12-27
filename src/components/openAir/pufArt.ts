@@ -40,8 +40,8 @@ export const PUF_ART = {
     tail: { source: require('../../../assets/open-air/puf/sea-tail.webp') as ImageSourcePropType, box: [0.0694, 0.3, 0.3361, 0.2583] },
     fin: { source: require('../../../assets/open-air/puf/sea-fin.webp') as ImageSourcePropType, box: [0.2, 0.6055, 0.2694, 0.2194] },
     closed: { source: require('../../../assets/open-air/puf/sea-closed.webp') as ImageSourcePropType, box: [0.4833, 0.4416, 0.4444, 0.2333] },
-    dot1: { source: require('../../../assets/open-air/puf/sea-dot1.webp') as ImageSourcePropType, box: [0.5111, 0.2694, 0.3333, 0.2528] },
-    dot2: { source: require('../../../assets/open-air/puf/sea-dot2.webp') as ImageSourcePropType, box: [0.5472, 0.2666, 0.3278, 0.2556] },
-    dot3: { source: require('../../../assets/open-air/puf/sea-dot3.webp') as ImageSourcePropType, box: [0.7139, 0.2889, 0.1806, 0.2111] },
+    dot1: { source: require('../../../assets/open-air/puf/sea-dot1.webp') as ImageSourcePropType, box: [0.5472, 0.2833, 0.2972, 0.2111] },
+    dot2: { source: require('../../../assets/open-air/puf/sea-dot2.webp') as ImageSourcePropType, box: [0.5833, 0.275, 0.2667, 0.2083] },
+    dot3: { source: require('../../../assets/open-air/puf/sea-dot3.webp') as ImageSourcePropType, box: [0.7278, 0.2972, 0.1528, 0.1778] },
   },
 } as const;

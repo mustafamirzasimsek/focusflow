@@ -107,7 +107,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        perf: ['klasik,,4,']
+        perf: ['open-air,,4,']
     steps:
       - uses: actions/checkout@v4
         with:

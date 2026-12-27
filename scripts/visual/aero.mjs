@@ -48,8 +48,10 @@ export default async (scene) => {
     await scene(`puf-${key}-dalis`, look, async (a) => { await a.tap(F, { wait: 1800 }); await a.still(`puf-${key}-dalis0`); await a.tap('Sayacı başlat', { wait: 160 }); for (const [i, ms] of [[1, 60], [2, 240], [3, 240], [4, 300], [5, 500], [6, 1500]]) { await a.sleep(ms); await a.still(`puf-${key}-dalis${i}`); } });
     await scene(`puf-${key}-benek`, { ...look, path: '/pomodoro', timer: timer(25 * 60000 * 0.3) }, async (a) => { await a.tap(F, { wait: 2600 }); await a.still(); console.log('RESULT puf', key, await a.js(`JSON.stringify([...document.querySelectorAll('[data-testid^=puf-]')].map(e=>{const r=e.getBoundingClientRect();return [e.dataset.testid,Math.round(r.left),Math.round(r.top),Math.round(r.width)]}))`)); });
     await scene(`puf-${key}-ileri`, { ...look, extra: { ...look.extra, language: 'en' }, ready: 'List', size: [360, 740] }, async (a) => { await a.still(); await a.tapAt(150, 700); await a.sleep(1800); await a.still(`puf-${key}-ileri2`); });
-    await scene(`puf-${key}-pro`, look, async (a) => { await a.tap('Ayarlar', { wait: 1200 }); await a.tap('Geliştirici Araçları', { wait: 900 }); await a.tap('Butino Pro üyelik ekranını aç', { wait: 1800 }); await a.still(); });
   }
   await scene('puf-gun-sakin', { ...AIR, reduced: true, path: '/pomodoro' }, async (a) => { await a.tap(F, { wait: 1200 }); await a.tap('Sayacı başlat', { wait: 700 }); await a.still(); });
+  await scene('puf-kucuk-dalis', { ...AIR, size: [320, 568] }, async (a) => { await a.tap(F, { wait: 1300 }); await a.tap('Sayacı başlat', { wait: 380 }); await a.still('puf-kucuk-dalis1'); await a.sleep(2600); await a.still(); });
+  await scene('puf-yatay-dalis', { ...AIR, size: [844, 390] }, async (a) => { await a.tap(F, { wait: 1300 }); await a.tap('Sayacı başlat', { wait: 3000 }); await a.still(); });
+  await scene('puf-krono-dar', { ...AIR, size: [360, 640] }, async (a) => { await a.tap(F, { wait: 1300 }); await a.tap('Kronometre', { wait: 1200 }); await a.still(); });
   await scene('puf-klasik-maskot', { hour: 10 }, async (a) => { await a.still(); console.log('RESULT klasik puf', await a.js(`document.querySelectorAll('[data-testid^=puf-]').length`)); });
 };

@@ -205,3 +205,16 @@ test('A mascot that stays on screen all day never gets the endless loop of the w
     for (const use of uses) assert.match(use, /\b(pose=|still\b)/, `${file}: ${use}`);
   }
 });
+
+test('While it is settled beside a running focus it only blinks, whatever was planned', () => {
+  const { moments, advance, played } = fixture('puf', seeded(3));
+  moments.settle(true);
+  moments.wake();
+  advance(400_000);
+  assert.ok(played.length > 20);
+  assert.ok(played.every(({ kind }) => kind === 'blink'));
+  moments.settle(false);
+  const before = played.length;
+  advance(800_000);
+  assert.ok(played.slice(before).some(({ kind }) => kind === 'stir'));
+});

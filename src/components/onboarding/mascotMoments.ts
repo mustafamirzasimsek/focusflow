@@ -122,6 +122,8 @@ export function createMascotMoments(
 ) {
   let timer: Timer | undefined;
   let awake = false;
+  /** Odak sürerken yalnız göz kırpar: köşede oynayan bir kuyruk dikkati böler. */
+  let calm = false;
   /** Süren hareketin biteceği an. */
   let restAt = -Infinity;
 
@@ -134,7 +136,7 @@ export function createMascotMoments(
     timer = schedule(() => { timer = undefined; perform(kind); }, delay);
   };
   function perform(kind: MomentKind) {
-    const duration = play(kind);
+    const duration = play(calm ? 'blink' : kind);
     restAt = now() + duration;
     arm(idleMoment(random()), duration + nextMomentPause(random()));
   }
@@ -146,6 +148,7 @@ export function createMascotMoments(
       awake = true;
       arm('greet', Math.max(MOMENT_ARRIVAL_MS, restAt - now()));
     },
+    settle(on: boolean) { calm = on; },
     /** Ekran gizlendi: hiçbir şey kurulu kalmaz. Başlamış hareket kendi duruşunda biter. */
     sleep() {
       awake = false;

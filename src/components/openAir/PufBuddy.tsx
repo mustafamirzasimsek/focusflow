@@ -11,8 +11,9 @@ import { pufAt, pufNose, pufScene, pufSize, type PufStage } from './pufPlace';
 import type { WaterTone } from './waterLevel';
 
 const never = { reduceMotion: ReduceMotion.Never } as const;
-const DIVE_MS = 1350;
-const HOP_MS = 260;
+const DIVE_MS = 1300;
+const HOP_MS = 200;
+const SETTLE_MS = 420;
 const SURFACE_MS = 1150;
 
 /**
@@ -45,9 +46,9 @@ export const PufBuddy = React.memo(function PufBuddy({ dial, stage, tone, progre
   const { width } = useWindowDimensions();
   const { reducedMotion } = useMotionPreference();
   const turn = useAwake();
-  const { pose } = useMascotMoments('puf', live);
   const size = pufSize(dial, width);
   const { deep, mood } = pufScene(stage, tone, counts);
+  const { pose } = useMascotMoments('puf', live, deep);
   const still = reducedMotion || !live;
 
   const depth = useSharedValue(deep ? 1 : 0);
@@ -61,8 +62,9 @@ export const PufBuddy = React.memo(function PufBuddy({ dial, stage, tone, progre
     if (still) { depth.set(deep ? 1 : 0); return; }
     depth.set(deep
       ? withSequence(ReduceMotion.Never,
-        withTiming(-0.13, { duration: HOP_MS, easing: Easing.out(Easing.quad), ...never }),
-        withTiming(1, { duration: DIVE_MS, easing: Easing.bezier(0.45, 0.02, 0.2, 1), ...never }))
+        withTiming(-0.08, { duration: HOP_MS, easing: Easing.out(Easing.quad), ...never }),
+        withTiming(1.03, { duration: DIVE_MS, easing: Easing.bezier(0.3, 0.12, 0.2, 1), ...never }),
+        withTiming(1, { duration: SETTLE_MS, easing: Easing.inOut(Easing.sin), ...never }))
       : withTiming(0, { duration: SURFACE_MS, easing: Easing.bezier(0.3, 0, 0.2, 1), ...never }));
   }, [deep, depth, down, still]);
   const place = useAnimatedStyle(() => {
@@ -91,7 +93,7 @@ export const PufBuddy = React.memo(function PufBuddy({ dial, stage, tone, progre
       ))}
       <Animated.View style={[styles.free, home, place]}>
         <Animated.View style={still || turn === 0 ? null : DRIFT(size * 0.055, turn)}>
-          <Puf size={size} look={dark ? 'night' : 'day'} under={dark ? undefined : deep} mood={mood} pose={pose}
+          <Puf size={size} look={dark ? 'night' : 'day'} under={dark ? undefined : deep} mood={mood} pose={pose} depth={depth}
             dots={counts && tone === 'focus' && stage !== 'set' ? litDots(progress) : tone === 'done' ? 3 : dark && stage === 'set' ? 3 : 0} />
         </Animated.View>
       </Animated.View>
@@ -99,23 +101,28 @@ export const PufBuddy = React.memo(function PufBuddy({ dial, stage, tone, progre
   );
 });
 
-const LEAP_MS = 1500;
+const LEAP_MS = 1050;
 /**
  * Bitiş anı: gökkuşağı açılırken Puf ufkun ardından sıçrar, soldaki bulutun üstüne konar. Üç beneği de yanar.
  */
-export const PufLeap = React.memo(function PufLeap({ dark, base, radius, dawn }: {
+export const PufLeap = React.memo(function PufLeap({ dark, base, radius, dawn, land }: {
   dark: boolean;
   /** Bulutların tabanı ve gökkuşağının yarıçapı. */
   base: number;
   radius: number;
   dawn: SharedValue<number>;
+  /** Buluta konduğu an: Puf ezilir, bulut da onunla çöker. */
+  land: SharedValue<number>;
 }) {
   const { reducedMotion } = useMotionPreference();
   const leap = useSharedValue(reducedMotion ? 1 : 0);
   useAnimatedReaction(() => dawn.get() > 0, (open, before) => {
     if (!open || open === before) return;
-    leap.set(reducedMotion ? 1 : withDelay(260, withTiming(1, { duration: LEAP_MS, easing: Easing.bezier(0.3, 0.1, 0.35, 1), ...never })));
-  }, [dawn, leap, reducedMotion]);
+    leap.set(reducedMotion ? 1 : withDelay(260, withTiming(1, { duration: LEAP_MS, easing: Easing.bezier(0.25, 0.3, 0.75, 0.8), ...never })));
+    if (!reducedMotion) land.set(withDelay(260 + LEAP_MS, withSequence(ReduceMotion.Never,
+      withTiming(1, { duration: 110, easing: Easing.out(Easing.quad), ...never }),
+      withTiming(0, { duration: 380, easing: Easing.bezier(0.3, 0, 0.3, 1), ...never }))));
+  }, [dawn, land, leap, reducedMotion]);
   const size = Math.round(Math.min(92, radius * 0.5));
   const style = useAnimatedStyle(() => {
     const u = leap.get();
@@ -123,11 +130,13 @@ export const PufLeap = React.memo(function PufLeap({ dark, base, radius, dawn }:
     const height = 1.42 * Math.sin(Math.PI * 0.76 * u) / Math.sin(Math.PI * 0.5);
     const rest = 1.42 * Math.sin(Math.PI * 0.76);
     return {
-      opacity: u > 0 ? 1 : 0,
-      transform: [{ translateX: -radius * (1.02 - 0.3 * u) }, { translateY: base + size * 0.52 - (base * 0.27 + size * 0.52) * height / rest },
-        { rotate: `${-46 * Math.cos(Math.PI * 0.76 * Math.min(1, u * 1.1)) * (1 - u) ** 0.6}deg` }],
+      // Bulutun arkasından belirir: ufuk çizgisi onu kesmez.
+      opacity: Math.max(0, Math.min(1, (u - 0.08) / 0.12)),
+      transform: [{ translateX: -radius * (0.95 - 0.15 * u) }, { translateY: base + size * 0.52 - (base * 0.27 + size * 0.52) * height / rest + 6 * land.get() },
+        { rotate: `${-46 * Math.cos(Math.PI * 0.76 * Math.min(1, u * 1.1)) * (1 - u) ** 0.6}deg` },
+        { scaleY: 1 - 0.07 * land.get() }, { scaleX: 1 + 0.04 * land.get() }],
     };
-  }, [base, leap, radius, size]);
+  }, [base, land, leap, radius, size]);
   return (
     <Animated.View style={[styles.free, { left: '50%', top: -size / 2, marginLeft: -size / 2 }, style]}>
       <Puf size={size} look={dark ? 'night' : 'day'} mood="happy" dots={3} />

@@ -10,6 +10,7 @@ import type { OnboardingSceneId } from '@/components/onboarding/onboardingData';
 import type { MascotPose } from '@/components/onboarding/useMascotMoments';
 import { MOTION_CURVES, useMotionPreference } from '@/theme/motion';
 import { PUF_ART, PUF_JOINTS, type PufPart } from './pufArt';
+import { pufStroke } from './pufPlace';
 
 export type PufLook = 'day' | 'night' | 'sea';
 export type PufMood = 'open' | 'focus' | 'asleep' | 'happy' | 'curious';
@@ -51,11 +52,11 @@ const Body = React.memo(function Body({ size, look, mood, dots, alive, tail, fin
     <>
       <Animated.View style={[StyleSheet.absoluteFill, joint(PUF_JOINTS.tail), tail]}><Part part={art.tail} size={size} /></Animated.View>
       <Part part={art.body} size={size} />
-      {mood === 'focus' && 'focus' in art ? <Part part={art.focus} size={size} /> : null}
-      {mood === 'curious' && 'curious' in art ? <Part part={art.curious} size={size} /> : null}
       {([art.dot1, art.dot2, art.dot3] as const).map((dot, index) => alive || dots > index ? (
         <Animated.View key={index} style={[StyleSheet.absoluteFill, { opacity: dots > index ? 1 : 0 }, DOT_FADE]}><Part part={dot} size={size} /></Animated.View>
       ) : null)}
+      {mood === 'focus' && 'focus' in art ? <Part part={art.focus} size={size} /> : null}
+      {mood === 'curious' && 'curious' in art ? <Part part={art.curious} size={size} /> : null}
       {alive || mood === 'asleep' ? <Animated.View style={[StyleSheet.absoluteFill, mood === 'asleep' ? styles.shown : closed]}><Part part={art.closed} size={size} /></Animated.View> : null}
       {'happy' in art && (alive || mood === 'happy') ? <Animated.View style={[StyleSheet.absoluteFill, mood === 'happy' ? styles.shown : smile]}><Part part={art.happy} size={size} /></Animated.View> : null}
       <Animated.View style={[StyleSheet.absoluteFill, joint(PUF_JOINTS.fin), fin]}><Part part={art.fin} size={size} /></Animated.View>
@@ -67,7 +68,7 @@ const Body = React.memo(function Body({ size, look, mood, dots, alive, tail, fin
  * Puf — Açık Hava'nın yunus yavrusu. Başka hiçbir temada yoktur. Gökte yüzer, odakta dalar, molada uyur.
  * `pose` verilirse sürekli oynamaz, yalnız kısa hareketlerini yapar; selam verirken gülümser.
  */
-export const Puf = React.memo(function Puf({ size, look, scene = 'welcome', mood: asked, dots, under, still = false, celebrating = false, proCrown = false, pose }: {
+export const Puf = React.memo(function Puf({ size, look, scene = 'welcome', mood: asked, dots, under, still = false, celebrating = false, proCrown = false, pose, depth }: {
   size: number;
   look: PufLook;
   scene?: OnboardingSceneId;
@@ -81,6 +82,8 @@ export const Puf = React.memo(function Puf({ size, look, scene = 'welcome', mood
   celebrating?: boolean;
   proCrown?: boolean;
   pose?: MascotPose;
+  /** Dalış yolundaki yeri: yoldayken kuyruğunu vurarak gider. */
+  depth?: SharedValue<number>;
 }) {
   const { reducedMotion } = useMotionPreference();
   const mood = asked ?? moodOf(scene, celebrating);
@@ -110,19 +113,19 @@ export const Puf = React.memo(function Puf({ size, look, scene = 'welcome', mood
     const p = enabled ? phase.get() : 0;
     const u = gestureProgress(p, FROM, TO);
     const lift = strength ? strength.get() * gestureLift(u) : Math.sin(Math.PI * 2 * p);
-    const roll = strength ? -7 * lift : 1.6 * Math.sin(Math.PI * 4 * p);
-    return { transform: [{ translateY: -0.035 * size * lift * calm }, { rotate: `${lean + roll * calm}deg` }, { scale: pulse.get() }] };
+    const roll = strength ? -10 * lift : 1.6 * Math.sin(Math.PI * 4 * p);
+    return { transform: [{ translateY: (strength ? -0.055 : -0.035) * size * lift * calm }, { rotate: `${lean + roll * calm}deg` }, { scale: pulse.get() }] };
   }, [calm, enabled, lean, phase, pulse, size, strength]);
   const tail = useAnimatedStyle(() => {
     const p = enabled ? phase.get() : 0;
     const beat = strength ? strength.get() * tailBeat(gestureProgress(p, FROM, TO)) : 0.8 * Math.sin(Math.PI * 6 * p);
-    return { transform: [{ rotate: `${TAIL_SWING * beat * calm}deg` }] };
-  }, [calm, enabled, phase, strength]);
+    return { transform: [{ rotate: `${TAIL_SWING * beat * calm + (depth ? pufStroke(depth.get()).tail : 0)}deg` }] };
+  }, [calm, depth, enabled, phase, strength]);
   const fin = useAnimatedStyle(() => {
     const p = enabled ? phase.get() : 0;
     const wave = strength ? strength.get() * gestureLift(gestureProgress(p, FROM, TO)) : 0.55 * Math.sin(Math.PI * 4 * p);
-    return { transform: [{ rotate: `${FIN_SWING * wave * calm}deg` }] };
-  }, [calm, enabled, phase, strength]);
+    return { transform: [{ rotate: `${FIN_SWING * wave * calm + (depth ? pufStroke(depth.get()).fin : 0)}deg` }] };
+  }, [calm, depth, enabled, phase, strength]);
 
   // Göz kapağı turun çoğunda kıpırdamaz; değer yalnız değişince yazılır.
   const lid = useSharedValue(0);

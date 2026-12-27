@@ -1018,7 +1018,7 @@ export function SettingsModal({
                         { color: palette.inkSubtle, fontFamily: FONTS.numeric },
                       ]}
                     >
-                      v{Constants.expoConfig?.version ?? '2.2.0'}
+                      v{Constants.expoConfig?.version ?? '2.3.0'}
                     </Text>
                   </View>
                   <Pressable

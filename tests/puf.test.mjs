@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { companionFor, companionName, MASCOT_OPTIONS, parseMascotId, PUF } from '../src/components/onboarding/mascotChoices.ts';
 import { greetSmile, litDots, tailBeat } from '../src/components/onboarding/mascotMoments.ts';
-import { pufAt, pufNose, pufScene, pufSize, PUF_X } from '../src/components/openAir/pufPlace.ts';
+import { pufAt, pufNose, pufScene, pufSize, pufStroke, PUF_X } from '../src/components/openAir/pufPlace.ts';
 
 const near = (a, b, slack = 1e-9) => assert.ok(Math.abs(a - b) <= slack, `${a} is not ${b}`);
 
@@ -48,7 +48,7 @@ test('Puf dives only for a running focus and keeps out of the numbers', () => {
   // The world stays in the sky while the stopwatch runs, and so does Puf.
   assert.deepEqual(pufScene('running', 'focus', false), { deep: false, mood: 'open' });
   const dial = 220;
-  for (let depth = -0.13; depth <= 1.001; depth += 0.01) {
+  for (let depth = -0.08; depth <= 1.031; depth += 0.01) {
     const { x, y } = pufAt(depth, dial);
     const half = pufSize(dial, 390) * 0.43;
     // Its body never reaches the glass, whose radius is 72.5 % of the dial's.
@@ -59,7 +59,11 @@ test('Puf dives only for a running focus and keeps out of the numbers', () => {
   near(pufNose(0, true), 0);
   near(pufNose(1, true), 0, 1e-9);
   near(pufNose(1, false), 0, 1e-9);
-  assert.ok(pufNose(0.5, true) > 50 && pufNose(0.5, false) < -50 && pufNose(-0.13, true) < 0);
+  // The nose is well down before the water reaches it, up on the hop, and still when it has settled.
+  assert.ok(pufNose(0.2, true) > 55 && pufNose(0.5, false) < -50 && pufNose(-0.08, true) < 0);
+  near(pufNose(1.03, true), 0);
+  for (const depth of [-0.08, 0, 1, 1.03]) { near(pufStroke(depth).tail, 0); near(pufStroke(depth).fin, 0); }
+  assert.ok(pufStroke(0.5).tail < -15 && pufStroke(0.5).fin > 13);
 });
 
 test('Puf fits beside the dial on every width and steps aside when there is no room', () => {

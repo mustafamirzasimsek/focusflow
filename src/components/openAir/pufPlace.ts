@@ -41,6 +41,15 @@ export function pufAt(depth: number, dial: number) {
 /** Burnunun gittiği yön, derece: dalarken aşağı, çıkarken yukarı bakar; iki uçta düzdür. */
 export function pufNose(depth: number, down: boolean): number {
   'worklet';
-  const steep = Math.sin(Math.PI * Math.max(-0.5, Math.min(1, depth)));
-  return down ? 62 * steep : -58 * Math.max(0, steep);
+  if (!down) return -58 * Math.max(0, Math.sin(Math.PI * Math.min(1, depth)));
+  // Su yetişmeden burnunu aşağı çevirir: dalan odur, suyun altında kalmaz.
+  return 62 * (depth < 0 ? Math.sin(Math.PI * Math.max(-0.5, depth)) : Math.sin(Math.PI * Math.min(1, depth) ** 0.55));
+}
+
+/** Yoldayken kuyruk vurur, yüzgeç açılır; iki uçta ikisi de sıfırdır. Derece olarak. */
+export function pufStroke(depth: number): { tail: number; fin: number } {
+  'worklet';
+  const d = Math.max(0, Math.min(1, depth));
+  const way = Math.sin(Math.PI * d);
+  return { tail: 16 * Math.sin(Math.PI * 7 * d) * way, fin: 14 * way };
 }

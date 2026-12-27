@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import Animated, { interpolate, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { interpolate, type SharedValue, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { lightLayer } from '@/theme/material';
 import { ART } from '@/theme/openAir/art';
 import { PufLeap } from './PufBuddy';
@@ -54,7 +54,8 @@ export const CompletionSky = React.memo(function CompletionSky({ dark, sun, base
   const radius = base - 9;
   const glow = useAnimatedStyle(() => ({ opacity: dawn.get(), transform: [{ scale: 0.72 + 0.28 * dawn.get() }] }));
   const bow = useAnimatedStyle(() => ({ opacity: interpolate(dawn.get(), [0, 0.2, 1], [0, 0, 1]), transform: [{ scale: 0.93 + 0.07 * dawn.get() }] }));
-  const west = useAnimatedStyle(() => ({ opacity: Math.min(1, dawn.get() * 1.6), transform: [{ translateX: (dawn.get() - 1) * 30 }] }));
+  const land = useSharedValue(0);
+  const west = useAnimatedStyle(() => ({ opacity: Math.min(1, dawn.get() * 1.6), transform: [{ translateX: (dawn.get() - 1) * 30 }, { translateY: 4 * land.get() }] }));
   const east = useAnimatedStyle(() => ({ opacity: Math.min(1, dawn.get() * 1.6), transform: [{ translateX: (1 - dawn.get()) * 30 }] }));
   const cloud = { top: base - CLOUD.height + 6, width: CLOUD.width, height: CLOUD.height };
   return (
@@ -66,8 +67,8 @@ export const CompletionSky = React.memo(function CompletionSky({ dark, sun, base
           lightLayer(bowLayer(BOW[key], dark ? 0.62 : 0.86)), bow]} />
         <View style={[styles.ground, lightLayer(GROUND[key])]} />
       </View>
-      <PufLeap dark={dark} base={base} radius={radius} dawn={dawn} />
-      <Animated.View style={[styles.cloud, cloud, { marginLeft: -radius - CLOUD.width * 0.42 }, west]}>
+      <PufLeap dark={dark} base={base} radius={radius} dawn={dawn} land={land} />
+      <Animated.View style={[styles.cloud, cloud, { marginLeft: -radius - CLOUD.width * 0.34 }, west]}>
         <Image source={ART.cloudB} resizeMode="stretch" style={[StyleSheet.absoluteFill, CLOUD, dark && styles.moonlit]} />
       </Animated.View>
       <Animated.View style={[styles.cloud, cloud, { marginLeft: radius - CLOUD.width * 0.58 }, east]}>
