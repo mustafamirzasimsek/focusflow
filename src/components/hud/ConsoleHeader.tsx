@@ -21,10 +21,10 @@ import {
   ThemeConsoleIcon,
 } from '@/components/icons/RetroIcons';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
-import { MASCOT_OPTIONS } from '@/components/onboarding/mascotChoices';
+import { companionName } from '@/components/onboarding/mascotChoices';
 import { finishedATask, MOMENT_PRAISE_MS } from '@/components/onboarding/mascotMoments';
 import { useMascotMoments } from '@/components/onboarding/useMascotMoments';
-import { useMascot } from '@/context/MascotContext';
+import { useCompanion, useMascot } from '@/context/MascotContext';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { RollingText } from '@/components/ui/RollingText';
 import { useAppData } from '@/context/AppDataContext';
@@ -32,7 +32,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
-import { bubbleLook } from '@/theme/openAir/Bubbles';
+import { bubbleFront, bubbleLook } from '@/theme/openAir/Bubbles';
 import { isOpenAir } from '@/types/todo';
 import { airRadius, FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { getGreetingTr, type MemoryStats } from '@/utils/todoHelpers';
@@ -141,9 +141,9 @@ export function ConsoleHeader({
   const mascotAnchor = useTourAnchor('mascot');
   const headerAnchor = useTourAnchor('list-header');
   const { lang, t } = useI18n();
-  const { mascot, openMascotPicker } = useMascot();
-  const mascotId = mascot ?? 'buti';
-  const mascotName = MASCOT_OPTIONS.find(option => option.id === mascotId)?.name[lang] ?? 'Buti';
+  const { openMascotPicker } = useMascot();
+  const mascotId = useCompanion();
+  const mascotName = companionName(mascotId, lang);
   const { pose: mascotPose, nudge: nudgeMascot } = useMascotMoments(mascotId, isActive);
   const { completedCount, totalCount } = stats;
   const counted = useRef({ completedCount, totalCount });
@@ -290,20 +290,21 @@ export function ConsoleHeader({
                 ref={mascotAnchor}
                 testID={`list-mascot-${mascotId}-${settings.themeMode}`}
                 accessibilityRole="button"
-                accessibilityLabel={t(`Maskotu değiştir: ${mascotName}`, `Change mascot: ${mascotName}`)}
+                accessibilityLabel={air ? t('Puf’a selam ver', 'Say hi to Puf') : t(`Maskotu değiştir: ${mascotName}`, `Change mascot: ${mascotName}`)}
                 onPressIn={() => { nudgeMascot(); }}
-                onPress={openMascotPicker}
+                onPress={air ? () => { nudgeMascot(); } : openMascotPicker}
                 style={({ pressed }) => [
                   styles.mascotSlot,
                   air ? [styles.bubbleSlot, pressed && styles.bubblePressed] : { backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
                     borderColor: palette.borderSubtle },
                 ]}
               >
-                <MascotHop done={stats.completedCount} all={allCompleted} still={!isActive || reducedMotion}>
-                  <MascotAvatar id={mascotId} size={40} pose={mascotPose} />
-                </MascotHop>
-                {/* Açık Hava'da maskot bir sabun baloncuğunun içindedir. */}
+                {/* Açık Hava'da Puf bir sabun baloncuğunun içindedir. */}
                 {air && <View pointerEvents="none" aria-hidden style={[styles.bubble, bubbleLook(BUBBLE)]} />}
+                <MascotHop done={stats.completedCount} all={allCompleted} still={!isActive || reducedMotion}>
+                  <MascotAvatar id={mascotId} size={air ? 52 : 40} pose={mascotPose} />
+                </MascotHop>
+                {air && <View pointerEvents="none" aria-hidden style={[styles.bubble, bubbleFront(BUBBLE)]} />}
               </Pressable>
               {/* Dar sütunda ad düğmelerin altına girmez; maskot yeter. */}
               {narrow && width < 740 ? null : <View style={styles.brandTextWrap}>

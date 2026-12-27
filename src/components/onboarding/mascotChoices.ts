@@ -6,6 +6,20 @@ export const MASCOT_OPTIONS = [
 ] as const;
 
 export type MascotId = typeof MASCOT_OPTIONS[number]['id'];
+
+/** Açık Hava'nın kendi yol arkadaşı. Seçilmez ve saklanmaz: o dünyaya girince gelir, çıkınca seçilen maskot yerindedir. */
+export const PUF = { id: 'puf', name: { tr: 'Puf', en: 'Puf' } } as const;
+export type CompanionId = MascotId | typeof PUF.id;
+
+/** Ekranda eşlik eden maskot: Açık Hava'da Puf, öbür temalarda kişinin seçtiği. */
+export function companionFor(mascot: MascotId | null, openAir: boolean): CompanionId {
+  return openAir ? PUF.id : mascot ?? 'buti';
+}
+
+export function companionName(id: CompanionId, language: 'tr' | 'en'): string {
+  return (id === PUF.id ? PUF : MASCOT_OPTIONS.find(option => option.id === id) ?? MASCOT_OPTIONS[0]).name[language];
+}
+
 export const MASCOT_STORAGE_KEY = '@butino/mascot_v1';
 
 export function parseMascotId(value: unknown): MascotId | null {

@@ -20,6 +20,16 @@ export function bubbleLook(size: number): ViewStyle {
   };
 }
 
+/** Puf'un önünden geçen cam: yalnız kenar ışığı ve küçük bir parıltı. Asıl baloncuk arkasındadır, yüzü sisin altında kalmaz. */
+export function bubbleFront(size: number): ViewStyle {
+  return {
+    width: size, height: size, borderRadius: size / 2,
+    boxShadow: 'inset 0px 0px 0px 1px rgba(255, 255, 255, 0.55)',
+    ...lightLayer('radial-gradient(circle at 23% 20%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.86) 4%, rgba(255, 255, 255, 0) 10%), '
+      + 'radial-gradient(circle at 76% 84%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 13%)'),
+  };
+}
+
 interface Seed { x: number; size: number; wait: number; ms: number; sway: number }
 
 /** Dalınca ve moda girince bir kez yükselen baloncuklar. Yerleri hep aynıdır; rastgele değil, bestelenmiş bir andır. */

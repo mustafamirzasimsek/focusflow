@@ -8,7 +8,7 @@ import {
   MOMENT_PAUSE_MIN_MS, MOMENT_PRAISE_MS, nextMomentPause,
 } from '../src/components/onboarding/mascotMoments.ts';
 
-const IDS = ['buti', 'luma', 'miso', 'orbit'];
+const IDS = ['buti', 'luma', 'miso', 'orbit', 'puf'];
 
 /** Repeatable numbers in [0, 1). */
 function seeded(seed) {
@@ -204,4 +204,17 @@ test('A mascot that stays on screen all day never gets the endless loop of the w
     assert.ok(uses.length > 0, file);
     for (const use of uses) assert.match(use, /\b(pose=|still\b)/, `${file}: ${use}`);
   }
+});
+
+test('While it is settled beside a running focus it only blinks, whatever was planned', () => {
+  const { moments, advance, played } = fixture('puf', seeded(3));
+  moments.settle(true);
+  moments.wake();
+  advance(400_000);
+  assert.ok(played.length > 20);
+  assert.ok(played.every(({ kind }) => kind === 'blink'));
+  moments.settle(false);
+  const before = played.length;
+  advance(800_000);
+  assert.ok(played.slice(before).some(({ kind }) => kind === 'stir'));
 });

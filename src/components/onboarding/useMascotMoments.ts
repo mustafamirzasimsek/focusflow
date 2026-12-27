@@ -5,7 +5,7 @@ import { useAppData } from '@/context/AppDataContext';
 import { useMascot } from '@/context/MascotContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useMotionPreference } from '@/theme/motion';
-import type { MascotId } from './mascotChoices';
+import type { CompanionId } from './mascotChoices';
 import { createMascotMoments, mascotMoment, MOMENT_STRENGTH } from './mascotMoments';
 
 /** Kısa hareketin turdaki yeri ve gücü. Hareketler arasında ikisi de değişmez, yani hiçbir kare çizilmez. */
@@ -19,7 +19,7 @@ export interface MascotPose {
  * kendiliğinden kısa bir hareket yapar; arada yalnız sıradaki hareketin sayacı durur. Ekran görünmüyorsa,
  * üstü bir pencereyle örtülüyse ya da hareket azaltılmışsa o sayaç da kurulmaz.
  */
-export function useMascotMoments(id: MascotId, active: boolean) {
+export function useMascotMoments(id: CompanionId, active: boolean, calm = false) {
   const { reducedMotion } = useMotionPreference();
   const { settingsOpen } = useAppData();
   const { editingMascot } = useMascot();
@@ -38,6 +38,7 @@ export function useMascotMoments(id: MascotId, active: boolean) {
     return durationMs;
   }), [id, phase, strength]);
 
+  useEffect(() => { moments.settle(calm); }, [calm, moments]);
   useEffect(() => {
     if (!seen) return;
     const follow = (state: string | null | undefined) => {

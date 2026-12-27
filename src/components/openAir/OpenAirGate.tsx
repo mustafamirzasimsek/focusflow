@@ -1,18 +1,18 @@
 import React, { useEffect } from 'react';
 import { Image, type ImageSourcePropType, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
-import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { useI18n } from '@/i18n/useI18n';
 import { lightLayer, materialFor } from '@/theme/material';
 import { useMotionPreference } from '@/theme/motion';
 import { announceArrival } from '@/theme/openAir/awake';
 import { preloadOpenAir } from '@/theme/openAir/airWeb';
-import { bubbleLook } from '@/theme/openAir/Bubbles';
+import { bubbleFront, bubbleLook } from '@/theme/openAir/Bubbles';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { MIN_TOUCH_TARGET, PALETTES, RADIUS } from '@/theme/tokens';
 import { isOpenAir, normalizeHomeTheme } from '@/types/todo';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
 import { AirGlyph } from './AirGlyph';
+import { Puf } from './Puf';
 
 const VIEW = {
   day: require('../../../assets/open-air/gate-day.webp') as ImageSourcePropType,
@@ -73,8 +73,9 @@ export function OpenAirGate({ ready, onEnter }: {
   );
   const bubble = (
     <Animated.View aria-hidden pointerEvents="none" style={[styles.bubble, reducedMotion ? null : FLOAT]}>
-      <View style={styles.rider}><MascotAvatar size={68} still /></View>
       <View style={[StyleSheet.absoluteFill, bubbleLook(BUBBLE)]} />
+      <View style={styles.rider}><Puf size={96} look={time} still /></View>
+      <View style={[StyleSheet.absoluteFill, bubbleFront(BUBBLE)]} />
       <View style={[styles.small, bubbleLook(17), { left: -13, bottom: 6 }]} />
       <View style={[styles.small, bubbleLook(10), { right: -4, top: 2 }]} />
     </Animated.View>

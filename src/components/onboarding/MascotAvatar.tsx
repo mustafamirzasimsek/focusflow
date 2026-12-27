@@ -7,9 +7,10 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { PALETTES } from '@/theme/tokens';
 import type { ThemeMode } from '@/types/todo';
 import { ButiMascot } from './ButiMascot';
-import type { MascotId } from './mascotChoices';
+import { Puf } from '@/components/openAir/Puf';
+import type { CompanionId, MascotId } from './mascotChoices';
 import type { OnboardingSceneId } from './onboardingData';
-import { useMascot } from '@/context/MascotContext';
+import { useCompanion } from '@/context/MascotContext';
 import { useMascotSignature } from './mascotMotion';
 import type { MascotPose } from './useMascotMoments';
 
@@ -94,16 +95,17 @@ function NewAvatar({ id, size, still, celebrating, mode, scene, proCrown, pose }
 }
 
 export const MascotAvatar = memo(function MascotAvatar({ id: override, size = 64, still = false, celebrating = false, scene = 'welcome', proCrown = false, pose }: {
-  id?: MascotId; size?: number; still?: boolean; celebrating?: boolean; scene?: OnboardingSceneId; proCrown?: boolean;
+  id?: CompanionId; size?: number; still?: boolean; celebrating?: boolean; scene?: OnboardingSceneId; proCrown?: boolean;
   /** Bütün gün ekranda duran maskot: sürekli oynamaz, `useMascotMoments` ile kısa hareketler yapar. */
   pose?: MascotPose;
 }) {
-  const { mascot } = useMascot();
-  const id = override ?? mascot ?? 'buti';
+  const companion = useCompanion();
+  const id = override ?? companion;
   const { palette } = useAppTheme();
   const mode = palette.mode;
   return <View testID={`butino-mascot-${id}-${mode}`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={{ width: size, height: size }}>
-    {id === 'buti' ? <ButiMascot scene={scene} size={size} still={still} celebrating={celebrating} proCrown={proCrown} pose={pose}
+    {id === 'puf' ? <Puf size={size} look={palette.isDark ? 'night' : 'day'} scene={scene} still={still} celebrating={celebrating} proCrown={proCrown} pose={pose} />
+      : id === 'buti' ? <ButiMascot scene={scene} size={size} still={still} celebrating={celebrating} proCrown={proCrown} pose={pose}
       accessory={!proCrown && mode !== 'klasik' && mode !== 'rose' ? <G transform="translate(86 33) rotate(9)"><ThemeDetail mode={mode}/></G> : undefined} />
       : <NewAvatar id={id} size={size} still={still} celebrating={celebrating} mode={mode} scene={scene} proCrown={proCrown} pose={pose} />}
   </View>;
