@@ -56,7 +56,7 @@ export const THEME_STAGE_CSS = `
   html[data-theme-look="scan"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 8, 1); translate: 0 calc(100vh * var(--stage-p) - 29px); }
   html[data-theme-look="bloom"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 2.2, .95); scale: calc(var(--stage-scale) * var(--stage-p)); }
   html[data-theme-look="bubble"]::view-transition-new(${BEAM}) { scale: max(var(--stage-swell, 0), calc(var(--stage-film) * var(--stage-p))); }
-  /* Kurulum ana işi meşgul ederken de yürür: yalnız `transform` oynar, onu ekran kartı taşır. */
+  /* Kurulum ana işi meşgul ederken de yürür: yalnız dönüşüm oynar, onu ekran kartı taşır. */
   html[data-theme-stage="hold"][data-theme-look="bubble"]::view-transition-new(${BEAM}) { scale: none; animation: butino-swell ${SWELL.lapse}ms cubic-bezier(.33,1,.68,1) both; }
   html[data-theme-look="pop"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 9, 1); scale: calc(var(--stage-film) * (1 - var(--stage-p))); }
 `;
