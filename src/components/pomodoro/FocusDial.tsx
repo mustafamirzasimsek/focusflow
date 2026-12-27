@@ -19,6 +19,7 @@ import { withAlpha } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { BeadRing, BEADS, BeadTrail, LitBead } from '@/components/openAir/Beads';
 import { toneOf, waterLevel } from '@/components/openAir/waterLevel';
+import { PufBuddy } from '@/components/openAir/PufBuddy';
 import { WaterGlobe } from '@/components/openAir/WaterGlobe';
 import { isOpenAir, isUltraTheme } from '@/types/todo';
 import { heldWaveMs, repainted, sliceLight } from '@/utils/dialLight';
@@ -324,6 +325,7 @@ export const FocusDial = React.memo(function FocusDial({
         <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, orbit]}>
           <BeadTrail size={size} />
         </Animated.View>
+        <PufBuddy dial={size} stage={stage} tone={tone} progress={progressRatio} dark={isDark} live={live} counts={!fills} />
       </View>
     );
   }

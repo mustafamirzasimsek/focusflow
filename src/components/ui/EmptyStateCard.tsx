@@ -1,4 +1,4 @@
-import { useMascot, useMascotName, withMascotName } from '@/context/MascotContext';
+import { useCompanion, useMascotName, withMascotName } from '@/context/MascotContext';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
@@ -93,7 +93,7 @@ export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel
   const material = useMaterial();
   const { lang } = useI18n();
   const mascotName = useMascotName();
-  const mascotId = useMascot().mascot ?? 'buti';
+  const mascotId = useCompanion();
   const { pose } = useMascotMoments(mascotId, isActive);
   const air = isOpenAir(palette.mode);
   const content = VARIANT_CONTENT[lang][variant];
@@ -123,7 +123,7 @@ export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel
             },
           ]}
         >
-          <MascotAvatar id={mascotId} scene={content.scene} size={86} pose={pose} />
+          <MascotAvatar id={mascotId} scene={content.scene} size={air ? 118 : 86} pose={pose} />
           {air && <View pointerEvents="none" aria-hidden style={[styles.airBubble, bubbleLook(BUBBLE)]} />}
         </View>
 

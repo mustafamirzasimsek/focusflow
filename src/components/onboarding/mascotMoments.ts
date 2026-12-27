@@ -1,9 +1,9 @@
-import type { MascotId } from './mascotChoices.ts';
+import type { CompanionId } from './mascotChoices.ts';
 
 /** Sürekli yaşayan büyük maskotun bir turu (ms). Küçük maskotun kısa hareketi bu turun bir parçasıdır. */
-export const MASCOT_LOOP_MS: Record<MascotId, number> = { buti: 3800, luma: 4450, miso: 4850, orbit: 5350 };
+export const MASCOT_LOOP_MS: Record<CompanionId, number> = { buti: 3800, luma: 4450, miso: 4850, orbit: 5350, puf: 5200 };
 /** Göz kırpmanın turdaki yeri. */
-export const MASCOT_BLINK_AT: Record<MascotId, number> = { buti: 0.68, luma: 0.56, miso: 0.76, orbit: 0.43 };
+export const MASCOT_BLINK_AT: Record<CompanionId, number> = { buti: 0.68, luma: 0.56, miso: 0.76, orbit: 0.43, puf: 0.62 };
 /** Luma'nın kulak seğirmesi ve Miso'nun sıçrayışı; ikisi de bittiği yerde tam sıfırdır. */
 export const LUMA_TWITCH = { at: [0, 0.20, 0.26, 0.31, 0.36, 1], turn: [0, 0, -7, 4, 0, 0] };
 export const MISO_HOP = { at: [0, 0.52, 0.61, 0.72, 1], rise: [0, 0, -4, 0, 0] };
@@ -12,8 +12,8 @@ export const MISO_HOP = { at: [0, 0.52, 0.61, 0.72, 1], rise: [0, 0, -4, 0, 0] }
  * Turun, kendi imza hareketini ve göz kırpmasını taşıyan kısa parçası. Aynı hızda oynar:
  * göz kırpma, seğirme ve sıçrama büyük maskottakiyle aynı sürededir.
  */
-export const MASCOT_GESTURE: Record<MascotId, readonly [number, number]> = {
-  buti: [0.42, 0.84], luma: [0.19, 0.60], miso: [0.50, 0.80], orbit: [0.27, 0.59],
+export const MASCOT_GESTURE: Record<CompanionId, readonly [number, number]> = {
+  buti: [0.42, 0.84], luma: [0.19, 0.60], miso: [0.50, 0.80], orbit: [0.27, 0.59], puf: [0.30, 0.67],
 };
 
 /** Hareketin neresindeyiz: 0 başlamadı, 1 bitti. */
@@ -55,7 +55,7 @@ export type MomentKind = 'greet' | 'stir' | 'blink';
 export const MOMENT_STRENGTH: Record<MomentKind, number> = { greet: 1, stir: 0.6, blink: 0 };
 
 /** Bir hareketin turdaki başı, sonu ve süresi. */
-export function mascotMoment(id: MascotId, kind: MomentKind) {
+export function mascotMoment(id: CompanionId, kind: MomentKind) {
   const at = MASCOT_BLINK_AT[id];
   const [from, to] = kind === 'blink' ? [at - 0.02, at + 0.025] : MASCOT_GESTURE[id];
   return { from, to, durationMs: Math.round((to - from) * MASCOT_LOOP_MS[id]) };
@@ -85,6 +85,26 @@ export function finishedATask(
   after: { completedCount: number; totalCount: number },
 ) {
   return after.totalCount === before.totalCount && after.completedCount > before.completedCount;
+}
+
+/** Puf'un kısa hareketi: kuyruğunu iki buçuk kez vurur. Başta ve sonda tam sıfırdır, ortada en güçlüdür. */
+export function tailBeat(progress: number) {
+  'worklet';
+  if (progress <= 0 || progress >= 1) return 0;
+  return Math.sin(Math.PI * 5 * progress) * (1 - Math.cos(Math.PI * 2 * progress)) / 2;
+}
+
+/** Selam verirken gözleri gülümser; hareketin ortasında açılıp kapanır, göz kırpmasının üstünü örter. */
+export function greetSmile(progress: number) {
+  'worklet';
+  if (progress <= 0.1 || progress >= 0.96) return 0;
+  return Math.min(1, (progress - 0.1) / 0.06, (0.96 - progress) / 0.06);
+}
+
+/** Odak süresinin her üçte biri dolunca alnındaki bir benek yanar; üçüncüsü bitişte. */
+export function litDots(progress: number): 0 | 1 | 2 | 3 {
+  if (!(progress > 0)) return 0;
+  return Math.min(3, Math.floor(progress * 3 + 1e-6)) as 0 | 1 | 2 | 3;
 }
 
 type Timer = ReturnType<typeof setTimeout>;

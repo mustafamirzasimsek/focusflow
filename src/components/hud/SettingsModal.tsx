@@ -912,7 +912,8 @@ export function SettingsModal({
                   {Platform.OS === 'web' ? <WebPomodoroNotificationSetting /> : <NativePomodoroNotificationSetting />}
                   <View style={[styles.divider, { backgroundColor: palette.divider }]} />
                   {renderOnboardingEntry('mascot', t('Maskotu değiştir', 'Change mascot'),
-                    t('Listenin sol üstünde sana eşlik edecek karakteri seç.', 'Choose the companion in the top corner of your list.'))}
+                    isOpenAir(settings.themeMode) ? t('Burada Puf yanında. Seçimin öbür temalarda geçerli.', 'Puf is with you here. Your pick applies in the other themes.')
+                      : t('Listenin sol üstünde sana eşlik edecek karakteri seç.', 'Choose the companion in the top corner of your list.'))}
                   <View style={[styles.divider, { backgroundColor: palette.divider }]} />
                   {renderOnboardingEntry('story', t('Tanıtımı izle', 'Watch the introduction'),
                     t('Dört kısa sayfada Butino.', 'Butino in four short pages.'))}

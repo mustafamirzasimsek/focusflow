@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { lightLayer } from '@/theme/material';
 import { ART } from '@/theme/openAir/art';
+import { PufLeap } from './PufBuddy';
 
 const CLOUD = { width: 116, height: 50 } as const;
 
@@ -65,6 +66,7 @@ export const CompletionSky = React.memo(function CompletionSky({ dark, sun, base
           lightLayer(bowLayer(BOW[key], dark ? 0.62 : 0.86)), bow]} />
         <View style={[styles.ground, lightLayer(GROUND[key])]} />
       </View>
+      <PufLeap dark={dark} base={base} radius={radius} dawn={dawn} />
       <Animated.View style={[styles.cloud, cloud, { marginLeft: -radius - CLOUD.width * 0.42 }, west]}>
         <Image source={ART.cloudB} resizeMode="stretch" style={[StyleSheet.absoluteFill, CLOUD, dark && styles.moonlit]} />
       </Animated.View>

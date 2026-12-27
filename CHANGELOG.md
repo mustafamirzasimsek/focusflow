@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Butino artık kapalı kaynak: tüm hakları saklıdır. MIT ile yayımlanmış önceki sürümler MIT altında kalır. / Butino is now closed source, all rights reserved. Earlier versions published under MIT stay under MIT.
 - Aydınlatma Metni kendi sayfasında açılır. / The privacy notice opens on its own page.
+- **Puf:** Açık Hava’nın artık kendi yol arkadaşı var, parlak bir yunus yavrusu. Gökte yüzer; odak başlayınca kürenin yanında suya dalar, süre geçtikçe alnındaki benekler yanar, molada uyur, bitince gökkuşağının önünde sıçrar. Öbür temalarda seçtiğin maskot olduğu gibi kalır. / **Puf:** Open Air now has a companion of its own, a glossy dolphin calf. It floats in the sky, dives beside the globe when a focus starts, lights the dots on its forehead as the time goes by, naps in the breaks and leaps in front of the rainbow at the end. The mascot you picked stays as it is in the other themes.
 
 ## [2.2.0] - 2026-12-26
 

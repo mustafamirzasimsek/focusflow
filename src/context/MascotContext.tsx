@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { MASCOT_OPTIONS, MASCOT_STORAGE_KEY, parseMascotId, type MascotId } from '@/components/onboarding/mascotChoices';
+import { companionFor, companionName, MASCOT_STORAGE_KEY, parseMascotId, type CompanionId, type MascotId } from '@/components/onboarding/mascotChoices';
+import { useAppTheme } from '@/theme/ThemeContext';
+import { isOpenAir } from '@/types/todo';
 
 interface MascotState {
   mascot: MascotId | null;
@@ -49,9 +51,14 @@ export function useMascot(): MascotState {
   return context;
 }
 
-export function useMascotName() {
+/** Ekranda eşlik eden maskot. Açık Hava'nın kendi arkadaşı vardır; seçilen maskot orada değişmeden bekler. */
+export function useCompanion(): CompanionId {
   const { mascot } = useMascot();
-  return MASCOT_OPTIONS.find(option => option.id === mascot)?.name.tr ?? 'Buti';
+  return companionFor(mascot, isOpenAir(useAppTheme().palette.mode));
+}
+
+export function useMascotName() {
+  return companionName(useCompanion(), 'tr');
 }
 
 export function withMascotName(text: string, name: string) {

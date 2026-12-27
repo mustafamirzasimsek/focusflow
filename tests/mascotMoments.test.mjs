@@ -8,7 +8,7 @@ import {
   MOMENT_PAUSE_MIN_MS, MOMENT_PRAISE_MS, nextMomentPause,
 } from '../src/components/onboarding/mascotMoments.ts';
 
-const IDS = ['buti', 'luma', 'miso', 'orbit'];
+const IDS = ['buti', 'luma', 'miso', 'orbit', 'puf'];
 
 /** Repeatable numbers in [0, 1). */
 function seeded(seed) {

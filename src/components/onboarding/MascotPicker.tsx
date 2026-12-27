@@ -63,7 +63,9 @@ export function MascotPicker({ language, choices, initialChoice, onConfirm, onCa
             </View>
             <Text accessibilityRole="header" style={[styles.title, { color: palette.ink }]}>{title}</Text>
             <Text style={[styles.description, { color: palette.inkMuted }]}>
-              {tr ? 'Listenin sol üstünde sana eşlik edecek. Dilersen Ayarlar’dan değiştirebilirsin.'
+              {air ? (tr ? 'Açık Hava’da Puf yanında. Seçtiğin arkadaş öbür temalarda sana eşlik eder.'
+                : 'In Open Air, Puf is with you. Your pick joins you in the other themes.')
+                : tr ? 'Listenin sol üstünde sana eşlik edecek. Dilersen Ayarlar’dan değiştirebilirsin.'
                 : 'They’ll join you at the top of your list. You can change your pick in Settings.'}
             </Text>
           </MotionReveal>

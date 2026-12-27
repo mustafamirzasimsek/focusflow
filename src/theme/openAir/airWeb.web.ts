@@ -1,4 +1,5 @@
 import { Asset } from 'expo-asset';
+import { PUF_ART } from '@/components/openAir/pufArt';
 import { ART } from './art';
 
 const A = 'html[data-theme="open-air"]';
@@ -117,7 +118,8 @@ export function preloadOpenAir(dark: boolean): void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
   if (connection?.saveData) return;
   warmed = key;
-  for (const source of dark ? [ART.meadowNight, ART.aurora] : [ART.meadow, ART.cloudA, ART.cloudB]) {
+  const puf = Object.values(PUF_ART[key]).map(({ source }) => source);
+  for (const source of [...(dark ? [ART.meadowNight, ART.aurora] : [ART.meadow, ART.cloudA, ART.cloudB]), ...puf]) {
     const picture = new window.Image();
     picture.src = Asset.fromModule(source as number).uri;
     void picture.decode?.().catch(() => undefined);
