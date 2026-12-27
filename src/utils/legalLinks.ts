@@ -1,7 +1,7 @@
 import { Linking } from 'react-native';
 
-/** KVKK aydınlatma metni / privacy notice. An open page made from docs/aydinlatma-metni.md with every web build. */
-export const PRIVACY_NOTICE_URL = 'https://mustafamirzasimsek.github.io/butino/aydinlatma-metni/';
+/** KVKK aydınlatma metni / privacy notice. A page of the open web demo, made from docs/aydinlatma-metni.md with every build. */
+export const PRIVACY_NOTICE_URL = 'https://mustafamirzasimsek.github.io/focusflow/aydinlatma-metni/';
 
 export function openPrivacyNotice(): void {
   void Linking.openURL(PRIVACY_NOTICE_URL).catch(() => undefined);

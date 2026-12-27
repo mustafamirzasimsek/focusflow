@@ -1,6 +1,6 @@
 # First-party web email accounts
 
-Off by default, including GitHub Pages. Merging the code does not enable accounts. For the public demo, set the repository Actions variable `BUTINO_EMAIL_AUTH_ENABLED` to `true` only after verification. The workflow uses `BUTINO_SUPABASE_URL` and `BUTINO_SUPABASE_PUBLISHABLE_KEY` as public browser configuration. Set the flag to `false` or remove it, then publish a new build ([web-demo.md](web-demo.md)) to roll back to guest mode.
+Off by default, including GitHub Pages. Merging the code does not enable accounts. For GitHub Pages, set the repository Actions variable `BUTINO_EMAIL_AUTH_ENABLED` to `true` only after verification. The workflow uses `BUTINO_SUPABASE_URL` and `BUTINO_SUPABASE_PUBLISHABLE_KEY` as public browser configuration. Set the flag to `false` or remove it, then redeploy to roll back to guest mode.
 
 - Enable the Email provider and require email confirmation in the Butino Supabase project. Use a minimum 8-character password in the provider settings as well as the UI.
 - In **Auth → Emails → SMTP Settings**, configure a verified sender and SMTP credentials. Leave the Supabase defaults only for project-team testing. Disable click tracking on confirmation and recovery emails. Never store SMTP credentials in the repository or in browser code.

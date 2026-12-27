@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml)
 
-**Kapalı kaynak.** Bu depo gizlidir, tüm hakları saklıdır ([lisans](LICENSE)). Herkese açık demo ayrı bir depodan yayımlanır: [demo nasıl güncellenir](docs/web-demo.md).
+**Kapalı kaynak.** Bu depo gizlidir, tüm hakları saklıdır ([lisans](LICENSE)). Web demosu herkese açıktır ve yalnız derlenmiş dosyaları içerir: [nasıl yayımlanır](docs/web-demo.md).
 
 [**Web demosunu aç**](https://mustafamirzasimsek.github.io/focusflow/) · [**Butino 2.0 sürüm notları**](https://github.com/mustafamirzasimsek/focusflow/releases/tag/v2.0.0) · [Değişiklik geçmişi](CHANGELOG.md) · [Sorun bildir](https://github.com/mustafamirzasimsek/focusflow/issues)
 

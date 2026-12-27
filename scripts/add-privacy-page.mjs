@@ -1,16 +1,12 @@
-// Run last, on the finished web export. Lays out what the public site repository holds: the built demo,
-// the privacy notice and nothing else. The source stays in this private repository.
-// How the result reaches the public repository: docs/web-demo.md.
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+// Run last, on the finished web export. The source is in a private repository and the site is open to everyone,
+// so the privacy notice gets a page on the site, and nothing but built files may go out. See docs/web-demo.md.
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-/** The demo keeps its first address, so saved tasks, home screen icons and email links go on working. */
-export const demoPath = '/focusflow/';
-/** `PRIVACY_NOTICE_URL` in src/utils/legalLinks.ts opens this page. It stands outside the demo's own scope. */
-export const privacyPath = '/butino/aydinlatma-metni/';
-/** The tabs with an address of their own. A user site has one 404 page for all, so each needs a real file. */
-export const demoRoutes = ['countdown', 'pomodoro', 'profile'];
+const base = '/focusflow/';
+/** `PRIVACY_NOTICE_URL` in src/utils/legalLinks.ts opens this page. */
+export const privacyPath = base + 'aydinlatma-metni/';
 
 const allowed = new Set(['.html', '.js', '.json', '.css', '.webmanifest', '.txt', '.ico', '.png', '.jpg', '.jpeg', '.webp',
   '.svg', '.gif', '.ttf', '.otf', '.woff', '.woff2', '.wav', '.mp3', '.m4a', '.ogg']);
@@ -48,7 +44,7 @@ export function noticeHtml(markdown) {
   }).join('\n<hr>\n');
 }
 
-const page = ({ title, body, head = '' }) => `<!doctype html>
+export const privacyPage = (markdown) => `<!doctype html>
 <html lang="tr">
 <head>
 <meta charset="utf-8">
@@ -56,9 +52,9 @@ const page = ({ title, body, head = '' }) => `<!doctype html>
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>${title}</title>
-<link rel="icon" href="${demoPath}favicon.ico">
-${head}<style>
+<title>Butino Aydınlatma Metni · Privacy Notice</title>
+<link rel="icon" href="${base}favicon.ico">
+<style>
 :root { --paper: #EAE7DF; --ink: #1D1C19; --quiet: #57544C; --line: #C9C4B7; --link: #234DCA; }
 @media (prefers-color-scheme: dark) { :root { --paper: #15171B; --ink: #ECEAE4; --quiet: #A9A79F; --line: #34373D; --link: #89A8F6; } }
 * { box-sizing: border-box; }
@@ -79,35 +75,11 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 48px 0; }
 </head>
 <body>
 <main>
-${body}
+<nav><a href="${base}">Butino'yu aç</a> <a href="#butino-privacy-notice" lang="en">English</a></nav>
+${noticeHtml(markdown)}
 </main>
 </body>
 </html>
-`;
-
-export const privacyPage = (markdown) => page({
-  title: 'Butino Aydınlatma Metni · Privacy Notice',
-  body: `<nav><a href="${demoPath}">Butino'yu aç</a> <a href="#butino-privacy-notice" lang="en">English</a></nav>\n${noticeHtml(markdown)}`,
-});
-
-export const toDemoPage = () => page({
-  title: 'Butino',
-  head: `<meta http-equiv="refresh" content="0; url=${demoPath}">\n<link rel="canonical" href="https://mustafamirzasimsek.github.io${demoPath}">\n`,
-  body: `<h1>Butino</h1>\n<p><a href="${demoPath}">Butino'yu aç</a></p>`,
-});
-
-export const missingPage = () => page({
-  title: 'Butino',
-  body: `<h1>Bu sayfa yok</h1>\n<p lang="en">This page does not exist.</p>\n<p><a href="${demoPath}">Butino'yu aç</a></p>`,
-});
-
-const readme = `# Butino web demosu
-
-[Butino'yu aç](https://mustafamirzasimsek.github.io${demoPath}) · [Aydınlatma Metni](https://mustafamirzasimsek.github.io${privacyPath})
-
-Bu depoda yalnız web demosunun derlenmiş dosyaları var. Kaynak kod burada değil.
-
-© 2026 Mustafa Mirza Şimşek. Tüm hakları saklıdır. Kullanılan üçüncü taraf bileşenler kendi lisanslarına bağlıdır.
 `;
 
 async function filesIn(dir, prefix = '') {
@@ -123,7 +95,7 @@ async function filesIn(dir, prefix = '') {
 /** Stops anything that is not a built web file, so a mistake here cannot publish the source. */
 export async function assertBuiltFilesOnly(dir) {
   for (const path of await filesIn(dir)) {
-    if (path === '.nojekyll' || path === 'README.md') continue;
+    if (path === '.nojekyll') continue;
     if (!allowed.has(extname(path).toLowerCase()) || path.split('/').some((part) => part.startsWith('.'))) {
       throw new Error('Not a file of the built site: ' + path);
     }
@@ -133,35 +105,14 @@ export async function assertBuiltFilesOnly(dir) {
   }
 }
 
-export async function assemblePublicSite(dist, out, notice) {
-  const index = await readFile(join(dist, 'index.html'), 'utf8');
-  if (!index.includes('data-butino-public-offline') || !index.includes('Content-Security-Policy')) {
-    throw new Error('The export is not finished: run the page policy and offline steps first.');
-  }
-  await rm(out, { recursive: true, force: true });
-  const demo = join(out, demoPath);
-  await mkdir(demo, { recursive: true });
-  await cp(dist, demo, { recursive: true });
-  // Expo's own list of the bundle. The page does not read it.
-  await rm(join(demo, 'metadata.json'), { force: true });
-  for (const route of demoRoutes) {
-    // GitHub Pages answers /profile with profile.html and /profile/ with profile/index.html.
-    await writeFile(join(demo, route + '.html'), index);
-    await mkdir(join(demo, route), { recursive: true });
-    await writeFile(join(demo, route, 'index.html'), index);
-  }
-  const privacy = join(out, privacyPath);
-  await mkdir(privacy, { recursive: true });
-  await writeFile(join(privacy, 'index.html'), privacyPage(notice));
-  await writeFile(join(out, 'butino', 'index.html'), toDemoPage());
-  await writeFile(join(out, 'index.html'), toDemoPage());
-  await writeFile(join(out, '404.html'), missingPage());
-  await writeFile(join(out, 'README.md'), readme);
-  await writeFile(join(out, '.nojekyll'), '');
-  await assertBuiltFilesOnly(out);
+export async function addPrivacyPage(dir, notice) {
+  const page = join(dir, privacyPath.slice(base.length));
+  await mkdir(page, { recursive: true });
+  await writeFile(join(page, 'index.html'), privacyPage(notice));
+  await assertBuiltFilesOnly(dir);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const notice = await readFile(fileURLToPath(new URL('../docs/aydinlatma-metni.md', import.meta.url)), 'utf8');
-  await assemblePublicSite(resolve(process.argv[2] ?? 'dist'), resolve(process.argv[3] ?? 'public-site'), notice);
+  await addPrivacyPage(resolve(process.argv[2] ?? 'dist'), notice);
 }

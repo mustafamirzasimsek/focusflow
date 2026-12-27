@@ -11,7 +11,7 @@
 
 [Try the web demo](https://mustafamirzasimsek.github.io/focusflow/) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/mustafamirzasimsek/focusflow/issues)
 
-**Closed source.** This repository is private and all rights are reserved ([license](LICENSE)). The open demo is published from a separate repository: [how the demo is updated](docs/web-demo.md).
+**Closed source.** This repository is private and all rights are reserved ([license](LICENSE)). The web demo is open to everyone and holds only built files: [how it is published](docs/web-demo.md).
 
 ## Why Butino?
 
@@ -86,7 +86,7 @@ Never put a service-role key, secret key, SMTP credentials, or private tokens in
 React Native · Expo SDK 58 · Expo Router · TypeScript 6 · Reanimated 4 · Gesture Handler 3 · AsyncStorage · optional Supabase/PostgreSQL with row-level security.
 
 ```text
-.github/         Issue and PR templates; CI and web demo workflows
+.github/         Issue and PR templates; CI and GitHub Pages workflows
 docs/            Screenshots, account rollout, and privacy documentation
 scripts/         Offline web packaging and local verification tooling
 src/app/         Expo Router screens: Tasks, Focus, Countdowns, Profile
