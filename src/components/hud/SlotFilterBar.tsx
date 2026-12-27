@@ -189,7 +189,7 @@ export function SlotFilterBar({
               : label,
             trailing: count > 0 ? (
               <RollingText silent value={String(count)} height={16}
-                textStyle={[styles.tabCount, NUMERIC_TEXT_STYLE, {
+                textStyle={[styles.tabCount, NUMERIC_TEXT_STYLE, isOpenAir(palette.mode) && styles.seated, {
                   color: selectedStatus !== tab.id ? palette.inkMuted : palette.isDark ? palette.brand.primaryMuted : palette.text.primary, fontFamily: FONTS.numeric,
                 }]} />
             ) : null,
@@ -280,6 +280,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Yuvarlak yazıda rakam, adın taban çizgisine bir piksel aşağıda oturur.
+  seated: { transform: [{ translateY: 1 }] },
   tabCount: {
     fontSize: 12,
     letterSpacing: 0.2,
