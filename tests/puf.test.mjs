@@ -45,12 +45,16 @@ test('Puf dives only for a running focus and keeps out of the numbers', () => {
   assert.deepEqual(pufScene('set', 'focus'), { deep: false, mood: 'open' });
   assert.deepEqual(pufScene('running', 'short'), { deep: false, mood: 'asleep' });
   assert.deepEqual(pufScene('running', 'done'), { deep: false, mood: 'happy' });
+  // The world stays in the sky while the stopwatch runs, and so does Puf.
+  assert.deepEqual(pufScene('running', 'focus', false), { deep: false, mood: 'open' });
   const dial = 220;
   for (let depth = -0.13; depth <= 1.001; depth += 0.01) {
     const { x, y } = pufAt(depth, dial);
     const half = pufSize(dial, 390) * 0.43;
     // Its body never reaches the glass, whose radius is 72.5 % of the dial's.
     assert.ok(Math.hypot(x + half, y) > dial * 0.5 * 0.725 - half * 0.35, `depth ${depth.toFixed(2)}`);
+    // Nor does it leave a phone's screen on the way down.
+    assert.ok(195 + x - half >= -4, `depth ${depth.toFixed(2)} leaves the screen`);
   }
   near(pufNose(0, true), 0);
   near(pufNose(1, true), 0, 1e-9);

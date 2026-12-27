@@ -9,7 +9,7 @@ import type { AppLanguage } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
 import { calmCase } from '@/i18n/calmCase';
 import { lightLayer, useMaterial } from '@/theme/material';
-import { bubbleLook } from '@/theme/openAir/Bubbles';
+import { bubbleFront, bubbleLook } from '@/theme/openAir/Bubbles';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { isOpenAir } from '@/types/todo';
 import { FONTS, RADIUS, SPACING, tracking } from '@/theme/tokens';
@@ -123,8 +123,9 @@ export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel
             },
           ]}
         >
-          <MascotAvatar id={mascotId} scene={content.scene} size={air ? 118 : 86} pose={pose} />
           {air && <View pointerEvents="none" aria-hidden style={[styles.airBubble, bubbleLook(BUBBLE)]} />}
+          <MascotAvatar id={mascotId} scene={content.scene} size={air ? 118 : 86} pose={pose} />
+          {air && <View pointerEvents="none" aria-hidden style={[styles.airBubble, bubbleFront(BUBBLE)]} />}
         </View>
 
         {/* Yazılar tek durakta okunur. Kart bütün olsaydı ekran okuyucu altındaki düğmeye ulaşamazdı. */}

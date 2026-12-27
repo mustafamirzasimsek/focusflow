@@ -8,7 +8,7 @@ export const PUF_X = -0.575;
 export const PUF_SKY = -0.385;
 export const PUF_DEEP = 0.385;
 /** İki yer arasında halkanın dışından dolanır. */
-export const PUF_SWERVE = 0.1;
+export const PUF_SWERVE = 0.045;
 /** Çizimin karesine göre yarı eni. */
 const HALF = 0.43;
 const SMALLEST = 46;
@@ -22,10 +22,10 @@ export function pufSize(dial: number, windowWidth: number): number {
 }
 
 export type PufStage = 'set' | 'running' | 'held';
-/** Odakta suyun altındadır; duraklayınca başını çıkarıp bakar, molada uyur. */
-export function pufScene(stage: PufStage, tone: WaterTone): { deep: boolean; mood: 'open' | 'focus' | 'asleep' | 'happy' | 'curious' } {
+/** Odakta suyun altındadır; duraklayınca başını çıkarıp bakar, molada uyur. Kronometrede dünya dalmaz, Puf da dalmaz. */
+export function pufScene(stage: PufStage, tone: WaterTone, dives = true): { deep: boolean; mood: 'open' | 'focus' | 'asleep' | 'happy' | 'curious' } {
   if (tone === 'done') return { deep: false, mood: 'happy' };
-  if (tone === 'focus') return stage === 'running' ? { deep: true, mood: 'focus' } : { deep: false, mood: stage === 'held' ? 'curious' : 'open' };
+  if (tone === 'focus') return stage === 'running' ? { deep: dives, mood: dives ? 'focus' : 'open' } : { deep: false, mood: stage === 'held' ? 'curious' : 'open' };
   return { deep: false, mood: stage === 'running' ? 'asleep' : 'open' };
 }
 

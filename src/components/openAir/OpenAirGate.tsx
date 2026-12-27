@@ -6,7 +6,7 @@ import { lightLayer, materialFor } from '@/theme/material';
 import { useMotionPreference } from '@/theme/motion';
 import { announceArrival } from '@/theme/openAir/awake';
 import { preloadOpenAir } from '@/theme/openAir/airWeb';
-import { bubbleLook } from '@/theme/openAir/Bubbles';
+import { bubbleFront, bubbleLook } from '@/theme/openAir/Bubbles';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { MIN_TOUCH_TARGET, PALETTES, RADIUS } from '@/theme/tokens';
 import { isOpenAir, normalizeHomeTheme } from '@/types/todo';
@@ -73,8 +73,9 @@ export function OpenAirGate({ ready, onEnter }: {
   );
   const bubble = (
     <Animated.View aria-hidden pointerEvents="none" style={[styles.bubble, reducedMotion ? null : FLOAT]}>
-      <View style={styles.rider}><Puf size={96} look={time} still /></View>
       <View style={[StyleSheet.absoluteFill, bubbleLook(BUBBLE)]} />
+      <View style={styles.rider}><Puf size={96} look={time} still /></View>
+      <View style={[StyleSheet.absoluteFill, bubbleFront(BUBBLE)]} />
       <View style={[styles.small, bubbleLook(17), { left: -13, bottom: 6 }]} />
       <View style={[styles.small, bubbleLook(10), { right: -4, top: 2 }]} />
     </Animated.View>

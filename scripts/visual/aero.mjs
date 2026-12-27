@@ -31,7 +31,7 @@ export default async (scene) => {
   const dock = async (a, i, wait = 1300) => { await a.tapAt([57, 150, 241, 332][i], 803); await a.sleep(wait); };
   await scene('m-en-1', { ...AIR, ready: 'List', extra: { ...AIR.extra, language: 'en' } }, async (a) => { await a.still(); await dock(a, 1); await a.still('m-en-2'); await dock(a, 2); await a.still('m-en-3'); await dock(a, 3); await a.still('m-en-4'); await a.tap('Settings', { wait: 1200 }); await a.still('m-en-5'); });
   for (const [key, look] of [['gun', AIR], ['gece', NIGHT]]) {
-    await scene(`n-${key}-maskot`, look, async (a) => { await a.tap('Maskotu değiştir', { wait: 1100 }); await a.still(); });
+    await scene(`n-${key}-maskot`, look, async (a) => { await a.tap('Ayarlar', { wait: 1200 }); await a.tap('Deneyim', { wait: 700 }); await a.tap('Maskotu değiştir', { wait: 1500 }); await a.still(); });
     await scene(`n-${key}-ara`, look, async (a) => { await a.tap('Ara ve sırala', { wait: 900 }); await a.type('zzz'); await a.sleep(700); await a.still(); });
     await scene(`n-${key}-kategori`, look, async (a) => { await a.tap('Kategoriler', { wait: 800 }); await a.still(); });
     await scene(`n-${key}-ozel`, look, async (a) => { await a.tap(F, { wait: 1200 }); await a.tap('Özel süre gir', { wait: 900 }); await a.still(); });
@@ -48,7 +48,7 @@ export default async (scene) => {
     await scene(`puf-${key}-dalis`, look, async (a) => { await a.tap(F, { wait: 1800 }); await a.still(`puf-${key}-dalis0`); await a.tap('Sayacı başlat', { wait: 160 }); for (const [i, ms] of [[1, 60], [2, 240], [3, 240], [4, 300], [5, 500], [6, 1500]]) { await a.sleep(ms); await a.still(`puf-${key}-dalis${i}`); } });
     await scene(`puf-${key}-benek`, { ...look, path: '/pomodoro', timer: timer(25 * 60000 * 0.3) }, async (a) => { await a.tap(F, { wait: 2600 }); await a.still(); console.log('RESULT puf', key, await a.js(`JSON.stringify([...document.querySelectorAll('[data-testid^=puf-]')].map(e=>{const r=e.getBoundingClientRect();return [e.dataset.testid,Math.round(r.left),Math.round(r.top),Math.round(r.width)]}))`)); });
     await scene(`puf-${key}-ileri`, { ...look, extra: { ...look.extra, language: 'en' }, ready: 'List', size: [360, 740] }, async (a) => { await a.still(); await a.tapAt(150, 700); await a.sleep(1800); await a.still(`puf-${key}-ileri2`); });
-    await scene(`puf-${key}-pro`, look, async (a) => { await a.tap('Ayarlar', { wait: 1200 }); await a.tap('Butino Pro', { wait: 1500 }); await a.still(); });
+    await scene(`puf-${key}-pro`, look, async (a) => { await a.tap('Ayarlar', { wait: 1200 }); await a.tap('Geliştirici Araçları', { wait: 900 }); await a.tap('Butino Pro üyelik ekranını aç', { wait: 1800 }); await a.still(); });
   }
   await scene('puf-gun-sakin', { ...AIR, reduced: true, path: '/pomodoro' }, async (a) => { await a.tap(F, { wait: 1200 }); await a.tap('Sayacı başlat', { wait: 700 }); await a.still(); });
   await scene('puf-klasik-maskot', { hour: 10 }, async (a) => { await a.still(); console.log('RESULT klasik puf', await a.js(`document.querySelectorAll('[data-testid^=puf-]').length`)); });

@@ -32,7 +32,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
-import { bubbleLook } from '@/theme/openAir/Bubbles';
+import { bubbleFront, bubbleLook } from '@/theme/openAir/Bubbles';
 import { isOpenAir } from '@/types/todo';
 import { airRadius, FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { getGreetingTr, type MemoryStats } from '@/utils/todoHelpers';
@@ -299,11 +299,12 @@ export function ConsoleHeader({
                     borderColor: palette.borderSubtle },
                 ]}
               >
+                {/* Açık Hava'da Puf bir sabun baloncuğunun içindedir. */}
+                {air && <View pointerEvents="none" aria-hidden style={[styles.bubble, bubbleLook(BUBBLE)]} />}
                 <MascotHop done={stats.completedCount} all={allCompleted} still={!isActive || reducedMotion}>
                   <MascotAvatar id={mascotId} size={air ? 52 : 40} pose={mascotPose} />
                 </MascotHop>
-                {/* Açık Hava'da maskot bir sabun baloncuğunun içindedir. */}
-                {air && <View pointerEvents="none" aria-hidden style={[styles.bubble, bubbleLook(BUBBLE)]} />}
+                {air && <View pointerEvents="none" aria-hidden style={[styles.bubble, bubbleFront(BUBBLE)]} />}
               </Pressable>
               {/* Dar sütunda ad düğmelerin altına girmez; maskot yeter. */}
               {narrow && width < 740 ? null : <View style={styles.brandTextWrap}>

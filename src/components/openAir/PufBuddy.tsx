@@ -39,7 +39,7 @@ export const PufBuddy = React.memo(function PufBuddy({ dial, stage, tone, progre
   progress: number;
   dark: boolean;
   live: boolean;
-  /** Kronometrede süre bir hedefe gitmez: benekler sayılmaz. */
+  /** Kronometrede süre bir hedefe gitmez: dünya dalmaz, benekler sayılmaz. */
   counts: boolean;
 }) {
   const { width } = useWindowDimensions();
@@ -47,7 +47,7 @@ export const PufBuddy = React.memo(function PufBuddy({ dial, stage, tone, progre
   const turn = useAwake();
   const { pose } = useMascotMoments('puf', live);
   const size = pufSize(dial, width);
-  const { deep, mood } = pufScene(stage, tone);
+  const { deep, mood } = pufScene(stage, tone, counts);
   const still = reducedMotion || !live;
 
   const depth = useSharedValue(deep ? 1 : 0);
