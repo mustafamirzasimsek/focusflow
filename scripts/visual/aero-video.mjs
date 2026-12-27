@@ -17,7 +17,8 @@ export default async (scene) => {
   await clip('v4-bitis', { path: '/pomodoro', timer: timer(6200) }, async (p, go) => { await p.sleep(4600); await go('Görevi tamamla', 1200); await go('Molayı başlat', 2300); }, async (p, go) => { await go(F, 300); await until(p, 1300); });
   await clip('v5-gece', {}, async (p, go) => { await p.sleep(400); await p.tapAt(...await p.js(sky)); await p.sleep(2100); await go(F, 1000); await go(G, 1000); await go(M, 1200); });
   await clip('v6-gecedalis', { theme: 'open-air-night', hour: 22, path: '/pomodoro' }, async (p, go) => { await go('Sayacı başlat', 3600); }, async (p, go) => { await go(F, 900); });
-  await clip('v7-oyun', { path: '/pomodoro' }, async (p, go) => { await go('2048 mola oyununu aç', 1100); for (const [dx, dy] of [[-110, 0], [0, 110], [-110, 0], [0, 110], [110, 0], [0, 110], [-110, 0], [0, 110]]) { await p.drag(195, 470, 195 + dx, 470 + dy, { ms: 120 }); await p.sleep(420); } }, async (p, go) => { await go(F, 900); });
+  const swipe = (p, way, ms) => { const [dx, dy] = { l: [-110, 0], r: [110, 0], d: [0, 110], u: [0, -110] }[way]; return p.drag(195, 470, 195 + dx, 470 + dy, { ms }); };
+  await clip('v7-oyun', { path: '/pomodoro' }, async (p) => { for (const way of 'dldldrdl') { await swipe(p, way, 120); await p.sleep(400); } }, async (p, go) => { await go(F, 900); await go('2048 mola oyununu aç', 1100); for (let i = 0; i < 88; i++) { await swipe(p, 'dldldldr'[i % 8], 40); await p.sleep(130); if (i % 16 === 15) { await swipe(p, 'u', 40); await p.sleep(130); } } await p.sleep(1200); });
   await clip('v9-kure', { path: '/pomodoro' }, async (p, go) => { await p.tapAt(178, 372); await p.sleep(1500); await p.tapAt(214, 392); await p.sleep(1700); }, async (p, go) => { await go(F, 1200); });
   await clip('v8-donus', {}, async (p, go) => { await go('Ayarlar', 1700); await go('İçeri dön', 2400); });
 };
