@@ -69,6 +69,38 @@ jobs:
           tar cf - -C /tmp/pack . | base64 -w 6000
           echo "===PACK-END==="
 
+  page:
+    if: contains(github.event.head_commit.message, '[page]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export web build
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+        run: npx expo export --platform web
+      - run: SITE=dist PUB=/tmp/pub python3 scripts/visual/paketle.py
+      - run: SCENES=./aero.mjs node scripts/visual/capture.mjs /tmp/pub /tmp/pack "^(gun-(1-liste|2-odak|3a|8-ayarlar|e-oyun)|gece-(1-liste|4-derin)|kapi-(1|6))" || echo "RESULT capture failed"
+        timeout-minutes: 12
+      - name: Pictures as text
+        run: |
+          echo "===PACK-BEGIN==="
+          tar cf - -C /tmp/pack . | base64 -w 6000
+          echo "===PACK-END==="
+      - name: Web build as text
+        run: |
+          echo "===BUILD-BEGIN==="
+          tar czf - -C dist . | base64 -w 6000
+          echo "===BUILD-END==="
+
   perf:
     if: contains(github.event.head_commit.message, '[perf]')
     runs-on: ubuntu-latest
@@ -100,7 +132,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['^v7']
+        part: ['^v[12]', '^v3', '^v[45]', '^v[678]']
     steps:
       - uses: actions/checkout@v4
         with:

@@ -32,10 +32,10 @@ const GLOW = {
   night: 'radial-gradient(closest-side circle at 50% 50%, rgba(125, 235, 210, 0.4) 0%, rgba(125, 235, 210, 0.24) 50%, rgba(125, 235, 210, 0) 100%)',
 } as const;
 
-/** Gök, pencerenin kâğıdına çizgi bırakmadan karışır. Renkler `surfaceElevated`ındır. */
+/** Gök, pencerenin kâğıdına çizgi bırakmadan karışır. Gece kâğıt saydamdır; örtü orada kendi de söner. */
 const GROUND = {
   day: 'linear-gradient(180deg, rgba(252, 254, 255, 0) 0%, rgba(252, 254, 255, 0.7) 60%, #FCFEFF 100%)',
-  night: 'linear-gradient(180deg, rgba(18, 58, 104, 0) 0%, rgba(18, 58, 104, 0.7) 60%, #123A68 100%)',
+  night: 'linear-gradient(180deg, rgba(18, 58, 104, 0) 0%, rgba(18, 58, 104, 0.66) 58%, rgba(18, 58, 104, 0.5) 80%, rgba(18, 58, 104, 0) 100%)',
 } as const;
 
 /**
