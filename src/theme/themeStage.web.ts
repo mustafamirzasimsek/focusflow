@@ -10,6 +10,8 @@ type StageDocument = Document & { startViewTransition?: (update: () => void) => 
 
 const BEAM = 'butino-theme-beam';
 const LAPSE = { scan: 440, bloom: 620, bubble: 1150, pop: 820 } as const;
+/** Yeni dünya kurulurken parmağın altında şişen küçük baloncuk: süresi ve 660 px'lik zara oranı. */
+const SWELL = { lapse: 520, size: 0.15 } as const;
 
 /**
  * Eski ekranın fotoğrafı üstte beklerken yeni tema altta kurulur; geçiş ancak her yüzey boyandıktan sonra
@@ -19,6 +21,7 @@ const LAPSE = { scan: 440, bloom: 620, bubble: 1150, pop: 820 } as const;
 export const THEME_STAGE_CSS = `
   @property --stage-p { syntax: '<number>'; inherits: true; initial-value: 0; }
   @keyframes butino-stage { from { --stage-p: 0; } to { --stage-p: 1; } }
+  @keyframes butino-swell { from { transform: scale(0); } to { transform: scale(${SWELL.size}); } }
   @keyframes butino-stage-stay { from { opacity: 1; } to { opacity: 1; } }
   html[data-theme-stage]::view-transition { pointer-events: none; animation-play-state: paused !important; }
   html[data-theme-stage="run"]::view-transition { animation-play-state: running !important; }
@@ -52,7 +55,9 @@ export const THEME_STAGE_CSS = `
   html[data-theme-stage]::view-transition-new(${BEAM}) { animation: none; mix-blend-mode: normal; }
   html[data-theme-look="scan"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 8, 1); translate: 0 calc(100vh * var(--stage-p) - 29px); }
   html[data-theme-look="bloom"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 2.2, .95); scale: calc(var(--stage-scale) * var(--stage-p)); }
-  html[data-theme-look="bubble"]::view-transition-new(${BEAM}) { opacity: clamp(0, var(--stage-p) * 14, 1); scale: calc(var(--stage-film) * var(--stage-p)); }
+  html[data-theme-look="bubble"]::view-transition-new(${BEAM}) { scale: max(var(--stage-swell, 0), calc(var(--stage-film) * var(--stage-p))); }
+  /* Kurulum ana işi meşgul ederken de yürür: yalnız `transform` oynar, onu ekran kartı taşır. */
+  html[data-theme-stage="hold"][data-theme-look="bubble"]::view-transition-new(${BEAM}) { scale: none; animation: butino-swell ${SWELL.lapse}ms cubic-bezier(.33,1,.68,1) both; }
   html[data-theme-look="pop"]::view-transition-new(${BEAM}) { opacity: clamp(0, (1 - var(--stage-p)) * 9, 1); scale: calc(var(--stage-film) * (1 - var(--stage-p))); }
 `;
 
@@ -150,10 +155,19 @@ export function stageTheme(apply: () => void, look: StageLook, still: boolean): 
     delete root.dataset.themeLook;
   };
   view.ready.then(async () => {
+    const swelling = look === 'bubble' ? performance.now() : 0;
+    // Baloncuk önce ekrana çıkar, ağır iş ondan sonra başlar; basış yavaş telefonda da karşılıksız kalmaz.
+    if (swelling) {
+      await nextFrame();
+      await nextFrame();
+    }
     commit();
     await nextFrame();
     await nextFrame();
-    if (running === stage) root.dataset.themeStage = 'run';
+    if (running !== stage) return;
+    const left = 1 - Math.min(1, (performance.now() - swelling) / SWELL.lapse);
+    root.style.setProperty('--stage-swell', swelling ? (SWELL.size * (1 - left ** 3)).toFixed(3) : '0');
+    root.dataset.themeStage = 'run';
   }).catch(() => commit());
   view.finished.then(clean, clean);
 }

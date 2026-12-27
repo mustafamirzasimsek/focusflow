@@ -11,6 +11,7 @@ export default async (scene) => {
     await p.record(name, async () => { await p.sleep(250); await run(p, go); });
     if (missed.length) console.log('RESULT missed', name, missed.join(' | '));
   });
+  await clip('v0-yavas', { theme: 'klasik', throttle: 4 }, async (p, go) => { await p.sleep(500); await go('Ayarlar', 1900); await go('Açık Hava’ya çık', 3600); });
   await clip('v1-kapi', { theme: 'klasik' }, async (p, go) => { await p.sleep(500); await go('Ayarlar', 1900); await go('Açık Hava’ya çık', 3600); });
   await clip('v2-liste', {}, async (p, go) => { await go('Matematik finaline çalış', 1500); await go('Topluluk sunumunu bitir', 1500); await go(F, 1300); });
   await clip('v3-dalis', { path: '/pomodoro' }, async (p, go) => { await go('50 dakika', 1000); await go('Sayacı başlat', 2700); await p.tapAt(186, 408); await p.sleep(1700); await go('Sayacı duraklat', 1900); }, async (p, go) => { await go(F, 900); });

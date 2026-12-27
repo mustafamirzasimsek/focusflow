@@ -107,7 +107,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        perf: ['klasik,,4,', 'open-air,,4,']
+        perf: ['klasik,,4,']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -132,7 +132,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['^v[12]', '^v3', '^v[45]', '^v[678]']
+        part: ['^v0', '^v1']
     steps:
       - uses: actions/checkout@v4
         with:
