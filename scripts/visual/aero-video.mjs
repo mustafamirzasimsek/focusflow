@@ -11,12 +11,13 @@ export default async (scene) => {
     await p.record(name, async () => { await p.sleep(250); await run(p, go); });
     if (missed.length) console.log('RESULT missed', name, missed.join(' | '));
   });
-  await clip('v1-kapi', { theme: 'klasik' }, async (p, go) => { await p.sleep(500); await go('Ayarlar', 1900); await go('Dışarı çık', 3600); });
+  await clip('v1-kapi', { theme: 'klasik' }, async (p, go) => { await p.sleep(500); await go('Ayarlar', 1900); await go('Açık Hava’ya çık', 3600); });
   await clip('v2-liste', {}, async (p, go) => { await go('Matematik finaline çalış', 1500); await go('Topluluk sunumunu bitir', 1500); await go(F, 1300); });
   await clip('v3-dalis', { path: '/pomodoro' }, async (p, go) => { await go('50 dakika', 1000); await go('Sayacı başlat', 4200); await go('Sayacı duraklat', 1900); }, async (p, go) => { await go(F, 900); });
   await clip('v4-bitis', { path: '/pomodoro', timer: timer(6200) }, async (p, go) => { await p.sleep(4600); await go('Görevi tamamla', 1200); await go('Molayı başlat', 2300); }, async (p, go) => { await go(F, 300); await until(p, 1300); });
   await clip('v5-gece', {}, async (p, go) => { await p.sleep(400); await p.tapAt(...await p.js(sky)); await p.sleep(2100); await go(F, 1000); await go(G, 1000); await go(M, 1200); });
   await clip('v6-gecedalis', { theme: 'open-air-night', hour: 22, path: '/pomodoro' }, async (p, go) => { await go('Sayacı başlat', 3600); }, async (p, go) => { await go(F, 900); });
   await clip('v7-oyun', { path: '/pomodoro' }, async (p, go) => { await go('2048 mola oyununu aç', 1100); for (const [dx, dy] of [[-110, 0], [0, 110], [-110, 0], [0, 110], [110, 0], [0, 110], [-110, 0], [0, 110]]) { await p.drag(195, 470, 195 + dx, 470 + dy, { ms: 120 }); await p.sleep(420); } }, async (p, go) => { await go(F, 900); });
+  await clip('v9-kure', { path: '/pomodoro' }, async (p, go) => { await p.tapAt(178, 372); await p.sleep(1500); await p.tapAt(214, 392); await p.sleep(1700); }, async (p, go) => { await go(F, 1200); });
   await clip('v8-donus', {}, async (p, go) => { await go('Ayarlar', 1700); await go('İçeri dön', 2400); });
 };

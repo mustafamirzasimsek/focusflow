@@ -75,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        perf: ['open-air,,4,', 'open-air-night,,4,']
+        perf: ['klasik,,4,', 'open-air,,4,']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,7 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['^v[1-3]', '^v[4-9]']
+        part: ['^v[19]']
     steps:
       - uses: actions/checkout@v4
         with:

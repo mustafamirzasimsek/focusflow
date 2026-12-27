@@ -40,7 +40,7 @@ export default async (scene) => {
   const REP = 3;
   const sky = `(()=>{const e=[...document.querySelectorAll('[aria-label^="Temay"],[aria-label*="gece" i],[aria-label*="gündüz" i]')].find(e=>{const r=e.getBoundingClientRect();return r.width&&r.width<80&&r.left>=0&&r.right<=innerWidth&&!e.closest('[aria-hidden=true],[inert]')}).getBoundingClientRect();return[e.x+e.width/2,e.y+e.height/2]})()`;
   await go('kapi', { theme: 'klasik', hour: 10 }, async (p, m, tap) => { for (let i = 0; i < REP; i++) {
-    await p.tap('Ayarlar', { wait: 1500 }).catch(() => p.tap('Sistem ayarları', { wait: 1500 })); await m('kapı: dışarı', tap('Dışarı çık'), 2200);
+    await p.tap('Ayarlar', { wait: 1500 }).catch(() => p.tap('Sistem ayarları', { wait: 1500 })); await m('kapı: dışarı', tap('Açık Hava’ya çık'), 2200);
     await p.tap('Ayarlar', { wait: 1500 }).catch(() => {}); await m('kapı: içeri', tap('İçeri dön'), 1800); } });
   await go('gokyuzu', { hour: 10 }, async (p, m) => { for (let i = 0; i < REP * 2; i++) await m(i % 2 ? 'gündüze' : 'geceye', async () => { await p.tapAt(...await p.js(sky)); }, 1500); });
   await go('dalis', { path: P, hour: 10 }, async (p, m, tap) => { for (let i = 0; i < REP; i++) { await m('dal', tap(i ? 'Sayaca devam' : 'Sayacı başlat'), 1900); await m('su altında', async () => {}, 1500); await m('yüzeye çık', tap('Sayacı duraklat'), 1500); } });
