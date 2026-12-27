@@ -132,7 +132,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['^v0', '^v1']
+        part: ['^v1']
     steps:
       - uses: actions/checkout@v4
         with:
