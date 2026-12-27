@@ -8,6 +8,8 @@ import Svg, { Path } from 'react-native-svg';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
+import { SheetSky } from '@/components/openAir/Backdrop';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, PALETTES, tracking } from '@/theme/tokens';
 import { hasOwnFinish, isOpenAir, isProThemeMode, THEME_MODES } from '@/types/todo';
@@ -84,6 +86,8 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
   const checked = themeOptions.includes(requestedTheme) ? requestedTheme : themeOptions[0];
   const glass = finishDraft ?? settings.liquidGlass;
   const palette = theme ? PALETTES[checked] : activePalette;
+  const material = useMaterial();
+  const air = isOpenAir(palette.mode) && isOpenAir(activePalette.mode);
   const returningIndex = TOUR_PATHS.findIndex((path) => path === origin);
   const finish = useCallback((completed: boolean) => {
     if (ending.current) return;
@@ -189,6 +193,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
           step && styles.coachPanel,
           { backgroundColor: palette.surfaceElevated, borderColor: theme && glass ? palette.bevelLight : palette.borderSubtle, shadowColor: palette.isDark ? '#000' : '#221D14' },
         ]}>
+          {air && <SheetSky />}
           <ScrollView bounces={false} contentContainerStyle={[styles.panelInner, step && styles.coachInner, short && styles.tight]} keyboardShouldPersistTaps="handled">
             <MotionReveal key={stage} travel={7}>
               <View style={styles.top}>
@@ -196,7 +201,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
                   {step && <View style={[styles.avatar, { backgroundColor: palette.primarySoft }]} aria-hidden>
                     <MascotAvatar scene={(['tasks', 'focus', 'dates', 'progress'] as const)[step.pane]} size={31} />
                   </View>}
-                  <Text style={[styles.label, { color: palette.inkMuted }]}>{step ? `${stage + 1} / ${steps.length} · ${step.tab}` : `BUTINO / ${mascotName.toUpperCase()}`}</Text>
+                  <Text style={[styles.label, { color: palette.inkMuted }]}>{step ? `${stage + 1} / ${steps.length} · ${step.tab}` : air ? `Butino / ${mascotName}` : `BUTINO / ${mascotName.toUpperCase()}`}</Text>
                 </View>
               </View>
               {welcome && <View style={[styles.mascot, { backgroundColor: palette.primarySoft }]}>
@@ -213,7 +218,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
               {theme && <ThemeStudio modes={themeOptions} mode={checked} glass={glass} onMode={setChosen} onGlass={setFinishDraft} />}
             </MotionReveal>
             <Pressable testID="tour-next" accessibilityRole="button" disabled={theme && !settingsLoaded}
-              onPress={next} style={({ pressed }) => [styles.primary, { backgroundColor: palette.primary, opacity: pressed ? 0.82 : 1 }]}>
+              onPress={next} style={({ pressed }) => [styles.primary, air && [material.accent, styles.capsule], { backgroundColor: palette.primary, opacity: pressed ? 0.82 : 1 }]}>
               <Text style={[styles.primaryText, { color: palette.primaryText }]}>{primary}</Text>
               <Text accessible={false} style={[styles.primaryText, { color: palette.primaryText }]}>›</Text>
             </Pressable>
@@ -242,6 +247,7 @@ const styles = StyleSheet.create({
   panel: { width: '100%', maxWidth: 474, flexShrink: 1, borderRadius: 26, borderWidth: 1, overflow: 'hidden', shadowOpacity: 0.21, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
   coachPanel: { maxWidth: 415, borderRadius: 20 },
   coachInner: { padding: 13, paddingBottom: 3 },
+  capsule: { borderRadius: 9999, paddingHorizontal: 20 },
   panelInner: { padding: 18, paddingBottom: 7 },
   tight: { paddingTop: 10, paddingBottom: 2 },
   top: { minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

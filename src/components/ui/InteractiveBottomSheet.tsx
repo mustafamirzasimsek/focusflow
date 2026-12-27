@@ -44,6 +44,8 @@ import {
 } from '@/theme/motion';
 import { sceneDepth } from '@/theme/sceneDepth';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { isOpenAir } from '@/types/todo';
+import { SheetSky } from '@/components/openAir/Backdrop';
 import { airRadius, FONTS, MIN_TOUCH_TARGET, SHEET_RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { useStableCallback } from '@/utils/useStableCallback';
@@ -84,6 +86,7 @@ export function InteractiveBottomSheet({
 }: InteractiveBottomSheetProps) {
   const supportsGlass = useGlassSurface();
   const { palette, settings } = useAppTheme();
+  const air = isOpenAir(palette.mode);
   const crystal = settings.liquidGlass;
   const glass = crystal && supportsGlass;
   const { t } = useI18n();
@@ -465,14 +468,15 @@ export function InteractiveBottomSheet({
                 },
               ]}
             >
+              <SheetSky />
               {/* 1:1 parmak takipli tutamak + rafine başlık şeridi */}
               <GestureDetector gesture={panGesture} touchAction="none">
                 <View
                   style={[
                     styles.dragZone,
                     {
-                      backgroundColor: glass ? 'transparent' : palette.surfaceElevated,
-                      borderBottomColor: palette.borderSubtle,
+                      backgroundColor: glass || air ? 'transparent' : palette.surfaceElevated,
+                      borderBottomColor: air ? 'transparent' : palette.borderSubtle,
                     },
                   ]}
                 >

@@ -54,3 +54,23 @@ export function useWaking(): void {
     };
   }, []);
 }
+
+let stirs = 0;
+const stirred = new Set<() => void>();
+const onStir = (listener: () => void) => {
+  stirred.add(listener);
+  return () => { stirred.delete(listener); };
+};
+const readStirs = () => stirs;
+/** Küreye kaçıncı kez dokunulduğu. Her dokunuşta su bir kez çalkalanır. */
+export function useStir(): number {
+  return useSyncExternalStore(onStir, readStirs, readStirs);
+}
+/** Kadranı saran görünüme verilir: dokunuşu görür ama almaz, altındaki tuş işini yapar. */
+export const STIR_ON_TOUCH = {
+  onStartShouldSetResponderCapture: () => {
+    stirs += 1;
+    for (const listener of stirred) listener();
+    return false;
+  },
+};

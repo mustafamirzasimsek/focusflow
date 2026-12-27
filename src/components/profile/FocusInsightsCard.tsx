@@ -37,6 +37,7 @@ import { useGel } from '@/theme/openAir/gel';
 import { airRadius, FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
+import { isOpenAir } from '@/types/todo';
 import { formatFocusMinutes } from '@/utils/weeklySplit';
 
 interface FocusInsightsCardProps {
@@ -89,7 +90,7 @@ function RhythmBar({ height, order, color, visible, reducedMotion, rest = false 
   return (
     <Animated.View
       testID={rest ? 'weekly-rest-day' : 'weekly-rhythm-bar'}
-      style={[styles.barFill, rest ? REST_SEGMENT : gel.tube ?? BAR_LIGHT, { backgroundColor: gel.tint(color), height: Math.max(1, height) }, growthStyle]}
+      style={[styles.barFill, rest ? REST_SEGMENT : gel.tube ?? BAR_LIGHT, { backgroundColor: rest ? color : gel.tint(color), height: Math.max(1, height) }, growthStyle]}
     />
   );
 }
@@ -103,6 +104,8 @@ export function FocusInsightsCard({
 }: FocusInsightsCardProps) {
   const { palette, settings } = useAppTheme();
   const material = useMaterial();
+  // Boş günün izi camda kaybolmasın: Açık Hava'da soluk su rengi taşır.
+  const restColor = isOpenAir(palette.mode) ? palette.brand.primaryMuted : palette.inkSubtle;
   const weeklyAnchor = useTourAnchor('weekly');
   const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
@@ -263,7 +266,7 @@ export function FocusInsightsCard({
                         {t(`Günlük odak (dk) · Hedef ${dailyGoalMinutes} dk`, `Focus per day (min) · Goal ${dailyGoalMinutes} min`)}
                       </Text>
                       <View style={styles.captionGap} />
-                      <View style={[REST_SEGMENT, { backgroundColor: palette.inkSubtle }]} />
+                      <View style={[REST_SEGMENT, { backgroundColor: restColor }]} />
                       <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
                         {t('dinlenme', 'rest')}
                       </Text>
@@ -326,7 +329,7 @@ export function FocusInsightsCard({
                           >
                             <RhythmBar rest={rest} order={order}
                               height={rest ? REST_SEGMENT.height : barHeight}
-                              color={rest ? palette.inkSubtle : fillColor}
+                              color={rest ? restColor : fillColor}
                               visible={isActive}
                               reducedMotion={reducedMotion} />
                           </View>

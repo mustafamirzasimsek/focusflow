@@ -16,11 +16,13 @@ import { useAppData } from '@/context/AppDataContext';
 import { useMascotName, withMascotName } from '@/context/MascotContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useI18n } from '@/i18n/useI18n';
+import { PageSky } from '@/components/openAir/Backdrop';
 import { useMaterial } from '@/theme/material';
 import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, insetRadius, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { ultraSurface } from '@/theme/ultraMaterial';
+import { isOpenAir } from '@/types/todo';
 import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { OWN_SOUND } from '@/utils/uiTapPolicy';
@@ -197,6 +199,7 @@ export function FirstFocusPage() {
     <Animated.View ref={root} testID="first-focus-page" role="dialog" aria-modal accessibilityViewIsModal
       accessibilityLabel={t('İlk görevin ne?', 'What’s your first task?')}
       style={[StyleSheet.absoluteFill, styles.root, departure, { backgroundColor: palette.bg }]}>
+      <PageSky />
       <Animated.View style={[styles.fill, { top: keyboard.shift, paddingTop: topPad, paddingBottom: bottomPad }, arrival]}>
         <ScrollView ref={scroller} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           onLayout={({ nativeEvent: { layout } }) => setMeasured((was) => ({
@@ -205,7 +208,7 @@ export function FirstFocusPage() {
           style={styles.fill} contentContainerStyle={styles.grow}>
           <View style={[styles.sheet, sideways && styles.sheetSideways, typing && { minHeight: tall }]}>
             <View style={styles.bar}>
-              <Text style={[styles.brand, { color: palette.inkMuted }]}>BUTINO</Text>
+              <Text style={[styles.brand, { color: palette.inkMuted }]}>{isOpenAir(palette.mode) ? 'Butino' : 'BUTINO'}</Text>
               <TactilePressable {...OWN_SOUND} accessibilityRole="button" accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 onPress={toggleThemeMode} backgroundColor={palette.surface} pressedBackgroundColor={palette.surfacePressed}
                 style={[styles.themeKey, { borderColor: palette.borderSubtle }]}>

@@ -4,8 +4,11 @@ import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotionReveal } from '@/components/ui/MotionReveal';
+import { PageSky, SheetSky } from '@/components/openAir/Backdrop';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, tracking } from '@/theme/tokens';
+import { isOpenAir } from '@/types/todo';
 
 type Language = 'tr' | 'en';
 type Localized = Readonly<Record<Language, string>>;
@@ -20,6 +23,8 @@ type Props = {
 
 export function MascotPicker({ language, choices, initialChoice, onConfirm, onCancel, renderMascot }: Props) {
   const { palette } = useAppTheme();
+  const material = useMaterial();
+  const air = isOpenAir(palette.mode);
   const { width, height, fontScale } = useWindowDimensions();
   const safe = useSafeAreaInsets();
   const [draft, setDraft] = useState(initialChoice ?? null);
@@ -47,11 +52,13 @@ export function MascotPicker({ language, choices, initialChoice, onConfirm, onCa
     <View ref={host} testID="mascot-picker" role="dialog" aria-label={title} aria-modal
       accessibilityViewIsModal tabIndex={-1}
       style={[styles.host, { backgroundColor: palette.bg, paddingTop: safe.top + 12, paddingBottom: safe.bottom + 12 }]}>
+      <PageSky />
       <View {...ultraSurface(palette.mode, 'modal')} style={[styles.card, { backgroundColor: palette.surfaceElevated, borderColor: palette.borderSubtle }]}>
+        <SheetSky />
         <ScrollView bounces={false} style={styles.scroll} contentContainerStyle={styles.body}>
           <MotionReveal travel={7}>
             <View style={styles.masthead}>
-              <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>BUTINO</Text>
+              <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>{air ? 'Butino' : 'BUTINO'}</Text>
               {!onCancel && <OnboardingLanguageButton palette={palette} />}
             </View>
             <Text accessibilityRole="header" style={[styles.title, { color: palette.ink }]}>{title}</Text>
@@ -91,7 +98,7 @@ export function MascotPicker({ language, choices, initialChoice, onConfirm, onCa
         <View style={[styles.footer, { borderColor: palette.borderSubtle }]}>
           <Pressable testID="mascot-confirm" accessibilityRole="button" disabled={!selection}
             onPress={() => { if (selection) onConfirm(selection.id); }}
-            style={({ pressed }) => [styles.primary, { backgroundColor: selection ? palette.primary : palette.surfaceInteractive, opacity: pressed ? 0.8 : 1 }]}>
+            style={({ pressed }) => [styles.primary, air && selection && material.accent, air && styles.capsule, { backgroundColor: selection ? palette.primary : palette.surfaceInteractive, opacity: pressed ? 0.8 : 1 }]}>
             <Text style={[styles.primaryText, { color: selection ? palette.primaryText : palette.inkMuted }]}>
               {onCancel ? (tr ? 'Seçimi kaydet' : 'Save choice') : (tr ? 'Devam et' : 'Continue')}
             </Text>
@@ -125,5 +132,6 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: 14, paddingTop: 9, paddingBottom: 10, borderTopWidth: StyleSheet.hairlineWidth },
   primary: { minHeight: 46, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
   primaryText: { fontSize: 15, fontFamily: FONTS.uiBold, fontWeight: '700' },
+  capsule: { borderRadius: 9999 },
   secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

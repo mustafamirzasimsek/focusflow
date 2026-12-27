@@ -433,8 +433,8 @@ export const PALETTES: Record<ThemeMode, Palette> = {
   'open-air-night': {
     ...HARDWARE_PALETTES.bios,
     mode: 'open-air-night', label: 'Açık Hava · Gece', shortTag: 'AÇIK HAVA', isDark: true,
-    bg: '#0B2147', bgSecondary: '#071A3A', surface: '#103359', surfaceAlt: '#0E2D51',
-    surfaceSecondary: '#12375F', surfaceElevated: '#173F6B', surfaceInteractive: '#1F4F7E',
+    bg: '#0B2147', bgSecondary: '#071A3A', surface: '#0C2A55', surfaceAlt: '#0B274E',
+    surfaceSecondary: '#0F305C', surfaceElevated: '#123A68', surfaceInteractive: '#1F4F7E',
     surfacePressed: '#1C4975', borderSubtle: '#4F86AE', divider: '#33658E',
     bevelLight: '#BFE6FA', bevelDark: '#041230', bevelOutline: '#5E95BC',
     glowSoft: 'rgba(110, 255, 226, .16)', ink: '#F2FAFF', inkMuted: '#D3E8F7', inkSubtle: '#C2DDEF',

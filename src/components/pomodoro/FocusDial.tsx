@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -111,6 +111,17 @@ function PrismPool({ running, progress, color, strength }: { running: boolean; p
     ]} />
   );
 }
+
+/** Açık Hava: kürenin arkasındaki ışık. Suyun altında küre denizin içinde kaybolmaz, ilk o görülür. */
+function haloLook(size: number, dark: boolean): ViewStyle {
+  const reach = Math.round(size * 0.2);
+  const glow = dark ? '176, 255, 240' : '255, 255, 255';
+  return {
+    position: 'absolute', left: -reach, top: -reach, width: size + reach * 2, height: size + reach * 2,
+    ...lightLayer(`radial-gradient(closest-side circle at 50% 50%, rgba(${glow}, ${dark ? 0.4 : 0.62}) 0%, rgba(${glow}, ${dark ? 0.34 : 0.54}) 52%, rgba(${glow}, 0) 100%)`),
+  };
+}
+const HALO_FADE = { transitionProperty: 'opacity', transitionDuration: 900, transitionTimingFunction: 'ease-in-out' } as const;
 
 type Stage = 'set' | 'running' | 'held';
 
@@ -302,6 +313,7 @@ export const FocusDial = React.memo(function FocusDial({
     const tone = toneOf(paintKey);
     return (
       <View style={{ width: size, height: size }}>
+        <Animated.View pointerEvents="none" aria-hidden style={[haloLook(size, isDark), { opacity: running && tone === 'focus' ? 1 : 0.5 }, HALO_FADE]} />
         <WaterGlobe size={size} tone={tone} dark={isDark} quick={turning} live={live}
           level={away || tone === 'done' ? 1 : waterLevel({ stage, wound, pastHour, progress: stage === 'set' ? 0 : progressRatio, fills })} />
         <BeadRing size={size} />

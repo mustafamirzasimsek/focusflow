@@ -26,6 +26,7 @@ import { ColorBlend } from '@/components/ui/ColorBlend';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { darken } from '@/theme/surfaceRecipes';
 import { insetRadius, type Palette, RADIUS } from '@/theme/tokens';
+import { CANDY_LIGHT } from '@/theme/openAir/gel';
 import { isOpenAir } from '@/types/todo';
 import { leanDegrees, pressPoint } from '@/utils/pressPoint';
 
@@ -163,7 +164,8 @@ export function BevelButton({
   const opticalKind = rest.testID === 'focus-primary-control' || tourAnchor === 'task-add'
     ? 'action' : tourAnchor === 'search' || tourAnchor === 'settings' ? 'utility' : null;
   const opticalId = rest.testID ?? (opticalKind ? `butino-optical-${tourAnchor}` : undefined);
-  const raised = accent || !neutral ? material.accent : material.key;
+  // Açık Hava'da ana renk dışındaki dolu tuş şekerdir; suyun mavisini değil kendi ışığını yansıtır.
+  const raised = accent ? material.accent : neutral ? material.key : isOpenAir(palette.mode) && !palette.isDark ? CANDY_LIGHT : material.accent;
   const edge = accent || !neutral ? darken(restFill, 0.2) : palette.borderSubtle;
 
   return (

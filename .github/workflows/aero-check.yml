@@ -68,3 +68,60 @@ jobs:
           echo "===PACK-BEGIN==="
           tar cf - -C /tmp/pack . | base64 -w 6000
           echo "===PACK-END==="
+
+  perf:
+    if: contains(github.event.head_commit.message, '[perf]')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        perf: ['open-air,,4,', 'open-air-night,,4,']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export web build
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+        run: npx expo export --platform web
+      - run: SCENES=./aero-perf.mjs PERF='${{ matrix.perf }}' node scripts/visual/capture.mjs dist /tmp/perf || echo "RESULT perf failed"
+        timeout-minutes: 14
+
+  video:
+    if: contains(github.event.head_commit.message, '[video]')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['^v[1-3]', '^v[4-9]']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && sudo apt-get install -y -q ffmpeg > /dev/null
+      - name: Export web build
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: 'false'
+        run: npx expo export --platform web
+      - run: |
+          SCENES=./aero-video.mjs node scripts/visual/capture.mjs dist /tmp/raw "" "${{ matrix.part }}" || echo "RESULT video failed"
+          node scripts/visual/pack-video.mjs /tmp/raw /tmp/pack
+        timeout-minutes: 14
+      - name: Clips as text
+        run: |
+          echo "===PACK-BEGIN==="
+          tar cf - -C /tmp/pack . | base64 -w 6000
+          echo "===PACK-END==="

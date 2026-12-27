@@ -10,6 +10,7 @@ import {
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
 import { HeldInk } from '@/components/pomodoro/DialClock';
+import { STIR_ON_TOUCH } from '@/theme/openAir/awake';
 import { FocusDial } from '@/components/pomodoro/FocusDial';
 import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
 import { Collapsible } from '@/components/ui/Collapsible';
@@ -436,7 +437,7 @@ export function StopwatchPanel({
           innerStyle={air ? styles.airWell : styles.dialWell}
         >
           {settings.crtEnabled && !air && <ScreenTexture display={palette.display} radius={RADIUS.md} />}
-          <View ref={dialRef} collapsable={false} style={styles.dialContainer}>
+          <View ref={dialRef} collapsable={false} style={styles.dialContainer} {...(air ? STIR_ON_TOUCH : null)}>
             <FocusDial
               size={air ? 254 : 216}
               fills

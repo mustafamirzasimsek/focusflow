@@ -30,20 +30,24 @@ export function beadLook(size: number, tone: BeadTone | null): ViewStyle {
   };
 }
 
+/** Boncuğun eni tam, yeri yarım pikseldir; kesirli ölçüde yuvarlak boncuk yassı çizilir. */
+const whole = (value: number) => Math.max(2, Math.round(value));
+const half = (value: number) => Math.round(value * 2) / 2;
+
 /** Kadranda bir boncuğun yeri. */
 function seat(size: number, index: number, radius = RADIUS): ViewStyle {
   const unit = size / 200;
   const angle = (index * STEP * Math.PI) / 180;
   return {
     position: 'absolute',
-    left: (100 + Math.sin(angle) * ORBIT - radius) * unit,
-    top: (100 - Math.cos(angle) * ORBIT - radius) * unit,
+    left: half((100 + Math.sin(angle) * ORBIT) * unit - whole(radius * 2 * unit) / 2),
+    top: half((100 - Math.cos(angle) * ORBIT) * unit - whole(radius * 2 * unit) / 2),
   };
 }
 
 /** 24 cam boncuk. `tones` verilirse her boncuk kendi renginde doludur; verilmezse hepsi boş yuvadır. */
 export const BeadRing = React.memo(function BeadRing({ size, tones }: { size: number; tones?: readonly BeadTone[] }) {
-  const width = RADIUS * 2 * (size / 200);
+  const width = whole(RADIUS * 2 * (size / 200));
   return (
     <View testID="precision-focus-dial" style={{ width: size, height: size }}>
       {Array.from({ length: DIAL_SEGMENTS }, (_, index) => (
@@ -56,7 +60,7 @@ export const BeadRing = React.memo(function BeadRing({ size, tones }: { size: nu
 
 /** Yanan tek boncuk; parlaklığını saran görünüm verir. */
 export const LitBead = React.memo(function LitBead({ size, index, tone }: { size: number; index: number; tone: BeadTone }) {
-  return <View style={[seat(size, index), beadLook(RADIUS * 2 * (size / 200), tone)]} />;
+  return <View style={[seat(size, index), beadLook(whole(RADIUS * 2 * (size / 200)), tone)]} />;
 });
 
 const TRAIL = [1, 0.82, 0.62, 0.42, 0.24, 0.1] as const;
@@ -65,7 +69,7 @@ const TRAIL = [1, 0.82, 0.62, 0.42, 0.24, 0.1] as const;
 export const BeadTrail = React.memo(function BeadTrail({ size }: { size: number }) {
   return TRAIL.map((opacity, index) => {
     const radius = RADIUS * (index === 0 ? 1.34 : 1.06 - index * 0.09);
-    return <View key={opacity} style={[seat(size, -index, radius), beadLook(radius * 2 * (size / 200), BEADS.light), { opacity },
+    return <View key={opacity} style={[seat(size, -index, radius), beadLook(whole(radius * 2 * (size / 200)), BEADS.light), { opacity },
       index === 0 && styles.head]} />;
   });
 });

@@ -1,5 +1,5 @@
 import { hasOwnFinish, isOpenAir } from '@/types/todo';
-import { SOFT_FOOT } from '@/theme/openAir/softFoot';
+import { SOFT_DOCK, SOFT_FOOT } from '@/theme/openAir/softFoot';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
@@ -435,10 +435,10 @@ export default function CountdownScreen({
   const countdownRemainingAnchor = useTourAnchor('countdown-remaining');
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: settings.liquidGlass || ultra ? 'transparent' : p.bg }]}>
-      <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" style={air && draft ? SOFT_FOOT : null} contentContainerStyle={[styles.scroll,
+      <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" style={air ? draft ? SOFT_FOOT : SOFT_DOCK : null} contentContainerStyle={[styles.scroll,
         { paddingBottom: (showAdd ? 28 + ADD_CLEARANCE : 28) + (liquidWeb && !draft ? LIQUID_DOCK_CLEARANCE : 0) }]}>
-        <View ref={countdownHeaderAnchor} collapsable={false} style={[styles.top, reflowHeader && styles.topStacked, { borderBottomColor: air ? 'transparent' : p.borderSubtle }]}>
-          <View style={[styles.headerMain, reflowHeader && styles.headerMainStacked]}>
+        <View ref={countdownHeaderAnchor} collapsable={false} style={[styles.top, air && styles.airTop, reflowHeader && styles.topStacked, { borderBottomColor: air ? 'transparent' : p.borderSubtle }]}>
+          <View style={[styles.headerMain, air && styles.airBrand, reflowHeader && styles.headerMainStacked]}>
             <ModuleBadge kind="countdown" palette={p} />
             <View style={styles.titleCopy}>
               <Text style={[styles.kicker, { color: p.inkMuted }]}>{t('TARİHLERİN', 'YOUR DATES')}</Text>
@@ -543,7 +543,7 @@ export default function CountdownScreen({
                       primary onPress={onFocusFromCountdown} disabled={saving} />
                   </View>
                 ) : null}
-                <View style={styles.wrap}>
+                <View style={[styles.wrap, air && styles.airActions]}>
                   <Action label={t('Düzenle', 'Edit')} icon="edit" onPress={() => openEdit(active)} disabled={saving} />
                   <Action label={t('Sil', 'Delete')} icon="delete" onPress={() => { askedAt.current = Date.now(); setFeedback(null); setError(null); setDeleteId(active.id); }} disabled={saving} />
                 </View>
@@ -613,7 +613,8 @@ export default function CountdownScreen({
               <Action tourAnchor="countdown-add" label={t('İlk geri sayımı ekle', 'Add your first countdown')} icon="add" primary placement="center" onPress={openNew} />
             </MotionReveal>
           )}
-        <Text style={[styles.footer, { color: p.inkMuted }, air ? [styles.airFooter, { backgroundColor: p.surface }] : showAdd && styles.footerClear]}>{t('Cihaz saatiyle çalışır · Yalnızca bu cihazda saklanır', 'Uses your device clock · Saved only on this device')}</Text>
+        {/* Açık Hava'da bu satır gölün üstünü örter; aynı bilgi Profil'de durur. */}
+        {air ? null : <Text style={[styles.footer, { color: p.inkMuted }, showAdd && styles.footerClear]}>{t('Cihaz saatiyle çalışır · Yalnızca bu cihazda saklanır', 'Uses your device clock · Saved only on this device')}</Text>}
       </ScrollView>
       {draft && loaded && !loadError ? (
         <View style={[styles.deck, { borderTopColor: p.borderSubtle, backgroundColor: settings.liquidGlass || ultra ? 'transparent' : p.bg },
@@ -643,6 +644,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 16, paddingHorizontal: 16, paddingBottom: 28 },
   top: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1 },
+  // Açık Hava: tuşların ortası ve başlığın solu bütün sekmelerde aynı yerdedir.
+  airTop: { minHeight: 54, marginTop: 8, borderBottomWidth: 0 },
+  airBrand: { gap: 10 },
   topStacked: { alignItems: 'flex-start', flexDirection: 'column', paddingVertical: 8 },
   headerMain: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', minWidth: 0, alignSelf: 'stretch' },
   headerMainStacked: { flex: 0 },
@@ -670,6 +674,7 @@ const styles = StyleSheet.create({
   unit: { fontFamily: FONTS.ui, fontSize: 12, textAlign: 'center', opacity: 0.78 },
   unitStacked: { fontSize: 13 },
   state: { gap: 10 },
+  airActions: { paddingTop: 12 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   actionFrame: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, minWidth: 44 },
   actionCenter: { alignSelf: 'center' },
@@ -705,6 +710,5 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 63, height: 63, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.lg, borderWidth: 1 },
   // Ekle düğmesi yazının üstüne binmez.
   footerClear: { paddingHorizontal: 64 },
-  airFooter: { alignSelf: 'center', borderRadius: 18, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 6 },
   footer: { fontSize: 12, lineHeight: 18, fontFamily: FONTS.ui, textAlign: 'center' },
 });

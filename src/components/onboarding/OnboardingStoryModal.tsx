@@ -42,7 +42,10 @@ import {
   MOTION_SPRINGS,
   useMotionPreference,
 } from '@/theme/motion';
+import { PageSky } from '@/components/openAir/Backdrop';
+import { calmCase } from '@/i18n/calmCase';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { isOpenAir } from '@/types/todo';
 import {
   airRadius,
   FONTS,
@@ -72,6 +75,7 @@ function StoryPage({ index, track, distance, active, children }: {
 
 function StoryScene({ scene, compact, finishing }: { scene: OnboardingScene; compact: boolean; finishing: boolean }) {
   const { palette } = useAppTheme();
+  const { lang } = useI18n();
   const mascotName = useMascotName();
   return (
     <ScrollView bounces={false} showsVerticalScrollIndicator={false}
@@ -83,7 +87,7 @@ function StoryScene({ scene, compact, finishing }: { scene: OnboardingScene; com
             <MascotAvatar scene={scene.id} size={compact ? 84 : 112} celebrating={finishing} />
           </View>
           <View style={[styles.copyBlock, compact && styles.copyBlockCompact]}>
-            <Text style={[styles.eyebrow, { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold }]}>{scene.eyebrow}</Text>
+            <Text style={[styles.eyebrow, { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold }]}>{isOpenAir(palette.mode) ? calmCase(scene.eyebrow, lang) : scene.eyebrow}</Text>
             <Text accessibilityRole="header"
               style={[styles.title, compact && styles.titleCompact, { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>
               {withMascotName(scene.title, mascotName)}
@@ -107,14 +111,14 @@ interface OnboardingStoryContentProps {
 
 function LaunchFinale({ scene, compact, finishing }: { scene: OnboardingScene; compact: boolean; finishing: boolean }) {
   const { palette } = useAppTheme();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const mascotName = useMascotName();
   return (
     <View style={styles.finaleLayout}>
       <MascotOrbit label={withMascotName(scene.mascotAccessibilityLabel, mascotName)} size={compact ? 152 : 190} mascot={compact ? 98 : 124} celebrating={finishing} />
 
       <View style={styles.finaleCopy}>
-        <Text style={[styles.eyebrow, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{scene.eyebrow}</Text>
+        <Text style={[styles.eyebrow, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{isOpenAir(palette.mode) ? calmCase(scene.eyebrow, lang) : scene.eyebrow}</Text>
         <Text accessibilityRole="header" style={[styles.finaleTitle, compact && styles.finaleTitleCompact, { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>{withMascotName(scene.title, mascotName)}</Text>
         <Text style={[styles.description, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{scene.description}</Text>
       </View>
@@ -398,6 +402,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
         { backgroundColor: palette.bg, paddingTop: topPad, paddingBottom: bottomPad },
       ]}
     >
+      <PageSky />
       <View style={[styles.shell, compact && styles.shellCompact]}>
         {/* Üst Çubuk: İlerleme + Adım Sayacı + Tema / Atla */}
         <View style={styles.topSection}>

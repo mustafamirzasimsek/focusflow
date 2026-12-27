@@ -74,6 +74,7 @@ import { useMaterial } from '@/theme/material';
 import { darken } from '@/theme/surfaceRecipes';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
+import { STIR_ON_TOUCH } from '@/theme/openAir/awake';
 import { SOFT_FOOT } from '@/theme/openAir/softFoot';
 import {
   FONTS,
@@ -148,6 +149,8 @@ type FocusInstrumentMode = 'pomodoro' | 'stopwatch';
 const PANEL_ID: Record<FocusInstrumentMode, string> = { pomodoro: 'pomodoro-motion-panel', stopwatch: 'stopwatch-motion-panel' };
 /** Küreyi saran gövde kalkınca kazanılan boy. */
 const GLOBE_ROOM = 30;
+const MAX_GLOBE = 254;
+const ROW_SAVED = 62;
 /** Giden sayaç bu sürede söner; gelenin yazıları ondan sonra belirir. */
 const LEAVING_MS = 100;
 
@@ -230,8 +233,10 @@ export default function PomodoroScreen({
   }
   const windowHeight = rest.height;
   // Açık Hava'da kadranın çevresinde gövde yoktur; kalan yer küreye gider.
-  const dialSize = air ? fitDial(windowHeight, liquidWeb, GLOBE_ROOM) : fitDial(windowHeight, liquidWeb);
   const sideways = windowWidth >= 640 && windowHeight < 480;
+  // Geniş ekranda aşamalar ile görev yan yana durur; kazanılan satır küreye gider.
+  const abreast = air && !sideways && windowWidth >= 700;
+  const dialSize = air ? Math.min(MAX_GLOBE, fitDial(windowHeight, liquidWeb, GLOBE_ROOM + (abreast ? ROW_SAVED : 0))) : fitDial(windowHeight, liquidWeb);
   const digitScale = dialSize / 224;
 
   const [instrumentMode, setInstrumentMode] = useState<FocusInstrumentMode>('pomodoro');
@@ -529,7 +534,7 @@ export default function PomodoroScreen({
   const phaseCandy = gel.candy(phaseAccent);
   const phaseFace = phaseCandy?.face ?? phaseAccent;
   const phaseFaceInk = phaseCandy?.ink ?? palette.brand.onPrimary;
-  const phaseBorder = stage === 'odak' ? palette.brand.primaryBorder : phaseAccent;
+  const phaseBorder = stage === 'odak' ? palette.brand.primaryBorder : phaseCandy?.edge ?? phaseAccent;
   // Koyu temada seçili yazı bir ton açılır; renkli zeminin üstünde de okunur.
   const phaseInk = stage !== 'odak' ? palette.text[stage === 'kisa_mola' ? 'success' : 'violet'] : palette.isDark ? palette.brand.primaryMuted : palette.text.primary;
 
@@ -726,7 +731,7 @@ export default function PomodoroScreen({
           >
             {instrumentMode === 'stopwatch'
               ? t('KRONOMETRE', 'STOPWATCH')
-              : t('ODAK ZAMANLAYICI', 'FOCUS TIMER')}
+              : air && windowWidth < 350 ? t('ZAMANLAYICI', 'TIMER') : t('ODAK ZAMANLAYICI', 'FOCUS TIMER')}
           </Text>
         </View>}
       </View>
@@ -791,9 +796,9 @@ export default function PomodoroScreen({
   );
   // Aşama ve çalışılan görev
   const aroundDial = (
-    <Animated.View style={[styles.modePanel, aroundHero]}>
+    <Animated.View style={[styles.modePanel, abreast && styles.abreast, aroundHero]}>
     {/* Faz Seçici (Odak · Kısa · Uzun) */}
-    <Animated.View style={quietStyle}>
+    <Animated.View style={[abreast && styles.half, quietStyle]}>
       <SegmentedControl
         slim
         value={stage}
@@ -809,6 +814,7 @@ export default function PomodoroScreen({
       {...ultraSurface(palette.mode, 'card')} testID="focus-linked-task"
       style={[
         styles.focusRow,
+        abreast && styles.half,
         material.row,
         focusedTodo && focusedTodo.id === hiddenFlightTask ? { opacity: 0 } : null,
         {
@@ -890,7 +896,7 @@ export default function PomodoroScreen({
         ]}
       >
         {settings.crtEnabled && !air && <ScreenTexture display={display} radius={insetRadius('lg', 6)} />}
-        <View ref={holdDial} collapsable={false} style={[styles.dialContainer, { width: dialSize, height: dialSize }]}>
+        <View ref={holdDial} collapsable={false} style={[styles.dialContainer, { width: dialSize, height: dialSize }]} {...(air ? STIR_ON_TOUCH : null)}>
           {/* Çalışırken sade, neon parıltısız hassas çevre halkası */}
           {!air && <Animated.View
             pointerEvents="none"
@@ -1187,7 +1193,7 @@ export default function PomodoroScreen({
         backgroundColor={phaseFace}
         pressedBackgroundColor={phaseCandy ? phaseFace : phasePressedAccent}
         style={[
-          styles.primaryBtnWrap,
+          abreast ? styles.primaryWide : styles.primaryBtnWrap,
           { borderColor: phaseBorder },
         ]}
         contentStyle={styles.primaryBtn}
@@ -1299,6 +1305,9 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  abreast: { flexDirection: 'row', alignItems: 'center' },
+  half: { flex: 1, minWidth: 0 },
+  primaryWide: { width: 320 },
   sideways: { flex: 1, flexDirection: 'row', width: '100%', maxWidth: 940, alignSelf: 'center' },
   sideScroll: { flex: 1 },
   sideDial: { flexGrow: 1, justifyContent: 'center', paddingLeft: SPACING.lg, paddingVertical: SPACING.sm },
@@ -1562,6 +1571,7 @@ const styles = StyleSheet.create({
   spoken: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0.01 },
   controlsRow: {
     flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'stretch',
     gap: 10,
   },

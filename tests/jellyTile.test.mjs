@@ -18,7 +18,7 @@ test('every jelly tile up to 2048 has its own taste and carries its number', () 
 
 test('candy buttons and chips keep their navy words readable', () => {
   const source = read('../src/theme/openAir/gel.ts');
-  const candy = [...source.slice(source.indexOf('CANDY:'), source.indexOf('const PLAIN')).matchAll(/'(#[0-9A-F]{6})'/g)].map(([, color]) => color);
+  const candy = [...source.slice(source.indexOf('CANDY:'), source.indexOf('CANDY_LIGHT')).matchAll(/face: '(#[0-9A-F]{6})'/g)].map(([, color]) => color);
   assert.equal(candy.length, 4);
   for (const color of candy) assert.ok(ratio('#06284A', color) >= 4.5, color);
 });

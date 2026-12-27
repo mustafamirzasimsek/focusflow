@@ -6,7 +6,7 @@ import { ColorBlend } from '@/components/ui/ColorBlend';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { isOpenAir } from '@/types/todo';
-import { useGel } from '@/theme/openAir/gel';
+import { CANDY_LIGHT, useGel } from '@/theme/openAir/gel';
 import { FONTS, insetRadius, MIN_TOUCH_TARGET, RADIUS } from '@/theme/tokens';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -88,7 +88,7 @@ export function SelectChip({
   const candy = gel.candy(flavor);
   const ink = air ? candy?.ink ?? palette.brand.onPrimary : accent ?? (palette.isDark ? palette.brand.primaryMuted : palette.text.primary);
   const soft = accentSoft ?? palette.brand.primarySoft;
-  const edge = accentBorder ?? palette.brand.primaryBorder;
+  const edge = candy?.edge ?? accentBorder ?? palette.brand.primaryBorder;
   const restBg = restBackground ?? palette.surface;
   const restInk = restColor ?? palette.inkMuted;
   const pressedBg = palette.surfaceInteractive;
@@ -136,7 +136,7 @@ export function SelectChip({
       }}
       style={[styles.chip, material.key, style, surface]}
     >
-      {air && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.blend, material.accent, { backgroundColor: candy?.face ?? flavor }, lit]} />}
+      {air && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.blend, candy ? CANDY_LIGHT : material.accent, { backgroundColor: candy?.face ?? flavor }, lit]} />}
       {blendKey !== undefined && selected && !air ? <ColorBlend blendKey={blendKey} color={soft} style={styles.blend} /> : null}
       {leading}
       {dotColor ? <Animated.View style={[styles.dot, gel.dot, { backgroundColor: gel.tint(dotColor) }, dot]} /> : null}

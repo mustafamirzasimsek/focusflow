@@ -79,7 +79,7 @@ ${A} ${role('pill hero-pill')} > div { border-radius: 9999px !important; }
 
 /* Ana tuşun üstündeki pencere ışığı: tuşun içinde ayrı bir kapsül. */
 ${A} [data-ultra-surface="hero-pill"]::before {
-  content: ""; position: absolute; left: 11px; right: 11px; top: 2px; height: 44%; z-index: 1; pointer-events: none;
+  content: ""; position: absolute; left: 11px; right: 11px; top: 2px; height: 29%; z-index: 1; pointer-events: none;
   border-radius: 9999px; background: var(--air-gloss);
 }
 ${A} [data-ultra-surface="hero-pill"] > div { z-index: 2; }

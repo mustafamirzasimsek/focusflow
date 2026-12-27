@@ -1,4 +1,4 @@
-import { hasOwnFinish } from '@/types/todo';
+import { hasOwnFinish, isOpenAir } from '@/types/todo';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -26,6 +26,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { SOFT_DOCK } from '@/theme/openAir/softFoot';
 import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
 import type { CategoryId, SortOrder, StatusFilter, TodoItem } from '@/types/todo';
 import { FLIGHT_CONTACT_MS } from '@/utils/arrivals';
@@ -278,6 +279,7 @@ export default function TodoTabScreen({ isActive = true, awayId, onFocusHandoff 
             <ListMotion items={visibleTodos} enabled={isActive && !reducedMotion} onUnseen={handleUnseen}>
             <Animated.FlatList
               testID="todo-list"
+              style={isOpenAir(settings.themeMode) && liquidWeb ? SOFT_DOCK : undefined}
               data={shownTodos}
               keyExtractor={(item) => item.id}
               keyboardShouldPersistTaps="handled"

@@ -5,13 +5,13 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { lightLayer } from '@/theme/material';
 import { MOTION_CURVES, useMotionPreference } from '@/theme/motion';
 import { bubbleLook } from '@/theme/openAir/Bubbles';
-import { CALM_MS, useAwake } from '@/theme/openAir/awake';
+import { CALM_MS, useAwake, useStir } from '@/theme/openAir/awake';
 import type { WaterTone } from './waterLevel';
 
 /** Kürenin yarıçapı, 200 birimlik kadranda. */
 const RADIUS = 72.5;
 const WATER: Record<WaterTone, { stops: readonly [string, string, string, string]; caustic: string }> = {
-  focus: { stops: ['#96EEFB', '#52CCF2', '#1E9DE1', '#0A6CC0'], caustic: '150, 248, 255' },
+  focus: { stops: ['#A8F4FC', '#6CDFF8', '#38BAEE', '#1A8FD8'], caustic: '150, 248, 255' },
   short: { stops: ['#E0FAB0', '#A8E468', '#58BE42', '#2B8C2A'], caustic: '240, 255, 170' },
   long: { stops: ['#F2EAFF', '#D0C0FC', '#A794F0', '#6E58CE'], caustic: '255, 224, 250' },
   done: { stops: ['#FFF9D0', '#FFE683', '#FFC548', '#F0920F'], caustic: '255, 252, 206' },
@@ -67,6 +67,8 @@ const FADE_IN = {
 
 const SPARKS = [{ x: 0.24, y: 0.82, r: 0.036 }, { x: 0.31, y: 0.7, r: 0.022 }, { x: 0.7, y: 0.86, r: 0.044 }, { x: 0.77, y: 0.74, r: 0.026 }, { x: 0.62, y: 0.93, r: 0.024 }] as const;
 
+const FIZZ = [{ x: 0.34, r: 0.07, ms: 900, delay: 60 }, { x: 0.5, r: 0.1, ms: 1050, delay: 0 }, { x: 0.63, r: 0.055, ms: 820, delay: 140 }] as const;
+
 /**
  * Su dolu cam küre: kadranın ortası. Suyun yüksekliği süredir. Su değişince çalkalanır, dokununca canlanır,
  * bırakınca durulur.
@@ -113,6 +115,21 @@ export const WaterGlobe = React.memo(function WaterGlobe({ size, level, tone, da
       withTiming(lean, { duration: quick ? 90 : 260, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }),
       withSpring(0, { damping: 5.5, stiffness: 62, mass: 1, reduceMotion: ReduceMotion.Never })));
   }, [level, live, quick, reducedMotion, tilt]);
+  // Küreye dokunulunca su yana yatar, durulur ve dipten üç kabarcık kalkar.
+  const stir = useStir();
+  const stirred = useRef(stir);
+  const [fizz, setFizz] = useState({ stir, rising: 0 });
+  if (fizz.stir !== stir) setFizz({ stir, rising: live && !reducedMotion ? stir : fizz.rising });
+  const { rising } = fizz;
+  useEffect(() => {
+    if (stirred.current === stir) return;
+    stirred.current = stir;
+    if (!live || reducedMotion) return;
+    cancelAnimation(tilt);
+    tilt.set(withSequence(ReduceMotion.Never,
+      withTiming(stir % 2 ? 6.5 : -6.5, { duration: 170, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }),
+      withSpring(0, { damping: 5.5, stiffness: 78, mass: 1, reduceMotion: ReduceMotion.Never })));
+  }, [live, reducedMotion, stir, tilt]);
   const sway = useAnimatedStyle(() => ({ transform: [{ rotate: `${tilt.get()}deg` }] }));
 
   return (
@@ -137,7 +154,18 @@ export const WaterGlobe = React.memo(function WaterGlobe({ size, level, tone, da
           <View key={x} style={[styles.free, bubbleLook(span * r), { left: span * (x - r / 2), top: span * (y - r / 2) }]} />
         ))}
       </View>
-      <View style={[StyleSheet.absoluteFill, { borderRadius: span / 2 }, RIM]} />
+      {rising > 0 && <View style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: span / 2 }]}>
+        {FIZZ.map(({ x, r, ms, delay }) => (
+          <Animated.View key={`${rising}-${x}`} style={[styles.free, bubbleLook(Math.round(span * r)), { left: span * x, top: span * 0.9 }, {
+            animationName: {
+              '0%': { opacity: 0, transform: [{ translateY: 0 }] }, '18%': { opacity: 1 }, '86%': { opacity: 1 },
+              '100%': { opacity: 0, transform: [{ translateY: -span * Math.max(0.12, level - 0.12) }] },
+            },
+            animationDuration: ms, animationDelay: delay, animationTimingFunction: 'ease-out', animationFillMode: 'both',
+          }]} />
+        ))}
+      </View>}
+      <View style={[StyleSheet.absoluteFill, { borderRadius: span / 2 }, tone === 'done' ? SUN_RIM : RIM]} />
       <Svg width={span} height={span} viewBox="27.5 27.5 145 145" style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id={glossId} x1="0" y1="0" x2="0" y2="1">
@@ -146,7 +174,6 @@ export const WaterGlobe = React.memo(function WaterGlobe({ size, level, tone, da
           </LinearGradient>
         </Defs>
         <Path d="M100 31.5C133 31.5 157 50 162 71C144 85 121 78.5 100 78.5S56 85 38 71C43 50 67 31.5 100 31.5Z" fill={`url(#${glossId})`} opacity={0.66} />
-        <Path d="M46.5 145A70 70 0 0 0 153.5 145" fill="none" stroke="#FFFFFF" strokeWidth={2.5} strokeLinecap="round" opacity={0.55} />
       </Svg>
     </View>
   );
@@ -159,6 +186,11 @@ const NIGHT_INSIDE = lightLayer('radial-gradient(circle at 50% 30%, #F1FFFE 0%, 
 const RIM = {
   ...lightLayer('radial-gradient(circle at 50% 50%, rgba(10, 92, 168, 0) 56%, rgba(10, 92, 168, 0.28) 65%, rgba(8, 63, 124, 0.52) 69.4%, rgba(255, 255, 255, 0.92) 70.7%)'),
   boxShadow: 'inset 0px 0px 0px 1px rgba(255, 255, 255, 0.7)',
+};
+/** Güneşin kenarı mavi değil kehribardır; sarının üstünde mavi gölge haki görünür. */
+const SUN_RIM = {
+  ...lightLayer('radial-gradient(circle at 50% 50%, rgba(226, 134, 0, 0) 54%, rgba(226, 134, 0, 0.26) 64%, rgba(204, 104, 0, 0.5) 69.4%, rgba(255, 255, 255, 0.92) 70.7%)'),
+  boxShadow: 'inset 0px 0px 0px 1px rgba(255, 252, 226, 0.8)',
 };
 
 const styles = StyleSheet.create({

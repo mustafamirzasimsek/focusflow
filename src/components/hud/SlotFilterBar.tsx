@@ -15,7 +15,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
-import { CATEGORY_LIST, type CategoryId, type SortOrder, type StatusFilter } from '@/types/todo';
+import { CATEGORY_LIST, isOpenAir, type CategoryId, type SortOrder, type StatusFilter } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
 interface SlotFilterBarProps {
@@ -218,7 +218,7 @@ export function SlotFilterBar({
               setCategoriesExpanded((expanded) => !expanded);
             }}
             trailing={<DisclosureGlyph open={categoriesExpanded} color={categoryLabel ? palette.brand.primary : palette.inkMuted} />}
-            style={styles.categoryDisclosure}
+            style={[styles.categoryDisclosure, isOpenAir(palette.mode) && styles.roomy]}
           />
         ) : null}
         {!compactCategories ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.inlineCategories}
@@ -290,6 +290,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   filterLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: SPACING.sm },
+  // Tam yuvarlak uçta yazı düz bölgede başlar.
+  roomy: { paddingHorizontal: 18 },
   categoryDisclosure: { minWidth: 0, flex: 1, justifyContent: 'space-between' },
   inlineCategories: { flex: 1, minWidth: 0 },
   wrappedCategories: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: SPACING.sm },

@@ -12,6 +12,7 @@ import { shieldTaps } from '@/components/ui/TapShield';
 import { usePomodoroSeconds } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
+import { SheetSky } from '@/components/openAir/Backdrop';
 import { JELLY_INK, jellyTile } from '@/components/openAir/jellyTile';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -282,6 +283,7 @@ export const Game2048Modal = React.memo(function Game2048Modal({ visible, breakR
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }, motion.scrim]} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <Animated.View ref={panel} testID="2048-motion-panel" {...ultraSurface(palette.mode, 'modal')} style={[styles.panel, { backgroundColor: air ? palette.surfaceElevated : palette.bg, borderColor: palette.borderSubtle }, motion.panel]}>
+            <SheetSky />
             <Animated.View style={[styles.content, motion.content]}>
             <View style={styles.header}>
               <View style={styles.heading}>
@@ -340,7 +342,7 @@ export const Game2048Modal = React.memo(function Game2048Modal({ visible, breakR
 const styles = StyleSheet.create({
   overlay: { flex: 1 },
   scroll: { flexGrow: 1, paddingHorizontal: 12, paddingVertical: 18, justifyContent: 'center', alignItems: 'center' },
-  panel: { width: '100%', maxWidth: 376, padding: 14, borderWidth: 1, borderRadius: RADIUS.lg },
+  panel: { width: '100%', maxWidth: 376, padding: 14, borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden' },
   content: { gap: 10 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   heading: { gap: 2 },

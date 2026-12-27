@@ -139,13 +139,15 @@ export const World = React.memo(function World({ dark, hour, progress }: { dark:
       </Animated.View>
 
       <Animated.View style={[styles.free, { left: 0, top: -CREST, width, height: height + CREST }, waterline(under, height + CREST + 12, reducedMotion)]}>
-        <Crest width={width} fill={dark ? '#2C8FA6' : '#A6F1F8'} line={dark ? 'rgba(200, 255, 244, 0.9)' : 'rgba(255, 255, 255, 0.95)'} />
+        <Crest width={width} fill={dark ? '#1C6C8A' : '#A6F1F8'} line={dark ? 'rgba(200, 255, 244, 0.9)' : 'rgba(255, 255, 255, 0.95)'} />
         <View style={[styles.free, styles.clip, { left: 0, right: 0, top: CREST, bottom: 0 }, lightLayer(DEEP[dark ? 'night' : 'day'])]}>
           <Image source={ART.caustic} resizeMode="stretch" style={[styles.free, {
             left: -width * 0.16, bottom: -30, width: width * 1.32, height: Math.min(260, height * 0.3), opacity: dark ? 0.2 : 0.36,
             transform: [{ perspective: 320 }, { rotateX: '46deg' }],
           }]} />
           <Rays turn={turn} width={width} height={height} dark={dark} still={reducedMotion} />
+          {/* Gece ışık huzmesi başlığın arkasında başlamaz; yazı sakin suyun üstünde kalır. */}
+          {dark && <View style={[styles.free, { left: 0, right: 0, top: 0, height: 150 }, lightLayer('linear-gradient(180deg, rgba(20, 84, 116, 0.94) 0%, rgba(20, 84, 116, 0.8) 46%, rgba(20, 84, 116, 0) 100%)')]} />}
           {under && !reducedMotion && <SlowBubbles width={width} height={height} turn={turn} />}
         </View>
       </Animated.View>

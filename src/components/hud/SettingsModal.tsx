@@ -1,5 +1,6 @@
 import { ThemeCurtain } from '@/components/ui/ThemeCurtain';
 import { useOpticalDemo } from '@/theme/OpticalDemoContext';
+import { SheetSky } from '@/components/openAir/Backdrop';
 import { OpenAirGate } from '@/components/openAir/OpenAirGate';
 import { hasOwnFinish, isOpenAir, isUltraTheme } from '@/types/todo';
 import Constants from 'expo-constants';
@@ -525,14 +526,15 @@ export function SettingsModal({
               },
             ]}
           >
+            <SheetSky height={170} />
             <Animated.View style={[styles.dialogContent, motion.content]}>
             {/* Üst Başlık Bandı */}
             <View
               style={[
                 styles.headerBar,
                 {
-                  backgroundColor: crystal && glass ? 'transparent' : glassTint(palette.surfaceSecondary, palette.isDark, glass),
-                  borderBottomColor: palette.borderSubtle,
+                  backgroundColor: (crystal && glass) || isOpenAir(palette.mode) ? 'transparent' : glassTint(palette.surfaceSecondary, palette.isDark, glass),
+                  borderBottomColor: isOpenAir(palette.mode) ? 'transparent' : palette.borderSubtle,
                 },
               ]}
             >
@@ -602,7 +604,7 @@ export function SettingsModal({
                     onPress={() => jumpTo(id)}
                     backgroundColor={palette.surfaceSecondary} pressedBackgroundColor={palette.surfacePressed}
                     style={[styles.sectionLink, material.key, { borderColor: palette.borderSubtle }]}>
-                    <Text style={[styles.sectionLinkText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{sectionNames[id]}</Text>
+                    <Text style={[styles.sectionLinkText, isOpenAir(palette.mode) && styles.centered, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{sectionNames[id]}</Text>
                   </TactilePressable>
                 ))}
               </View>
@@ -1620,6 +1622,7 @@ const styles = StyleSheet.create({
     flexGrow: 1, flexBasis: '45%', minWidth: MIN_TOUCH_TARGET, minHeight: MIN_TOUCH_TARGET,
     borderWidth: 1, borderRadius: airRadius('key'), paddingVertical: 7, paddingHorizontal: 8, justifyContent: 'center',
   },
+  centered: { textAlign: 'center' },
   sectionLinkText: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
   stackedRow: { flexDirection: 'column' },
   stackedSetting: { flexDirection: 'column', alignItems: 'stretch' },

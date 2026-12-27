@@ -19,12 +19,12 @@ export function airRecipes(dark: boolean, shadeRgb: string): SurfaceRecipes {
     return {
       card: {
         light: `radial-gradient(ellipse 120% 44px at 50% 0%, rgba(214, 246, 255, 0.3) 0%, rgba(214, 246, 255, 0) 100%), `
-          + `linear-gradient(180deg, rgba(132, 196, 238, 0.16) 0%, rgba(132, 196, 238, 0) 48%, rgba(60, 170, 190, 0.12) 100%)`,
+          + `linear-gradient(180deg, rgba(120, 214, 238, 0.13) 0%, rgba(120, 214, 238, 0) 48%, rgba(60, 200, 196, 0.13) 100%)`,
         shadow: `inset 0px 1px 0px rgba(214, 246, 255, 0.6), inset 0px -16px 22px -16px ${rgba(water, 0.34)}, 0px 14px 24px -14px ${shade(0.95)}`,
       },
       row: {
         light: `radial-gradient(ellipse 120% 32px at 50% 0%, rgba(214, 246, 255, 0.24) 0%, rgba(214, 246, 255, 0) 100%), `
-          + `linear-gradient(180deg, rgba(132, 196, 238, 0.12) 0%, rgba(132, 196, 238, 0) 50%, rgba(60, 170, 190, 0.1) 100%)`,
+          + `linear-gradient(180deg, rgba(120, 214, 238, 0.1) 0%, rgba(120, 214, 238, 0) 50%, rgba(60, 200, 196, 0.11) 100%)`,
         shadow: `inset 0px 1px 0px rgba(214, 246, 255, 0.5), inset 0px -12px 16px -14px ${rgba(water, 0.28)}, 0px 8px 16px -11px ${shade(0.95)}`,
       },
       well: {
@@ -54,17 +54,17 @@ export function airRecipes(dark: boolean, shadeRgb: string): SurfaceRecipes {
   return {
     card: {
       light: `radial-gradient(ellipse 120% 46px at 50% 0%, ${white(0.9)} 0%, ${white(0)} 100%), `
-        + `linear-gradient(180deg, ${white(0.42)} 0%, ${white(0)} 48%, rgba(222, 246, 255, 0.34) 100%)`,
-      shadow: `inset 0px 1px 0px ${white(1)}, inset 0px 0px 0px 1px ${white(0.6)}, inset 0px -16px 22px -16px ${rgba(sky, 0.62)}, 0px 14px 24px -14px ${shade(0.55)}`,
+        + `linear-gradient(180deg, ${white(0.4)} 0%, ${white(0)} 44%, rgba(190, 236, 255, 0.36) 100%)`,
+      shadow: `inset 0px 1px 0px ${white(1)}, inset 0px 0px 0px 1px ${white(0.66)}, inset 0px -16px 22px -16px ${rgba(sky, 0.62)}, 0px 14px 24px -14px ${shade(0.55)}`,
     },
     row: {
       light: `radial-gradient(ellipse 120% 34px at 50% 0%, ${white(0.85)} 0%, ${white(0)} 100%), `
-        + `linear-gradient(180deg, ${white(0.36)} 0%, ${white(0)} 50%, rgba(222, 246, 255, 0.3) 100%)`,
+        + `linear-gradient(180deg, ${white(0.36)} 0%, ${white(0)} 46%, rgba(190, 236, 255, 0.34) 100%)`,
       shadow: `inset 0px 1px 0px ${white(1)}, inset 0px 0px 0px 1px ${white(0.55)}, inset 0px -12px 16px -14px ${rgba(sky, 0.6)}, 0px 8px 16px -11px ${shade(0.5)}`,
     },
     well: {
-      light: `linear-gradient(180deg, rgba(8, 84, 148, 0.3) 0%, rgba(8, 84, 148, 0.08) 46%, ${white(0.12)} 100%)`,
-      shadow: `inset 0px 2px 5px rgba(4, 50, 100, 0.34), 0px 1px 0px ${white(0.85)}`,
+      light: `linear-gradient(180deg, rgba(88, 200, 248, 0.62) 0%, rgba(150, 226, 253, 0.42) 46%, ${white(0.34)} 100%)`,
+      shadow: `inset 0px 2px 5px rgba(10, 98, 188, 0.34), inset 0px 0px 0px 1px rgba(40, 140, 208, 0.2), 0px 1px 0px ${white(0.85)}`,
     },
     key: {
       light: `linear-gradient(180deg, ${white(0.96)} 0%, ${white(0.56)} 48%, rgba(150, 208, 242, 0.36) 51%, ${white(0.34)} 80%, ${white(0.78)} 100%)`,
@@ -82,8 +82,8 @@ export function airRecipes(dark: boolean, shadeRgb: string): SurfaceRecipes {
 
 /** Yüzeylerin ne kadar gökyüzü geçirdiği. Yazı, dünyanın en koyu ve en parlak yerinin üstünde de okunur. */
 export const AIR_BODY = {
-  light: { surface: 0.8, surfaceSecondary: 0.8, surfaceAlt: 0.78, bgSecondary: 0.82, divider: 0.8, borderSubtle: 0.72 },
-  dark: { surface: 0.82, surfaceSecondary: 0.82, surfaceAlt: 0.78, bgSecondary: 0.7, divider: 0.7, borderSubtle: 0.72 },
+  light: { surface: 0.68, surfaceSecondary: 0.68, surfaceAlt: 0.68, bgSecondary: 0.78, divider: 0.8, borderSubtle: 0.72 },
+  dark: { surface: 0.75, surfaceSecondary: 0.75, surfaceAlt: 0.75, bgSecondary: 0.6, divider: 0.7, borderSubtle: 0.72 },
 } as const;
 
 /** Rakamların ve durum yazısının rengi: suyun ve camın üstünde gündüz de gece de lacivert. */

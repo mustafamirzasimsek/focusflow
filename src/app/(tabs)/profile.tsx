@@ -1,4 +1,4 @@
-import { hasOwnFinish } from '@/types/todo';
+import { hasOwnFinish, isOpenAir } from '@/types/todo';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import React, { useEffect, useState } from 'react';
@@ -41,6 +41,7 @@ import { SHOW_SUBSCRIPTIONS } from '@/types/subscription';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { useGel } from '@/theme/openAir/gel';
+import { SOFT_DOCK } from '@/theme/openAir/softFoot';
 import {
   airRadius,
   FONTS,
@@ -99,6 +100,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
   const material = useMaterial();
   const ultra = hasOwnFinish(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
+  const air = isOpenAir(settings.themeMode);
   const seeThrough = settings.liquidGlass || ultra;
   const profileHeaderAnchor = useTourAnchor('profile-header');
   const accountAnchor = useTourAnchor('account');
@@ -504,11 +506,12 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         <ScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.scrollContent, liquidWeb && { paddingBottom: SPACING.xxl + LIQUID_DOCK_CLEARANCE }]}
+          style={air && SOFT_DOCK}
+          contentContainerStyle={[styles.scrollContent, air && styles.airTop, liquidWeb && { paddingBottom: SPACING.xxl + LIQUID_DOCK_CLEARANCE }]}
         >
           {/* Asimetrik Editoryal Profil Üst Bandı */}
-          <View style={styles.editorialMasthead}>
-            <View style={styles.mastheadBrand}>
+          <View style={[styles.editorialMasthead, air && styles.airMasthead]}>
+            <View style={[styles.mastheadBrand, air && styles.airBrand]}>
               <ModuleBadge kind="profile" palette={palette} />
               <View ref={profileHeaderAnchor} collapsable={false} style={styles.mastheadLeft}>
               <Text
@@ -1160,6 +1163,10 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
     gap: SPACING.lg,
   },
+  // Açık Hava: tuşların ortası ve başlığın solu bütün sekmelerde aynı yerdedir.
+  airTop: { paddingTop: 8 },
+  airMasthead: { height: 54, alignItems: 'center', paddingHorizontal: 0 },
+  airBrand: { gap: 10 },
   editorialMasthead: {
     flexDirection: 'row',
     alignItems: 'flex-end',

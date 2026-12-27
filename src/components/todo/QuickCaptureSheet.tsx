@@ -15,7 +15,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
+import { FONTS, insetRadius, RADIUS, SPACING } from '@/theme/tokens';
 import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
 import type { FlightRect } from '@/components/nav/focusFlightGeometry';
 import { attempt } from '@/utils/attempt';
@@ -258,6 +258,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   input: {
+    borderRadius: insetRadius('md', 1),
     paddingHorizontal: 12,
     paddingVertical: 12,
     fontSize: 14.5,

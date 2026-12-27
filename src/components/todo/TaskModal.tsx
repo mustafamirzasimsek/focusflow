@@ -28,7 +28,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { airRadius, FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
+import { airRadius, FONTS, insetRadius, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import {
   CATEGORY_LIST,
   PRIORITY_LIST,
@@ -796,6 +796,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   input: {
+    // Odak halkası alanın köşesini izler; köşesiz bırakılınca çerçeve onu kesiyordu.
+    borderRadius: insetRadius('md', 1),
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 14,
@@ -872,6 +874,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   subtaskInput: {
+    borderRadius: insetRadius('md', 1),
     paddingHorizontal: 11,
     paddingVertical: 11,
     fontSize: 14,

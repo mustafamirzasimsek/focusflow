@@ -53,7 +53,7 @@ export function sunLayer(sky: Sky): string {
 /** Suyun altı: yukarıda ışık, aşağıda derinlik. */
 export const DEEP = {
   day: 'linear-gradient(180deg, #A6F1F8 0%, #62DAF0 14%, #2BB6E4 42%, #0F8ACB 74%, #0A6CAF 100%)',
-  night: 'linear-gradient(180deg, #2C8FA6 0%, #15698F 16%, #0D4C7C 44%, #093562 76%, #06264C 100%)',
+  night: 'linear-gradient(180deg, #1C6C8A 0%, #15608A 16%, #0D4C7C 44%, #093562 76%, #06264C 100%)',
 } as const;
 
 /** Yükselen suyun önünden geçen ışıklı şerit: ekranın önündeki su çizgisi. */

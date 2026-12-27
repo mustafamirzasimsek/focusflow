@@ -444,6 +444,7 @@ export const TodoItemCard = memo(function TodoItemCard({
   // The thin task edge follows the gesture instead of carrying the resting
   // task-priority color into the completion preview.
   const gel = useGel();
+  const sunkFace = gel.done ?? palette.bgSecondary;
   const restingPriorityColor = gel.tint(item.completed ? palette.success : priorityColor);
   const priorityEdgeStyle = useAnimatedStyle(() => {
     const distance = translateX.get();
@@ -547,12 +548,12 @@ export const TodoItemCard = memo(function TodoItemCard({
                 styles.cardSurface,
                 sunk ? null : material.rowFace,
                 {
-                  backgroundColor: sunk ? palette.bgSecondary : raisedLinked ? palette.surfaceElevated : palette.surface,
+                  backgroundColor: sunk ? sunkFace : raisedLinked ? palette.surfaceElevated : palette.surface,
                   borderColor: sunk ? palette.divider : raisedLinked ? palette.brand.primaryBorder : palette.borderSubtle,
                 },
               ]}
             >
-              {sunk ? null : <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, { backgroundColor: palette.bgSecondary }, washStyle]} />}
+              {sunk ? null : <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, { backgroundColor: sunkFace }, washStyle]} />}
               {/* Dokunuş bütün satırı aydınlatır; vurgu kartın köşelerini izler. */}
               <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, { backgroundColor: palette.surfaceInteractive }, bodyPressStyle]} />
               <Animated.View
