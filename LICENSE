@@ -1,21 +1,37 @@
-The MIT License (MIT)
+Butino
+Telif hakkı (c) 2026 Mustafa Mirza Şimşek. Tüm hakları saklıdır.
 
-Copyright (c) 2026 Mustafa Mirza Şimşek
+Bu depodaki kaynak kod, tasarım, görsel, ses ve metinler Mustafa Mirza
+Şimşek'e aittir. Yazılı izni olmadan tamamı ya da bir bölümü kopyalanamaz,
+değiştirilemez, dağıtılamaz, yayımlanamaz, satılamaz veya başka bir üründe
+kullanılamaz.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Önceki sürümler: 27 Aralık 2026'ya kadar MIT Lisansı ile herkese açık
+yayımlanan sürümler, o lisansla alanlar için MIT Lisansı altında kalır.
+Bu metin o izni geri almaz; bundan sonraki sürümler için geçerlidir.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Üçüncü taraf bileşenler kendi lisanslarına bağlıdır. Örnekler:
+src/theme/vendor/liquid-glass (MIT), assets/open-air içindeki Butino Air
+yazı tipi (SIL Open Font License 1.1) ve package.json'daki paketler.
+
+------------------------------------------------------------------------
+
+Butino
+Copyright (c) 2026 Mustafa Mirza Şimşek. All rights reserved.
+
+The source code, design, images, sounds and texts in this repository belong
+to Mustafa Mirza Şimşek. No part of them may be copied, modified,
+distributed, published, sold or used in another product without the owner's
+written permission.
+
+Earlier versions: versions published openly under the MIT License up to
+27 December 2026 stay under the MIT License for those who received them
+under it. This text does not withdraw that permission; it applies to the
+versions that follow.
+
+Third-party components keep their own licenses, for example
+src/theme/vendor/liquid-glass (MIT), the Butino Air fonts in assets/open-air
+(SIL Open Font License 1.1) and the packages listed in package.json.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+IMPLIED.

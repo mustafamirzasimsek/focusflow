@@ -2,19 +2,20 @@
 
 [![CI](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml/badge.svg)](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml)
 [![Live web demo](https://img.shields.io/badge/demo-live%20web-264AD4)](https://mustafamirzasimsek.github.io/focusflow/)
-[![MIT License](https://img.shields.io/badge/license-MIT-4CC38A)](LICENSE)
 [![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-111315)](https://expo.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6)](https://www.typescriptlang.org/)
 
 [English](README.en.md) · [Türkçe](README.md)
 
-**Organize your tasks, stay focused, and keep track of important dates.** Butino is a mobile-first, open-source focus app with an offline-first design. It brings your task list, 24-segment Pomodoro timer, lap stopwatch, event countdowns, and focus stats into one place.
+**Organize your tasks, stay focused, and keep track of important dates.** Butino is a mobile-first focus app with an offline-first design. It brings your task list, 24-segment Pomodoro timer, lap stopwatch, event countdowns, and focus stats into one place.
 
 [Try the web demo](https://mustafamirzasimsek.github.io/focusflow/) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/mustafamirzasimsek/focusflow/issues)
 
+**Closed source.** This repository is private and all rights are reserved ([license](LICENSE)). The web demo is open to everyone and holds only built files: [how it is published](docs/web-demo.md).
+
 ## Why Butino?
 
-You can turn a task into a focus session, check how long you have until a deadline, and see how much time you focused this week without switching apps. An account is not required for the core workflow. For developers, Butino also provides an Expo Router example with TypeScript, animated touch gestures, bilingual UI, reusable theme tokens, local persistence, and optional Supabase access protected by row-level security.
+You can turn a task into a focus session, check how long you have until a deadline, and see how much time you focused this week without switching apps. An account is not required for the core workflow. Under the hood: Expo Router and TypeScript, animated touch gestures, a bilingual UI, reusable theme tokens, local persistence, and optional Supabase access protected by row-level security.
 
 ## Highlights
 
@@ -43,7 +44,7 @@ You can turn a task into a focus session, check how long you have until a deadli
 
 ### Run from source on mobile or web
 
-Use Node.js 22 (the version used in CI) and a compatible Expo Go app if testing on a phone.
+With access to this repository, use Node.js 22 (the version used in CI) and a compatible Expo Go app if testing on a phone.
 
 ```sh
 git clone https://github.com/mustafamirzasimsek/focusflow.git
@@ -113,6 +114,6 @@ npm test
 
 Future work is tracked in [GitHub Issues](https://github.com/mustafamirzasimsek/focusflow/issues).
 
-## Community and license
+## More
 
-[Contributing guide](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md) · [MIT license](LICENSE)
+[Development rules](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md) · [License: all rights reserved](LICENSE)

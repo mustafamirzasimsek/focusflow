@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import { privacyPath } from '../scripts/add-privacy-page.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -94,7 +95,8 @@ test('a KVKK privacy notice exists and is reachable where data is collected and 
   for (const part of ['Veri sorumlusu', 'amaçlarla', 'Toplama yöntemi ve hukuki sebep', 'Kimlere ve hangi amaçla aktarılır', '11. maddesi', 'Butino Privacy Notice']) {
     assert.ok(notice.includes(part), part);
   }
-  assert.match(read('src/utils/legalLinks.ts'), /docs\/aydinlatma-metni\.md/);
+  // The source is private, so the app opens the page that the web build makes from this text.
+  assert.ok(read('src/utils/legalLinks.ts').includes(`'https://mustafamirzasimsek.github.io${privacyPath}'`));
   // The controller and contact address come from the owner; keep them in both languages.
   assert.match(notice, /geliştiricisi Mustafa Mirza Şimşek'tir/);
   assert.match(notice, /The data controller is Mustafa Mirza Şimşek/);

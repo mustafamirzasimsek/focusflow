@@ -1,12 +1,12 @@
-# Contributing to Butino
+# Developing Butino
 
-Thank you for your interest in contributing to **Butino**! Bug fixes, accessibility improvements, new themes, localization refinements, and architectural improvements are all welcome.
+**Butino** is closed source: this repository is private and all rights are reserved ([license](LICENSE)). These rules are for people whom the owner has given access.
 
 ## Development Setup
 
-1. Fork the repository and clone your fork:
+1. Clone the repository:
    ```bash
-   git clone https://github.com/<your-username>/focusflow.git
+   git clone https://github.com/mustafamirzasimsek/focusflow.git
    cd focusflow
    npm install
    ```

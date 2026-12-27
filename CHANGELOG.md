@@ -4,6 +4,11 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Butino artık kapalı kaynak: tüm hakları saklıdır. MIT ile yayımlanmış önceki sürümler MIT altında kalır. / Butino is now closed source, all rights reserved. Earlier versions published under MIT stay under MIT.
+- Aydınlatma Metni kendi sayfasında açılır. / The privacy notice opens on its own page.
+
 ## [2.2.0] - 2026-12-26
 
 ### Türkçe

@@ -74,6 +74,8 @@ jobs:
           node scripts/prepare-public-offline.mjs github-pages dist
           touch dist/.nojekyll
           cp dist/index.html dist/404.html
+          # The repository is private and the site is open: the notice needs a page there, and only built files may go.
+          node scripts/add-privacy-page.mjs dist
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
