@@ -54,7 +54,7 @@ for f in (out/'js').glob('*.js'):
         if p.suffix=='.png':
             return '"data:image/png;base64,'+base64.b64encode(p.read_bytes()).decode()+'"'
         d='s' if p.suffix=='.wav' else 'f'
-        if d=='f' and base not in used: print('unused',base)
+        if d=='f' and base not in used and '/open-air/puf/' not in m.group(1): print('unused',base)
         else: shutil.copy(p,out/d/(base+p.suffix))
         return '(globalThis.__BUTINO_ROOT__+"%s/%s%s")'%(d,base,p.suffix)
     s=re.sub(r'\(globalThis\.__BUTINO_ROOT__\+"(assets/[^"]+)"\)',rep,s)
