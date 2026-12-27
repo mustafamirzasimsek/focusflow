@@ -1,0 +1,51 @@
+# Temporary: the same steps as CI and the Pages build, tried before main.
+name: Rehearsal
+on:
+  push:
+    branches: ['claude/butino-frutiger-aero-2gwfxw']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: bash scripts/scan-git-secrets.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npx tsc --noEmit
+      - run: npx eslint . --max-warnings=0
+      - run: npm test
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Build as Pages does
+        env:
+          GITHUB_PAGES: 'true'
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: ${{ vars.BUTINO_EMAIL_AUTH_ENABLED == 'true' && 'true' || 'false' }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.BUTINO_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BUTINO_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [[ "$EXPO_PUBLIC_BUTINO_EMAIL_AUTH" != "true" ]]; then unset EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY; fi
+          npx expo export --platform web
+          node scripts/harden-public-web.mjs dist/index.html
+          node scripts/add-home-screen-icon.mjs dist
+          node scripts/add-launch-shell.mjs dist
+          node scripts/prepare-public-offline.mjs github-pages dist
+          mkdir -p /tmp/root && cp -r dist /tmp/root/focusflow && cp dist/index.html /tmp/root/
+      - run: BASE=/focusflow SCENES=./aero.mjs node scripts/visual/capture.mjs /tmp/root /tmp/pack "^(gun-(1-liste|2-odak|3a)|gece-1-liste|kapi-(1|6))" || echo "RESULT capture failed"
+        timeout-minutes: 8
+      - run: |
+          echo "===PACK-BEGIN==="
+          tar cf - -C /tmp/pack . | base64 -w 6000
+          echo "===PACK-END==="
