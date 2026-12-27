@@ -28,12 +28,31 @@ test('the very short button cue cannot cut off app events or overlap an alert', 
   assert.equal(alarm.canPlay(), false);
 });
 
-test('the original button cue is mono, under 80ms and has no clipped samples', () => {
-  const wav = readFileSync(new URL('../assets/sounds/ui_tap.wav', import.meta.url));
+test('a control with its own sound does not get the shared tap on top', () => {
+  const own = { closest: (selector) => selector.includes('[data-own-sound]') ? {} : null };
+  assert.equal(isAudibleUiControl({ isTrusted: true, button: 0, target: { closest: () => own } }), false);
+});
+
+test('a finger can always be heard over a finished event, never over an alert, and one touch makes one sound', () => {
+  let now = 0;
+  const gate = createSoundPlaybackGate(() => now);
+  gate.request(soundPriority(false, false, false), 600).played();
+  now = 40;
+  assert.ok(gate.request(soundPriority(false, true, false), 26)?.canPlay());
+  now = 50;
+  assert.equal(gate.request(soundPriority(false, true, false), 26), null);
+  now = 70;
+  assert.ok(gate.request(soundPriority(false, true, false), 26)?.canPlay());
+});
+
+test('the button cues are mono, under 80ms and have no clipped samples', () => {
+  for (const take of [1, 2, 3]) {
+  const wav = readFileSync(new URL(`../assets/sounds/ui_tap_${take}.wav`, import.meta.url));
   assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
   assert.equal(wav.readUInt16LE(22), 1);
-  assert.equal((wav.length - 44) / 48000, 0.078);
+  assert.ok((wav.length - 44) / 2 / wav.readUInt32LE(24) < 0.08);
   let peak = 0;
   for (let i = 44; i < wav.length; i += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(i)));
   assert.ok(peak > 4800 && peak < 7000);
+  }
 });

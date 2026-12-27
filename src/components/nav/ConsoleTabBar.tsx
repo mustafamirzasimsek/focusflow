@@ -1,5 +1,8 @@
 import { OpticalTrial } from '@/theme/OpticalTrial';
-import { isUltraTheme } from '@/types/todo';
+import { hasOwnFinish, isOpenAir } from '@/types/todo';
+import { useGel } from '@/theme/openAir/gel';
+import { AirObject, type AirObjectName } from '@/components/openAir/AirObject';
+import { useMaterial } from '@/theme/material';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
 import { playNativeUiTap } from '@/utils/soundEffects';
@@ -15,8 +18,8 @@ import {
 } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   interpolate,
-  interpolateColor,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -35,12 +38,15 @@ import { useAppData, usePomodoroSeconds } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import {
+  MOTION_CURVES,
   MOTION_DURATIONS,
   MOTION_SPRINGS,
   useMotionPreference,
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
+  airRadius,
+  PALETTES,
   FONTS,
   NUMERIC_TEXT_STYLE,
   type Palette,
@@ -50,12 +56,17 @@ import {
 import type { SyncStatus } from '@/types/auth';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { formatCountdown } from '@/utils/pomodoroHelpers';
+import { TAB_LABELS } from './tabLabels';
 import { useDockScrub } from './useDockScrub';
 
 export interface ConsoleTabBarProps {
   activeIndex: number;
   onSelectIndex: (index: number) => void;
   onScrubCommit: (index: number) => void;
+  /** Liste sekmesinin simgesi; yakalanan fikir buraya düşer. */
+  catchAnchor?: React.Ref<React.ComponentRef<typeof View>>;
+  /** Her artışta simge, düşen fişi alıp hafifçe esner. */
+  caught?: number;
   activeIndexSV: SharedValue<number>;
   pagerProgress: SharedValue<number>;
   insets: EdgeInsets;
@@ -63,40 +74,23 @@ export interface ConsoleTabBarProps {
 
 const TAB_GAP = 8;
 
-const TAB_ITEMS = [
-  {
-    key: 'index',
-    routeName: 'index',
-    labelTr: 'Liste',
-    labelEn: 'Tasks',
-    a11yTr: 'Liste sekmesi',
-    a11yEn: 'Tasks tab',
-  },
-  {
-    key: 'pomodoro',
-    routeName: 'pomodoro',
-    labelTr: 'Odak',
-    labelEn: 'Focus',
-    a11yTr: 'Odak sekmesi',
-    a11yEn: 'Focus tab',
-  },
-  {
-    key: 'countdown',
-    routeName: 'countdown',
-    labelTr: 'Geri Sayım',
-    labelEn: 'Countdowns',
-    a11yTr: 'Geri Sayım sekmesi',
-    a11yEn: 'Countdowns tab',
-  },
-  {
-    key: 'profile',
-    routeName: 'profile',
-    labelTr: 'Profil',
-    labelEn: 'Profile',
-    a11yTr: 'Profil sekmesi',
-    a11yEn: 'Profile tab',
-  },
-] as const;
+/** Adları `TAB_LABELS` içindedir, aynı sırayla. */
+const TAB_ROUTES = ['index', 'pomodoro', 'countdown', 'profile'] as const;
+
+const SIGNATURE_MS = 460;
+
+/**
+ * Seçilen sekmenin simgesi kendi işini bir kez yapar: kart yuvasına oturur, saat kurulur,
+ * kum saati döner, profil başını eğer. Sonunda her simge başladığı yerdedir.
+ */
+function iconSignature(routeName: string, v: number) {
+  'worklet';
+  const fade = 1 - v;
+  if (routeName === 'countdown') return { y: 0, turn: 180 * v };
+  if (routeName === 'pomodoro') return { y: 0, turn: Math.sin(v * Math.PI * 3) * 20 * fade };
+  if (routeName === 'index') return { y: Math.sin(v * Math.PI) * 3.5, turn: 0 };
+  return { y: Math.sin(v * Math.PI * 2) * -2.4 * fade, turn: Math.sin(v * Math.PI * 2) * 7 * fade };
+}
 
 interface ConsoleTabItemProps {
   routeName: string;
@@ -113,6 +107,8 @@ interface ConsoleTabItemProps {
   hasUser: boolean;
   syncStatus: SyncStatus;
   onPress: () => void;
+  anchor?: React.Ref<React.ComponentRef<typeof View>>;
+  caught: number;
 }
 
 function ConsoleTabItem({
@@ -130,6 +126,8 @@ function ConsoleTabItem({
   hasUser,
   syncStatus,
   onPress,
+  anchor,
+  caught,
 }: ConsoleTabItemProps) {
   const isPomodoro = routeName === 'pomodoro';
   const remainingSeconds = usePomodoroSeconds(isPomodoro && hasActiveTimerProgress);
@@ -140,6 +138,7 @@ function ConsoleTabItem({
   const iconScale = useSharedValue(isFocused ? 1.03 : 1);
   const focusProgress = useSharedValue(isFocused ? 1 : 0);
   const pressProgress = useSharedValue(0);
+  const signature = useSharedValue(0);
   const prevFocusedRef = useRef(isFocused);
 
   useEffect(() => {
@@ -147,6 +146,8 @@ function ConsoleTabItem({
     prevFocusedRef.current = isFocused;
 
     if (reducedMotion) {
+      cancelAnimation(signature);
+      signature.set(0);
       focusProgress.set(isFocused ? 1 : 0);
       iconScale.set(1);
       return;
@@ -155,6 +156,8 @@ function ConsoleTabItem({
     focusProgress.set(withSpring(isFocused ? 1 : 0, MOTION_SPRINGS.snappy));
 
     if (justFocused) {
+      signature.set(0);
+      signature.set(withTiming(1, { duration: SIGNATURE_MS, easing: MOTION_CURVES.move }));
       iconScale.set(
         withSequence(
           withSpring(1.12, MOTION_SPRINGS.tactile),
@@ -164,7 +167,16 @@ function ConsoleTabItem({
     } else {
       iconScale.set(withSpring(isFocused ? 1.03 : 1, MOTION_SPRINGS.snappy));
     }
-  }, [focusProgress, iconScale, isFocused, reducedMotion]);
+  }, [focusProgress, iconScale, isFocused, reducedMotion, signature]);
+
+  const give = useSharedValue(0);
+  useEffect(() => {
+    if (!caught || reducedMotion) return;
+    give.set(withSequence(
+      withTiming(1, { duration: 60, easing: MOTION_CURVES.enter }),
+      withSpring(0, MOTION_SPRINGS.tactile),
+    ));
+  }, [caught, give, reducedMotion]);
 
   const contentAnimatedStyle = useAnimatedStyle(() => {
     const press = pressProgress.get();
@@ -182,12 +194,16 @@ function ConsoleTabItem({
       ? 0
       : interpolate(focusProgress.get(), [0, 1], [0, -0.75]);
 
-    return {
-      transform: [{ translateY: liftY }, { scale: iconScale.get() }],
-    };
-  }, [focusProgress, iconScale, reducedMotion]);
+    const act = iconSignature(routeName, reducedMotion ? 0 : signature.get());
 
-  const crystalInk = Platform.OS === 'web' && crystal ? palette.ink : undefined;
+    return {
+      transform: [{ translateY: liftY + act.y + give.get() * 2.5 }, { rotate: `${act.turn}deg` }, { scale: iconScale.get() * (1 + give.get() * 0.1) }],
+    };
+  }, [focusProgress, give, iconScale, reducedMotion, routeName, signature]);
+
+  const air = isOpenAir(palette.mode);
+  const gel = useGel();
+  const crystalInk = air || (Platform.OS === 'web' && crystal) ? palette.ink : undefined;
   const iconColor = isFocused ? palette.brand.primary : crystalInk ?? palette.inkMuted;
 
   return (
@@ -211,11 +227,12 @@ function ConsoleTabItem({
             : withSpring(0, MOTION_SPRINGS.tactile)
         );
       }}
-      style={[styles.tabButton, compact && styles.compactButton, crystal && styles.crystalPill]}
+      style={[styles.tabButton, compact && styles.compactButton, (crystal || air) && styles.crystalPill]}
     >
       <Animated.View style={[styles.tabContent, compact && styles.compactContent, contentAnimatedStyle]}>
+        <View ref={anchor} collapsable={false}>
         <Animated.View style={iconAnimatedStyle}>
-          {isPomodoro ? (
+          {air ? <AirObject name={routeName as AirObjectName} size={26} /> : isPomodoro ? (
             <TimerPixelIcon size={17} color={iconColor} />
           ) : isCountdown ? (
             <ChronoHourglassIcon size={17} primaryColor={iconColor} accentColor={iconColor} running={false} />
@@ -225,6 +242,7 @@ function ConsoleTabItem({
             <MemoryCardIcon size={17} color={iconColor} />
           )}
         </Animated.View>
+        </View>
 
         <Text
           style={[
@@ -259,7 +277,7 @@ function ConsoleTabItem({
                 styles.badgeText,
                 NUMERIC_TEXT_STYLE,
                 {
-                  color: isFocused ? palette.brand.primary : palette.inkMuted,
+                  color: isFocused ? palette.text.primary : palette.inkMuted,
                   fontFamily: FONTS.numericBold,
                 },
               ]}
@@ -289,7 +307,7 @@ function ConsoleTabItem({
                 styles.badgeText,
                 NUMERIC_TEXT_STYLE,
                 {
-                  color: isRunning ? palette.warning : palette.brand.primary,
+                  color: isRunning ? palette.text.warning : palette.text.primary,
                   fontFamily: FONTS.numericBold,
                 },
               ]}
@@ -300,7 +318,7 @@ function ConsoleTabItem({
         ) : null}
 
         {compact && isPomodoro && hasActiveTimerProgress && (
-          <View pointerEvents="none" style={[styles.compactLed, { backgroundColor: isRunning ? palette.warning : palette.brand.primary }]} />
+          <View pointerEvents="none" style={[styles.compactLed, gel.dot, { backgroundColor: gel.tint(isRunning ? palette.warning : palette.brand.primary) }]} />
         )}
         {isProfile && hasUser ? (
           <View
@@ -330,23 +348,27 @@ export function ConsoleTabBar({
   activeIndex,
   onSelectIndex,
   onScrubCommit,
+  catchAnchor,
+  caught = 0,
   activeIndexSV,
   pagerProgress,
   insets,
 }: ConsoleTabBarProps) {
-  const { palette, lightPalette, darkPalette, settings, themeProgress } = useAppTheme();
+  const { palette, settings } = useAppTheme();
+  const material = useMaterial();
   const supportsGlass = useGlassSurface();
-  const ultra = isUltraTheme(palette.mode);
+  const ultra = hasOwnFinish(palette.mode);
   const crystal = settings.liquidGlass;
   const floating = crystal || ultra;
   const glass = crystal && supportsGlass;
-  const { t } = useI18n();
+  const solid = PALETTES[palette.mode];
+  const { t, lang } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { user } = useAuth();
   const { stats, syncStatus, isRunning, hasActiveTimerProgress, settingsOpen } =
     useAppData();
 
-  const tabCount = TAB_ITEMS.length;
+  const tabCount = TAB_ROUTES.length;
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const compact = windowWidth < 515 || fontScale > 1.15;
   const tabWidthSV = useSharedValue(0);
@@ -374,80 +396,32 @@ export function ConsoleTabBar({
     tabWidthSV.set(singleTabWidth);
   };
 
-  const lightBgSecondary = glassTint(lightPalette.bgSecondary, false, glass);
-  const lightSurfaceSecondary = lightPalette.surfaceSecondary;
-  const lightBorderSubtle = lightPalette.borderSubtle;
-  const lightBrandPrimary = lightPalette.brand.primary;
-  const darkBgSecondary = glassTint(darkPalette.bgSecondary, true, glass);
-  const darkSurfaceSecondary = darkPalette.surfaceSecondary;
-  const darkBorderSubtle = darkPalette.borderSubtle;
-  const darkBrandPrimary = darkPalette.brand.primary;
-
-  const dockAnimatedStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    return {
-      backgroundColor: interpolateColor(
-        t,
-        [0, 1],
-        [lightBgSecondary, darkBgSecondary]
-      ),
-      borderTopColor: interpolateColor(
-        t,
-        [0, 1],
-        [lightBorderSubtle, darkBorderSubtle]
-      ),
-    };
-  }, [lightBgSecondary, lightBorderSubtle, darkBgSecondary, darkBorderSubtle, themeProgress]);
-
   const slidingPillStyle = useAnimatedStyle(() => {
     const width = tabWidthSV.get();
-    const t = themeProgress.get();
-
-    const backgroundColor = interpolateColor(
-      t,
-      [0, 1],
-      [lightSurfaceSecondary, darkSurfaceSecondary]
-    );
-    const borderColor = interpolateColor(
-      t,
-      [0, 1],
-      [lightBorderSubtle, darkBorderSubtle]
-    );
-
     if (width <= 0) {
       return {
         opacity: 0,
         width: 0,
         height: 0,
-        backgroundColor,
-        borderColor,
         transform: [{ translateX: 0 }],
       };
     }
 
     const progress = pagerProgress.get();
+    const place = Math.max(0, Math.min(tabCount - 1, progress));
+    // Yoldayken uzar, yerine otururken toplanır: iki sekmenin arasında en geniştir.
+    const between = reducedMotion ? 0 : Math.abs(place - Math.round(place)) * 2;
+    const stretch = width * 0.2 * between;
 
     return {
       opacity: 1,
-      width,
+      width: width + stretch,
       height: height.get(),
-      backgroundColor,
-      borderColor,
-      transform: [{ translateX: Math.max(0, Math.min(tabCount - 1, progress)) * (width + TAB_GAP) }],
+      transform: [{ translateX: place * (width + TAB_GAP) - stretch / 2 }],
     };
-  });
+  }, [reducedMotion]);
 
-  const indicatorBarStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    return {
-      opacity: scrubbing.get() ? 0 : 1,
-      backgroundColor: interpolateColor(
-        t,
-        [0, 1],
-        [lightBrandPrimary, darkBrandPrimary]
-      ),
-    };
-  }, [lightBrandPrimary, darkBrandPrimary, scrubbing, themeProgress]);
+  const indicatorBarStyle = useAnimatedStyle(() => ({ opacity: scrubbing.get() ? 0 : 1 }), [scrubbing]);
 
   const dockTrack = (
     <View
@@ -459,17 +433,18 @@ export function ConsoleTabBar({
       <Animated.View
         pointerEvents="none"
         testID="dock-selection-pill" {...ultraSurface(palette.mode, 'indicator')}
-        style={[styles.slidingPill, crystal && styles.crystalPill, slidingPillStyle]}
+        style={[styles.slidingPill, material.thumb, (crystal || isOpenAir(palette.mode)) && styles.crystalPill,
+          { backgroundColor: palette.surfaceElevated, borderColor: palette.borderSubtle }, slidingPillStyle]}
       >
         <OpticalTrial kind="dock" tint={palette.isDark ? palette.surfaceElevated : '#fff5df'} dark={palette.isDark} />
-        {!crystal && <Animated.View style={[styles.activeBar, indicatorBarStyle]} />}
+        {!floating && <Animated.View style={[styles.activeBar, { backgroundColor: palette.brand.primary }, indicatorBarStyle]} />}
       </Animated.View>
-      {TAB_ITEMS.map((item, index) => (
+      {TAB_ROUTES.map((routeName, index) => (
         <ConsoleTabItem
-          key={item.key}
-          routeName={item.routeName}
-          label={t(item.labelTr, item.labelEn)}
-          accessibilityLabel={t(item.a11yTr, item.a11yEn)}
+          key={routeName}
+          routeName={routeName}
+          label={TAB_LABELS[lang][index]}
+          accessibilityLabel={t(`${TAB_LABELS.tr[index]} sekmesi`, `${TAB_LABELS.en[index]} tab`)}
           isFocused={activeIndex === index}
           palette={palette}
           crystal={crystal}
@@ -480,6 +455,8 @@ export function ConsoleTabBar({
           isRunning={isRunning}
           hasUser={Boolean(user)}
           syncStatus={syncStatus}
+          anchor={index === 0 ? catchAnchor : undefined}
+          caught={index === 0 ? caught : 0}
           onPress={() => { playNativeUiTap(settings.soundEnabled); select(index); }}
         />
       ))}
@@ -490,7 +467,7 @@ export function ConsoleTabBar({
     <Animated.View {...ultraSurface(palette.mode, 'dock')} testID={ultra ? 'ultra-dock' : crystal ? (glass ? 'crystal-dock' : 'crystal-dock-solid') : (glass ? 'glass-dock' : 'opaque-dock')}
       style={[
         styles.outerBar,
-        dockAnimatedStyle,
+        { backgroundColor: glassTint(solid.bgSecondary, palette.isDark, glass), borderTopColor: palette.borderSubtle },
         { paddingBottom: Math.max(insets.bottom, 8) },
         floating && (Platform.OS === 'web' ? { paddingBottom: 6, width: '100%' } : [
           styles.crystalNativeDock, { borderColor: palette.bevelLight, marginBottom: Math.max(insets.bottom, 8), paddingBottom: 6 },
@@ -579,15 +556,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 1.5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   timerBadgePill: {
     paddingHorizontal: 5,
   },
   badgeText: {
-    fontSize: 11,
-    lineHeight: 13,
-    letterSpacing: 0.2,
+    fontSize: 12,
+    lineHeight: 14,
+    letterSpacing: 0,
   },
   statusLed: {
     width: 6,

@@ -1,4 +1,4 @@
-import { isUltraTheme } from '@/types/todo';
+import { hasOwnFinish, isOpenAir } from '@/types/todo';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import React, { useEffect, useState } from 'react';
@@ -14,7 +14,6 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmailWebCard } from '@/components/auth/EmailWebCard';
 import { emailWebAccounts, emailWebRedirect, isSupabaseConfigured } from '@/lib/supabase';
@@ -39,8 +38,12 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { getPlanLabel } from '@/storage/subscriptionStorage';
 import { SHOW_SUBSCRIPTIONS } from '@/types/subscription';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useGel } from '@/theme/openAir/gel';
+import { SOFT_DOCK } from '@/theme/openAir/softFoot';
 import {
+  airRadius,
   FONTS,
   NUMERIC_TEXT_STYLE,
   MIN_TOUCH_TARGET,
@@ -48,10 +51,12 @@ import {
   SPACING,
   THEME_SHADOWS,
   type Palette,
+  tracking,
 } from '@/theme/tokens';
 import { AVATAR_PRESETS, type AvatarPresetId } from '@/types/auth';
-import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { attempt } from '@/utils/attempt';
+import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
 import { sumRecentFocusMinutes } from '@/utils/focusSummary';
 
 type ProfileField = 'displayName' | 'username';
@@ -90,9 +95,13 @@ function renderAvatarIcon(
 }
 
 export default function ProfileScreen({ isActive = true }: { isActive?: boolean } = {}) {
-  const { palette, lightPalette, darkPalette, settings, themeProgress, toggleThemeMode } = useAppTheme();
-  const ultra = isUltraTheme(settings.themeMode);
+  const { palette, settings, toggleThemeMode } = useAppTheme();
+  const gel = useGel();
+  const material = useMaterial();
+  const ultra = hasOwnFinish(settings.themeMode);
   const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
+  const air = isOpenAir(settings.themeMode);
+  const seeThrough = settings.liquidGlass || ultra;
   const profileHeaderAnchor = useTourAnchor('profile-header');
   const accountAnchor = useTourAnchor('account');
   const { lang, t } = useI18n();
@@ -123,19 +132,6 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
   }, [authLoading, hasCallbackCode, hasCallbackError, router, showToast, t, user]);
 
   const shadows = THEME_SHADOWS[palette.mode];
-
-  const lightBg = lightPalette.bg;
-  const darkBg = darkPalette.bg;
-  const screenBgStyle = useAnimatedStyle(
-    () => ({
-      backgroundColor: interpolateColor(
-        themeProgress.value,
-        [0, 1],
-        [lightBg, darkBg]
-      ),
-    }),
-    [darkBg, lightBg, themeProgress]
-  );
 
   const [draftDisplayName, setDraftDisplayName] = useState<string | null>(null);
   const [draftUsername, setDraftUsername] = useState<string | null>(null);
@@ -169,7 +165,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
     }
 
     setSaving(true);
-    try {
+    await attempt(async () => {
       const res = await updateProfile({
         display_name: displayName.trim() || null,
         username: trimmedUsername || null,
@@ -180,17 +176,14 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
       if (!res.ok) {
         setProfileError(res.error ?? t('Profil güncellenemedi.', 'Could not update profile.'));
       } else {
-        void triggerSuccessHaptic(settings.hapticsEnabled);
-        void playSoundEffect('complete', settings.soundEnabled);
+        feel('saved', settings);
         setDraftDisplayName(null);
         setDraftUsername(null);
         setDraftAvatar(null);
         setDraftGoal(null);
         showToast(t('Profil kaydedildi', 'Profile saved'));
       }
-    } finally {
-      setSaving(false);
-    }
+    }, () => setSaving(false));
   };
 
   const resetProfileDrafts = () => {
@@ -231,19 +224,20 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
       ? t('Eşitleniyor', 'Syncing')
       : syncStatus === 'error'
       ? t('Hata', 'Error')
-      : t('Yerel', 'Local');
+      : t('Cihazda', 'On device');
 
   const recordedMinutes = sumRecentFocusMinutes(focusHistory, new Date());
+  const onlyMinutesToday = dailyStats.completedSessions === 0 && dailyStats.totalFocusMinutes > 0;
   const statRows: [StatCardSpec, StatCardSpec][] = [
     [
       {
         id: 'active',
-        label: t('Aktif Görev', 'Active Tasks'),
+        label: t('Açık görev', 'Open tasks'),
         numberText: String(stats.activeCount),
         dotColor: palette.brand.primary,
         accessibilityLabel: t(
-          `Aktif görev sayısı: ${stats.activeCount}`,
-          `Active tasks: ${stats.activeCount}`
+          `Açık görev sayısı: ${stats.activeCount}`,
+          `Open tasks: ${stats.activeCount}`
         ),
       },
       {
@@ -260,18 +254,21 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
     [
       {
         id: 'today',
-        label: t('Bugün Odak', 'Focus Today'),
-        numberText: String(dailyStats.completedSessions),
-        unitText: '×',
+        label: t('Bugünkü odak', 'Focus today'),
+        // Erken bitirilen odağın dakikaları sayılır ama oturum sayılmaz: "0 oturum" yerine çalışılan süre yazar.
+        numberText: String(onlyMinutesToday ? dailyStats.totalFocusMinutes : dailyStats.completedSessions),
+        unitText: onlyMinutesToday ? t('dk', 'min') : t('oturum', dailyStats.completedSessions === 1 ? 'session' : 'sessions'),
         dotColor: palette.warning,
-        accessibilityLabel: t(
-          `Bugün tamamlanan odak oturumu: ${dailyStats.completedSessions}`,
-          `Focus sessions completed today: ${dailyStats.completedSessions}`
-        ),
+        accessibilityLabel: onlyMinutesToday
+          ? t(`Bugünkü odak süresi: ${dailyStats.totalFocusMinutes} dakika`, `Focus time today: ${dailyStats.totalFocusMinutes} minutes`)
+          : t(
+            `Bugün tamamlanan odak oturumu: ${dailyStats.completedSessions}`,
+            `Focus sessions completed today: ${dailyStats.completedSessions}`
+          ),
       },
       {
         id: 'total',
-        label: t('Son 14 Gün', 'Last 14 Days'),
+        label: t('Son 14 gün', 'Last 14 days'),
         numberText: String(recordedMinutes),
         unitText: t('dk', 'min'),
         dotColor: palette.violet,
@@ -453,8 +450,9 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                 accessibilityLabel={stat.accessibilityLabel}
                 style={[
                   styles.statTile,
+                  material.row,
                   {
-                    backgroundColor: palette.surfaceSecondary,
+                    backgroundColor: palette.surface,
                     borderColor: palette.borderSubtle,
                   },
                 ]}
@@ -468,7 +466,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   >
                     {stat.label}
                   </Text>
-                  <View style={[styles.statDot, { backgroundColor: stat.dotColor }]} />
+                  <View style={[styles.statDot, gel.dot, { backgroundColor: gel.tint(stat.dotColor) }]} />
                 </View>
 
                 <View style={styles.statValueRow}>
@@ -503,16 +501,17 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
   );
 
   return (
-    <Animated.View style={[styles.safeArea, !liquidWeb && !ultra && screenBgStyle]}>
+    <View style={[styles.safeArea, !seeThrough && { backgroundColor: palette.bg }]}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.scrollContent, liquidWeb && { paddingBottom: SPACING.xxl + LIQUID_DOCK_CLEARANCE }]}
+          style={air && SOFT_DOCK}
+          contentContainerStyle={[styles.scrollContent, air && styles.airTop, liquidWeb && { paddingBottom: SPACING.xxl + LIQUID_DOCK_CLEARANCE }]}
         >
           {/* Asimetrik Editoryal Profil Üst Bandı */}
-          <View style={styles.editorialMasthead}>
-            <View style={styles.mastheadBrand}>
+          <View style={[styles.editorialMasthead, air && styles.airMasthead]}>
+            <View style={[styles.mastheadBrand, air && styles.airBrand]}>
               <ModuleBadge kind="profile" palette={palette} />
               <View ref={profileHeaderAnchor} collapsable={false} style={styles.mastheadLeft}>
               <Text
@@ -526,7 +525,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
               <View style={styles.mastheadTitleRow}>
                 <Text
                   accessibilityRole="header"
-                  style={[styles.mastheadTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}
+                  style={[styles.mastheadTitle, { color: palette.ink, fontFamily: FONTS.displayBold }]}
                 >
                   {t('Profil', 'Profile')}
                 </Text>
@@ -536,35 +535,25 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
             </View>
 
           <View style={styles.headerActions}>
-            <Pressable
-              accessibilityRole="button"
+            <BevelButton
               accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
+              backgroundColor={palette.surface}
+              pressedBackgroundColor={palette.surfaceInteractive}
               onPress={toggleThemeMode}
-              style={({ pressed }) => [
-                styles.utilityBtn,
-                {
-                  backgroundColor: pressed ? palette.surfaceInteractive : palette.surface,
-                  borderColor: palette.borderSubtle,
-                },
-              ]}
+              contentStyle={styles.utilityBtn}
             >
               <ThemeConsoleIcon size={17} color={palette.ink} />
-            </Pressable>
+            </BevelButton>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Sistem ayarları', 'Settings')}
+            <BevelButton
+              accessibilityLabel={t('Ayarlar', 'Settings')}
+              backgroundColor={palette.surface}
+              pressedBackgroundColor={palette.surfaceInteractive}
               onPress={openSettings}
-              style={({ pressed }) => [
-                styles.utilityBtn,
-                {
-                  backgroundColor: pressed ? palette.surfaceInteractive : palette.surface,
-                  borderColor: palette.borderSubtle,
-                },
-              ]}
+              contentStyle={styles.utilityBtn}
             >
               <SettingsPixelIcon size={17} color={palette.ink} />
-            </Pressable>
+            </BevelButton>
           </View>
         </View>
 
@@ -573,12 +562,12 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         {!authLoading && recoveringPassword ? <EmailWebCard recovery /> : null}
         {!authLoading && !recoveringPassword && !user && !emailWebAccounts && Platform.OS === 'web' &&
           process.env.EXPO_PUBLIC_BUTINO_PRIVATE_PREVIEW === 'true' ? (
-          <View ref={accountAnchor} collapsable={false} style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+          <View ref={accountAnchor} collapsable={false} style={[styles.storageNote, material.row, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
             <View aria-hidden style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
               <ShieldPixelIcon size={17} color={palette.brand.primary} />
             </View>
             <View style={styles.storageCopy}>
-              <Text accessibilityRole="header" style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontSize: 14 }}>
+              <Text accessibilityRole="header" style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 14 }}>
                 {t('E-posta hesabı', 'Email account')}
               </Text>
               <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
@@ -590,7 +579,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   display: 'flex', minHeight: MIN_TOUCH_TARGET, paddingHorizontal: 10, paddingVertical: 10,
                   alignItems: 'center', marginTop: 5, borderStyle: 'solid', borderWidth: 1, borderRadius: RADIUS.md,
                   borderColor: palette.brand.primaryBorder, backgroundColor: palette.brand.primarySoft,
-                  color: palette.ink, fontFamily: FONTS.uiSemiBold,
+                  color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600',
                 }}>
                 {t('Canlı demoda giriş yap', 'Sign in on the live demo')}
               </Link>
@@ -616,13 +605,14 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
           </View>
         ) : recoveringPassword ? null : !user ? (
           <View style={styles.signedOutStack}>
-        <View style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+            {renderTonalMetrics()}
+        <View style={[styles.storageNote, material.row, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
           <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
             <ShieldPixelIcon size={17} color={palette.brand.primary} />
           </View>
           <View style={styles.storageCopy}>
-            <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontSize: 14 }}>
+            <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 14 }}>
               {t('Bu cihazda saklanıyor', 'Stored on this device')}
             </Text>
             <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
@@ -636,19 +626,20 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         </View>
             {emailWebAccounts ? <EmailWebCard /> : null}
             {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
-            {renderTonalMetrics()}
             {/* A build without Supabase keys has no account server: show no sign-in form that can only fail. */}
             {!emailWebAccounts && isSupabaseConfigured ? <AuthTerminalCard /> : null}
           </View>
         ) : (
           <View style={styles.dashboard}>
-        <View style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+            {/* Tonal 2x2 İstatistik Karoları */}
+            {renderTonalMetrics()}
+        <View style={[styles.storageNote, material.row, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
           <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
             <ShieldPixelIcon size={17} color={palette.brand.primary} />
           </View>
           <View style={styles.storageCopy}>
-            <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontSize: 14 }}>
+            <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 14 }}>
               {t('Bu cihazda saklanıyor', 'Stored on this device')}
             </Text>
             <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
@@ -662,10 +653,11 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         </View>
             {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
             {/* Asimetrik Kimlik & Tercih Kartı */}
-            <View style={shadows.card}>
+            <View>
               <View
                 style={[
                   styles.identityCard,
+                  material.card,
                   {
                     backgroundColor: palette.surface,
                     borderColor: palette.borderSubtle,
@@ -690,10 +682,10 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                       numberOfLines={stackIdentity ? 2 : 1}
                       style={[
                         styles.userTitle,
-                        { color: palette.ink, fontFamily: FONTS.uiBold },
+                        { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' },
                       ]}
                     >
-                      {displayName || t('Butino Kullanıcısı', 'Butino User')}
+                      {displayName || t('Butino kullanıcısı', 'Butino user')}
                     </Text>
                     <Text
                       numberOfLines={stackIdentity ? 2 : 1}
@@ -760,7 +752,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         <Pressable
                           key={item.id}
                           accessibilityRole="radio"
-                          accessibilityState={{ selected }}
+                          accessibilityState={{ checked: selected }} aria-checked={selected}
                           accessibilityLabel={t(`${badgeLabel} rozetini seç`, `Select ${badgeLabel} badge`)}
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
@@ -785,7 +777,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                             style={[
                               styles.avatarLabel,
                               {
-                                color: selected ? palette.brand.primary : palette.inkMuted,
+                                color: selected ? palette.text.primary : palette.inkMuted,
                                 fontFamily: selected ? FONTS.uiBold : FONTS.uiSemiBold,
                                 fontWeight: selected ? '700' : '600',
                               },
@@ -813,6 +805,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                     <View
                       style={[
                         styles.inputFrame,
+                        material.well,
                         {
                           backgroundColor: palette.bgSecondary,
                           borderColor:
@@ -833,7 +826,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         onBlur={() =>
                           setFocusedField((prev) => (prev === 'displayName' ? null : prev))
                         }
-                        placeholder={t('Adınız', 'Your name')}
+                        placeholder={t('Adın', 'Your name')}
                         placeholderTextColor={palette.inkSubtle}
                         maxLength={40}
                         style={[
@@ -852,11 +845,12 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                       ]}
                     >
-                      {t('Etiket', 'Handle')}
+                      {t('Kullanıcı adı', 'Username')}
                     </Text>
                     <View
                       style={[
                         styles.inputFrame,
+                        material.well,
                         {
                           backgroundColor: palette.bgSecondary,
                           borderColor:
@@ -867,7 +861,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                       ]}
                     >
                       <TextInput
-                        accessibilityLabel={t('Kullanıcı etiketi', 'Username')}
+                        accessibilityLabel={t('Kullanıcı adı', 'Username')}
                         value={username}
                         onChangeText={(val) => {
                           setDraftUsername(val.replace(/\s+/g, '').toLowerCase());
@@ -902,7 +896,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                           { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                         ]}
                       >
-                        {t('Günlük Hedef', 'Daily Goal')}
+                        {t('Günlük hedef', 'Daily goal')}
                       </Text>
                       {goalReached ? (
                         <View
@@ -917,7 +911,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                           <Text
                             style={[
                               styles.goalDoneTagText,
-                              { color: palette.success, fontFamily: FONTS.monoSemiBold },
+                              { color: palette.text.success, fontFamily: FONTS.monoSemiBold },
                             ]}
                           >
                             {t('TAMAM', 'DONE')}
@@ -974,7 +968,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                             styles.goalValueCurrent,
                             NUMERIC_TEXT_STYLE,
                             {
-                              color: goalReached ? palette.success : palette.ink,
+                              color: goalReached ? palette.text.success : palette.ink,
                               fontFamily: FONTS.numericBold,
                             },
                           ]}
@@ -1044,6 +1038,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                     }}
                     style={[
                       styles.goalTrack,
+                      material.well,
                       {
                         backgroundColor: palette.bgSecondary,
                         borderColor: palette.borderSubtle,
@@ -1056,7 +1051,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                         <View
                           key={idx}
                           style={[
-                            styles.goalBlockCell,
+                            styles.goalBlockCell, gel.fill && styles.gelCell, filled && gel.fill,
                             {
                               backgroundColor: filled
                                 ? goalReached
@@ -1089,7 +1084,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                       style={[
                         styles.errorText,
                         NUMERIC_TEXT_STYLE,
-                        { color: palette.danger, fontFamily: FONTS.monoMedium },
+                        { color: palette.text.danger, fontFamily: FONTS.monoMedium },
                       ]}
                     >
                       {profileError}
@@ -1101,7 +1096,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   <BevelButton
                     accessibilityRole="button"
                     accessibilityLabel={t('Profil değişikliklerini kaydet', 'Save profile changes')}
-                    accessibilityState={{ disabled: saving, busy: saving }}
+                    accessibilityState={{ disabled: saving, busy: saving }} aria-busy={saving}
                     disabled={saving}
                     onPress={() => void handleSaveProfile()}
                     backgroundColor={palette.brand.primary}
@@ -1112,23 +1107,19 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                     <Text
                       style={[
                         styles.saveBtnText,
-                        { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
+                        { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold, fontWeight: '700' },
                       ]}
                     >
-                      {saving ? t('Kaydediliyor...', 'Saving...') : t('Değişiklikleri Kaydet', 'Save Changes')}
+                      {saving ? t('Kaydediliyor…', 'Saving…') : t('Değişiklikleri kaydet', 'Save changes')}
                     </Text>
                   </BevelButton>
                 ) : null}
               </View>
             </View>
 
-            {/* Tonal 2x2 İstatistik Karoları */}
-            {renderTonalMetrics()}
-
-
             {/* Hesap Eylemleri */}
             <View style={styles.footerActions}>
-              <View style={[styles.flexBtn, shadows.card]}>
+              <View style={styles.flexBtn}>
                 <BevelButton
                   accessibilityRole="button"
                   accessibilityLabel={t('Hesaptan çıkış yap', 'Sign out')}
@@ -1142,10 +1133,10 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   <Text
                     style={[
                       styles.footerBtnText,
-                      { color: palette.danger, fontFamily: FONTS.uiBold },
+                      { color: palette.text.danger, fontFamily: FONTS.uiBold, fontWeight: '700' },
                     ]}
                   >
-                    {t('Çıkış Yap', 'Sign Out')}
+                    {t('Çıkış yap', 'Sign out')}
                   </Text>
                 </BevelButton>
               </View>
@@ -1155,7 +1146,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
         )}
       </ScrollView>
     </SafeAreaView>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -1172,6 +1163,10 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
     gap: SPACING.lg,
   },
+  // Açık Hava: tuşların ortası ve başlığın solu bütün sekmelerde aynı yerdedir.
+  airTop: { paddingTop: 8 },
+  airMasthead: { height: 54, alignItems: 'center', paddingHorizontal: 0 },
+  airBrand: { gap: 10 },
   editorialMasthead: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -1186,14 +1181,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   mastheadEyebrow: {
-    fontSize: 10,
-    letterSpacing: 1.3,
+    fontSize: 12,
+    letterSpacing: tracking(1.1),
   },
   mastheadTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    lineHeight: 30,
-    letterSpacing: -0.2,
+    fontSize: 27,
+    lineHeight: 32,
   },
   mastheadTitleRow: {
     flexDirection: 'row',
@@ -1221,8 +1214,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   proEyebrowHint: {
-    fontSize: 10,
-    letterSpacing: 0.9,
+    fontSize: 12,
+    letterSpacing: tracking(0.6),
   },
   proTitle: {
     fontSize: 16.5,
@@ -1249,10 +1242,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   managePlanText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   headerActions: {
@@ -1264,13 +1257,11 @@ const styles = StyleSheet.create({
   utilityBtn: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderWidth: 1,
-    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   storageNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderWidth: 1, borderRadius: RADIUS.md, padding: 12 },
-  storageGlyph: { width: 31, height: 31, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
+  storageGlyph: { width: 31, height: 31, borderRadius: airRadius('key'), alignItems: 'center', justifyContent: 'center' },
   storageCopy: { flex: 1, minWidth: 0, gap: 3 },
   loadingState: {
     paddingVertical: 48,
@@ -1315,7 +1306,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   userEmail: {
-    fontSize: 11,
+    fontSize: 12,
   },
   syncBadge: {
     flexDirection: 'row',
@@ -1324,7 +1315,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   syncLed: {
     width: 6,
@@ -1332,8 +1323,8 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   syncText: {
-    fontSize: 10,
-    letterSpacing: 0.4,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   blockSection: {
     gap: 8,
@@ -1345,11 +1336,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   sectionEyebrow: {
-    fontSize: 10,
-    letterSpacing: 1.1,
+    fontSize: 12,
+    letterSpacing: tracking(0.9),
   },
   sectionMeta: {
-    fontSize: 11,
+    fontSize: 12,
   },
   avatarGrid: {
     flexDirection: 'row',
@@ -1366,7 +1357,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
   },
   avatarLabel: {
-    fontSize: 11,
+    fontSize: 12,
   },
   inputsRow: {
     flexDirection: 'row',
@@ -1377,7 +1368,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 11.5,
+    fontSize: 12,
     letterSpacing: 0.2,
   },
   inputFrame: {
@@ -1414,11 +1405,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   goalDoneTagText: {
-    fontSize: 9,
-    letterSpacing: 0.6,
+    fontSize: 12,
+    letterSpacing: tracking(0.4),
   },
   goalControls: {
     flexDirection: 'row',
@@ -1432,7 +1423,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH_TARGET,
     paddingVertical: 4,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1449,7 +1440,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     gap: 2,
   },
   goalValueCurrent: {
@@ -1467,10 +1458,11 @@ const styles = StyleSheet.create({
   goalTrack: {
     flexDirection: 'row',
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     padding: 4,
     gap: 4,
   },
+  gelCell: { height: 12, borderRadius: 9999 },
   goalBlockCell: {
     flex: 1,
     height: 8,
@@ -1485,8 +1477,8 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   errorText: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
   },
   saveBtnContent: {
     minHeight: 44,
@@ -1523,7 +1515,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     letterSpacing: 0.1,
   },
   statDot: {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -26,12 +26,14 @@ import {
   TimerPixelIcon,
 } from '@/components/icons/RetroIcons';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
+import { focusTitle } from '@/components/onboarding/dialogKeys';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
+  airRadius,
   FONTS,
   NUMERIC_TEXT_STYLE,
   type Palette,
@@ -45,8 +47,9 @@ import {
   type SubscriptionPlanId,
   type SubscriptionPlanSpec,
 } from '@/types/subscription';
-import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { attempt } from '@/utils/attempt';
+import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -112,7 +115,7 @@ function PlanOptionCard({
   return (
     <AnimatedPressable
       accessibilityRole="radio"
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ checked: selected, disabled }} aria-checked={selected}
       accessibilityLabel={`${plan.title} planı, ${plan.priceLabel} ${plan.cadenceLabel}`}
       disabled={disabled}
       onPress={onSelect}
@@ -205,7 +208,7 @@ function PlanOptionCard({
                       color:
                         plan.highlight && selected
                           ? palette.brand.onPrimary
-                          : palette.brand.primary,
+                          : palette.text.primary,
                       fontFamily: FONTS.numericBold,
                     },
                   ]}
@@ -249,7 +252,7 @@ function PlanOptionCard({
               style={[
                 styles.planHint,
                 NUMERIC_TEXT_STYLE,
-                { color: palette.brand.primary, fontFamily: FONTS.numeric },
+                { color: palette.text.primary, fontFamily: FONTS.numeric },
               ]}
             >
               {plan.perMonthHint}
@@ -280,6 +283,9 @@ function PaywallContent() {
   const [activatedPlanId, setActivatedPlanId] = useState<SubscriptionPlanId>('lifetime');
   const [restoreNote, setRestoreNote] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
+
+  const rootRef = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => focusTitle(rootRef.current), []);
 
   const overlayOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
@@ -326,8 +332,7 @@ function PaywallContent() {
     void triggerSelectHaptic(settings.hapticsEnabled);
     const ok = await purchasePlan(selectedPlanId);
     if (ok) {
-      void triggerSuccessHaptic(settings.hapticsEnabled);
-      void playSoundEffect('complete', settings.soundEnabled);
+      feel('saved', settings);
       setActivatedPlanId(selectedPlanId);
       setShowSuccess(true);
     }
@@ -335,28 +340,24 @@ function PaywallContent() {
     isBusy,
     purchasePlan,
     selectedPlanId,
-    settings.hapticsEnabled,
-    settings.soundEnabled,
+    settings,
   ]);
 
   const handleRestore = useCallback(async () => {
     if (isBusy) return;
     setIsRestoring(true);
     setRestoreNote(null);
-    try {
+    await attempt(async () => {
       const restored = await restorePurchases();
       if (restored) {
-        void triggerSuccessHaptic(settings.hapticsEnabled);
-        void playSoundEffect('complete', settings.soundEnabled);
+        feel('saved', settings);
         setShowSuccess(true);
       } else {
         void triggerSelectHaptic(settings.hapticsEnabled);
         setRestoreNote('Aktif satın alım kaydı bulunamadı.');
       }
-    } finally {
-      setIsRestoring(false);
-    }
-  }, [isBusy, restorePurchases, settings.hapticsEnabled, settings.soundEnabled]);
+    }, () => setIsRestoring(false));
+  }, [isBusy, restorePurchases, settings]);
 
   const rootAnimatedStyle = useAnimatedStyle(() => ({
     opacity: overlayOpacity.get(),
@@ -381,7 +382,7 @@ function PaywallContent() {
     {
       id: 'analytics',
       title: '7 Günlük Aktivite & Seri',
-      desc: 'Haftalık odak ritmi ve kesintisiz seri takibi',
+      desc: 'Haftalık odak ritmi ve haftada iki gün dinlenmeye yer açan seri',
       icon: <MemoryCardIcon size={15} color={palette.brand.primary} />,
     },
     {
@@ -394,6 +395,10 @@ function PaywallContent() {
 
   return (
     <Animated.View
+      ref={rootRef}
+      role="dialog"
+      aria-modal
+      accessibilityLabel="Butino Pro"
       accessibilityViewIsModal
       style={[
         StyleSheet.absoluteFill,
@@ -420,16 +425,22 @@ function PaywallContent() {
             accessibilityLabel="Butino Pro penceresini kapat"
             disabled={purchasingPlanId !== null}
             onPress={closePaywall}
-            style={({ pressed }) => [
-              styles.closeBtn,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.borderSubtle,
-                opacity: purchasingPlanId !== null ? 0.45 : pressed ? 0.75 : 1,
-              },
-            ]}
+            style={styles.closeHit}
           >
-            <ClosePixelIcon size={14} color={palette.inkMuted} />
+            {({ pressed }) => (
+              <View
+                style={[
+                  styles.closeBtn,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.borderSubtle,
+                    opacity: purchasingPlanId !== null ? 0.45 : pressed ? 0.75 : 1,
+                  },
+                ]}
+              >
+                <ClosePixelIcon size={14} color={palette.inkMuted} />
+              </View>
+            )}
           </Pressable>
         </View>
 
@@ -611,7 +622,7 @@ function PaywallContent() {
               <BevelButton
                 accessibilityRole="button"
                 accessibilityLabel={getCtaLabel(selectedPlan)}
-                accessibilityState={{ busy: purchasingPlanId !== null }}
+                accessibilityState={{ busy: purchasingPlanId !== null }} aria-busy={purchasingPlanId !== null}
                 disabled={isBusy}
                 onPress={() => {
                   void handlePurchase();
@@ -718,11 +729,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: SPACING.sm,
   },
+  closeHit: { width: 44, height: 44, margin: -6, alignItems: 'center', justifyContent: 'center' },
   closeBtn: {
     width: 32,
     height: 32,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -776,7 +788,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -789,8 +801,8 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   valueDesc: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   planList: {
     gap: 8,
@@ -845,15 +857,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   planBadgeText: {
     fontSize: 9.5,
     letterSpacing: 0.3,
   },
   planSubtitle: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
     paddingLeft: 22,
   },
   planPriceCol: {
@@ -866,12 +878,12 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   planCadence: {
-    fontSize: 10.5,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 15,
   },
   planHint: {
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 15,
     marginTop: 1,
   },
   footerBlock: {
@@ -892,7 +904,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   restoreNote: {
-    fontSize: 11.5,
+    fontSize: 12,
     textAlign: 'center',
   },
   metaFooterRow: {
@@ -900,15 +912,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sandboxNote: {
-    fontSize: 11,
+    fontSize: 12,
     textAlign: 'center',
   },
   restoreBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 10,
-    paddingVertical: 4,
   },
   restoreBtnText: {
-    fontSize: 11.5,
+    fontSize: 12,
     textDecorationLine: 'underline',
   },
   successWrap: {
@@ -946,9 +959,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   successPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
 });

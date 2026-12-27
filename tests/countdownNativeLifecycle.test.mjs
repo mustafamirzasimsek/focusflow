@@ -13,7 +13,7 @@ test('Android countdown hook suppresses missed background alerts while foregroun
   const mocks = {
     react: { useEffect(fn) { disposers.push(fn()); }, useRef(current) { return { current }; } },
     'react-native': { Platform: { OS: 'android' }, AppState: { currentState: 'active', addEventListener(_, fn) { appState = fn; return { remove() { removeCount++; } }; } } },
-    '@/utils/haptics': { triggerImpactHaptic(e) { calls.push(['haptic', e]); } },
+    '@/utils/haptics': { triggerSuccessHaptic(e) { calls.push(['haptic', e]); } },
     '@/utils/soundEffects': { playSoundEffect(k, e) { calls.push([k, e]); } },
     '@/utils/countdownAlerts': { createCountdownAlerts },
   };

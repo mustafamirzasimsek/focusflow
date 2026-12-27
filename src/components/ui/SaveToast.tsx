@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { MemoryCardIcon, UndoPixelIcon } from '@/components/icons/RetroIcons';
+import { CheckPixelIcon, MemoryCardIcon, UndoPixelIcon } from '@/components/icons/RetroIcons';
 import { BevelBox } from '@/components/ui/BevelBox';
 import { useI18n } from '@/i18n/useI18n';
 import {
@@ -21,14 +21,17 @@ import {
   useMotionPreference,
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { getToastLayout } from '@/utils/toastLayout';
+import type { ToastAction } from '@/utils/toastDeck';
+import { getToastLayout, toastMs } from '@/utils/toastLayout';
 import { playNativeUiTap } from '@/utils/soundEffects';
-import { FONTS, MIN_TOUCH_TARGET, RADIUS, THEME_SHADOWS } from '@/theme/tokens';
+import { OWN_SOUND } from '@/utils/uiTapPolicy';
+import { airRadius, FONTS, MIN_TOUCH_TARGET, RADIUS, THEME_SHADOWS } from '@/theme/tokens';
 
 export interface ToastState {
   id: number;
   message: string;
   canUndo?: boolean;
+  action?: ToastAction;
 }
 
 export interface SaveToastProps {
@@ -36,16 +39,27 @@ export interface SaveToastProps {
   onUndo?: () => void;
   onDismiss?: () => void;
   hasFab?: boolean;
+  /** Alta sabitlenmiş denetimlerin yüksekliği; bildirim onların üstünde durur. */
+  deck?: number;
 }
 
 const TOAST_DISMISS_DISTANCE = Math.round(GESTURE_THRESHOLDS.swipeDistance * 0.5);
 const TOAST_DISMISS_TRAVEL = 112;
+
+/** Düğmeye basmak için kalan süre. Tarayıcıda da yerelde de betikten ayrı çizilir. */
+const TIME_LEFT = {
+  animationName: { from: { transform: [{ scaleX: 1 }] }, to: { transform: [{ scaleX: 0 }] } },
+  animationDuration: toastMs(true),
+  animationTimingFunction: 'linear',
+  animationFillMode: 'forwards',
+} as const;
 
 export function SaveToast({
   toast,
   onUndo,
   onDismiss,
   hasFab = false,
+  deck = 0,
 }: SaveToastProps) {
   const { palette, settings } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -66,6 +80,7 @@ export function SaveToast({
   const dragY = useSharedValue(0);
   const isSwipingOut = useSharedValue(false);
   const lastAnimatedToastIdRef = useRef<number | null>(null);
+  const ranToastId = useRef<number | null>(null);
 
   const clearDisplayedToast = useCallback((targetId: number) => {
     setDisplayedToast((current) => (current?.id === targetId ? null : current));
@@ -238,7 +253,8 @@ export function SaveToast({
         );
 
     return {
-      opacity: Math.max(0, Math.min(1, progress * dragOpacity)),
+      // Çabuk katılaşır: altındaki yazıyla üst üste binen ara kareler kalmaz.
+      opacity: interpolate(progress, [0, 0.12], [0, 1], Extrapolation.CLAMP) * dragOpacity,
       transform: [
         { translateY: enterOffsetY + yDrag },
         { scale: enterScale * dragScale },
@@ -249,8 +265,17 @@ export function SaveToast({
   if (!displayedToast) return null;
 
   const toastShadow = THEME_SHADOWS[palette.mode].floating;
-  const hasUndo = !!(displayedToast.canUndo && onUndo);
-  const { right, bottom, stacked } = getToastLayout(width, fontScale, hasFab, hasUndo);
+  const button = displayedToast.action ?? (displayedToast.canUndo && onUndo ? { label: t('Geri al', 'Undo'), run: onUndo, undo: true } : null);
+  const { right, bottom, stacked } = getToastLayout(width, fontScale, hasFab, button !== null, deck);
+  const handleButton = () => {
+    if (!button) return;
+    if (displayedToast.action) {
+      // Hızlı ikinci dokunuş ya da çekilen bildirime dokunuş işi bir daha yapmaz.
+      if (activeToastId !== displayedToast.id || ranToastId.current === displayedToast.id) return;
+      ranToastId.current = displayedToast.id;
+    } else playNativeUiTap(settings.soundEnabled);
+    button.run();
+  };
 
   return (
     <View
@@ -267,17 +292,24 @@ export function SaveToast({
             variant="elevated"
             backgroundColor={palette.surfaceElevated}
             style={{ borderColor: palette.borderSubtle }}
-            innerStyle={[styles.inner, stacked && styles.innerStacked]}
+            innerStyle={[styles.inner, deck > 0 && styles.innerDeck, stacked && styles.innerStacked]}
           >
-            <View
-              pointerEvents="none"
-              style={[styles.dragPip, { backgroundColor: palette.inkSubtle }]}
-            />
+            {deck > 0 ? null : (
+              <View
+                pointerEvents="none"
+                style={[styles.dragPip, { backgroundColor: palette.inkSubtle }]}
+              />
+            )}
+
+            {button && !reducedMotion ? (
+              <Animated.View key={displayedToast.id} testID="undo-time" pointerEvents="none" aria-hidden
+                style={[styles.timeLeft, { backgroundColor: palette.brand.primary }, TIME_LEFT]} />
+            ) : null}
 
             <View style={[styles.left, stacked && styles.leftStacked]}>
               <MemoryCardIcon size={16} color={palette.brand.primary} />
               <Text
-                numberOfLines={hasUndo ? undefined : 2}
+                numberOfLines={button ? undefined : 2}
                 style={[
                   styles.message,
                   { color: palette.ink, fontFamily: FONTS.uiSemiBold },
@@ -287,13 +319,16 @@ export function SaveToast({
               </Text>
             </View>
 
-            {displayedToast.canUndo && onUndo ? (
+            {button ? (
               <Pressable
+                {...(displayedToast.action ? OWN_SOUND : {})}
                 accessibilityRole="button"
-                accessibilityLabel={t('Son silme işlemini geri al', 'Undo last deletion')}
-                onPress={() => { playNativeUiTap(settings.soundEnabled); onUndo(); }}
+                accessibilityLabel={displayedToast.action ? undefined : t('Son silme işlemini geri al', 'Undo last deletion')}
+                onPress={handleButton}
+                hitSlop={deck > 0 ? 6 : undefined}
                 style={({ pressed }) => [
                   styles.undoBtn,
+                  deck > 0 && styles.deckBtn,
                   stacked && { alignSelf: 'flex-end' },
                   {
                     backgroundColor: palette.brand.primarySoft,
@@ -302,14 +337,15 @@ export function SaveToast({
                   },
                 ]}
               >
-                <UndoPixelIcon size={13} color={palette.brand.primary} />
+                {button.undo ? <UndoPixelIcon size={13} color={palette.brand.primary} />
+                  : <CheckPixelIcon size={13} color={palette.brand.primary} />}
                 <Text
                   style={[
                     styles.undoText,
-                    { color: palette.brand.primary, fontFamily: FONTS.uiBold },
+                    { color: palette.text.primary, fontFamily: FONTS.uiBold },
                   ]}
                 >
-                  {t('Geri Al', 'Undo')}
+                  {button.label}
                 </Text>
               </Pressable>
             ) : null}
@@ -340,6 +376,9 @@ const styles = StyleSheet.create({
     paddingBottom: 9,
     gap: 8,
   },
+  // Odak ekranında bildirim, fikir yakalama satırının tam üstüne oturur; altından kenarı görünmez.
+  innerDeck: { minHeight: MIN_TOUCH_TARGET, paddingTop: 3, paddingBottom: 3 },
+  deckBtn: { minHeight: MIN_TOUCH_TARGET - 8 },
   innerStacked: { flexDirection: 'column', alignItems: 'stretch' },
   leftStacked: { flex: 0 },
   dragPip: {
@@ -352,6 +391,7 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     opacity: 0.4,
   },
+  timeLeft: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, opacity: 0.6, transformOrigin: 'left' },
   left: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -373,7 +413,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4.5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   undoText: {
     fontSize: 12,

@@ -1,16 +1,16 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 
-/**
- * Grafit ve Fildişi yüzey okunabilirliğini bozmayan ultra hafif (~%1.5)
- * tarama çizgisi doku katmanı.
- */
+/** Kalıp gövdenin üstündeki çok hafif (~%1.5) tarama çizgisi. Cam pürüzsüzdür, çizgi almaz. */
 export function CrtOverlay() {
   const { palette, settings } = useAppTheme();
 
-  if (!settings.crtEnabled) {
+  const { finish } = useMaterial();
+
+  if (!settings.crtEnabled || finish !== 'matte') {
     return null;
   }
 

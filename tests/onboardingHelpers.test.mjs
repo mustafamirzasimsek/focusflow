@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { FLOW_FOR, flowOnLaunch } from '../src/components/onboarding/firstFocus.ts';
 import { getOnboardingScenes } from '../src/components/onboarding/onboardingData.ts';
 import {
   DEFAULT_ONBOARDING_STATE,
@@ -30,10 +32,30 @@ test('shouldShowOnboardingOnBoot shows onboarding again after completion is rese
   assert.equal(shouldShowOnboardingOnBoot(resetState, true), true);
 });
 
+test('a first launch opens the one page, a person who finished it sees nothing', () => {
+  assert.equal(flowOnLaunch(DEFAULT_ONBOARDING_STATE, false), 'first');
+  assert.equal(flowOnLaunch({ completed: true, devForceShow: false }, false), null);
+  assert.equal(flowOnLaunch({ completed: true, devForceShow: false }, true), null);
+  assert.equal(flowOnLaunch({ completed: true, devForceShow: true }, false), null);
+  assert.equal(flowOnLaunch({ completed: true, devForceShow: true }, true), 'first');
+});
+
+test('replay and preview keep the whole story, the tour keeps its own way in', () => {
+  assert.deepEqual(FLOW_FOR, { launch: 'first', preview: 'story', replay: 'story', tour: 'tour' });
+  assert.equal(getOnboardingScenes('tr').length, 4);
+  assert.equal(getOnboardingScenes('en').length, 4);
+});
+
+test('Settings opens the introduction and the quick tour outside the developer tools', () => {
+  const settings = readFileSync(new URL('../src/components/hud/SettingsModal.tsx', import.meta.url), 'utf8');
+  const everyone = settings.slice(0, settings.indexOf('{isDevToolsEnabled ? ('));
+  assert.match(everyone, /renderOnboardingEntry\('story', t\('Tanıtımı izle', 'Watch the introduction'\)/);
+  assert.match(everyone, /renderOnboardingEntry\('tour', t\('Kısa tur', 'Quick tour'\)/);
+});
+
 test('isOnboardingDevToolsEnabled returns false in non-dev Node environment', () => {
   assert.equal(isOnboardingDevToolsEnabled(), false);
 });
-
 
 test('onboarding has a distinct, matching final scene in Turkish and English', () => {
   const tr = getOnboardingScenes('tr');

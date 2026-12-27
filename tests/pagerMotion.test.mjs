@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clampPage, finishPageDrag, getLongTabTiming } from '../src/utils/pagerMotion.ts';
+import { clampPage, finishPageDrag, getLongTabTiming, leapPane } from '../src/utils/pagerMotion.ts';
 
 test('tab flings commit only one page and stay within the dock', () => {
   assert.equal(finishPageDrag(0, 2.6, -2500, 3), 1);
@@ -28,4 +28,22 @@ test('quick retargets use the live fractional position without resetting to a ta
   assert.ok(moving.duration < getLongTabTiming(0, 2).duration);
   assert.ok(getLongTabTiming(2.86, 0).duration > moving.duration);
   assert.deepEqual(moving.curve, [0.31, 0.10, 0.28, 1]);
+});
+
+test('a far tab tap slides only the leaving and arriving screens, one screen wide', () => {
+  const place = (index, progress, leap) => {
+    const pane = leapPane(index, progress, leap);
+    return { ...pane, x: index - progress + pane.shift };
+  };
+  for (const leap of [{ from: 3, to: 0 }, { from: 0, to: 3 }, { from: 0, to: 2 }]) {
+    const way = Math.sign(leap.to - leap.from);
+    for (const part of [0, 0.25, 0.5, 1]) {
+      const progress = leap.from + (leap.to - leap.from) * part;
+      const [out, arriving] = [place(leap.from, progress, leap), place(leap.to, progress, leap)];
+      assert.ok(Math.abs(out.x + way * part) < 1e-9);
+      assert.ok(Math.abs(arriving.x - way * (1 - part)) < 1e-9);
+      assert.equal(out.seen && arriving.seen, true);
+    }
+    assert.equal(leapPane(1, 1, leap).seen, false);
+  }
 });

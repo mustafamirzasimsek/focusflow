@@ -86,6 +86,20 @@ test('getLast7DaysSeries, recordFocusHistoryEntry, and computeStreakDays work cl
   assert.equal(computeStreakDays(history, '2026-12-05'), 3);
   // Also keeps streak alive if today has 0 minutes so far but yesterday had focus
   assert.equal(computeStreakDays(history, '2026-12-06'), 3);
-  // Breaks if a day is missed
-  assert.equal(computeStreakDays(history, '2026-12-07'), 0);
+  // A missed day is a rest day: up to two in any 7 days leave the streak as it is
+  assert.equal(computeStreakDays(history, '2026-12-07'), 3);
+  assert.equal(computeStreakDays(history, '2026-12-08'), 3);
+  assert.equal(computeStreakDays(history, '2026-12-09'), 0);
+});
+
+test('a streak goes on past two weeks, and a year of days stays small on the device', () => {
+  let history = {};
+  const key = (n) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+  for (let n = 0; n < 500; n += 1) history = recordFocusHistoryEntry(history, key(n), 25, 1);
+  assert.ok(computeStreakDays(history, key(499)) >= 366);
+  assert.ok(Object.keys(history).length <= 400);
+  assert.ok(JSON.stringify(history).length < 20_000);
+  let short = {};
+  for (let n = 0; n < 30; n += 1) short = recordFocusHistoryEntry(short, key(n), 25, 1);
+  assert.equal(computeStreakDays(short, key(29)), 30);
 });

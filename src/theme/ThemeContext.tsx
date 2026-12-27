@@ -1,16 +1,19 @@
+import { stageTheme, trackStageOrigin, type StageLook } from '@/theme/themeStage';
 import { OpticalDemoProvider } from './OpticalDemoContext';
-import { isUltraTheme } from '@/types/todo';
+import { hasOwnFinish, isOpenAir, isUltraTheme } from '@/types/todo';
 import React, {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import {
+  cancelAnimation,
   Easing,
   ReduceMotion,
   ReducedMotionConfig,
@@ -19,30 +22,36 @@ import {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import type { AppLanguage } from '@/i18n/core';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/todoStorage';
+import { AIR_BODY } from '@/theme/openAir/airRecipes';
+import { glassPalette } from '@/theme/surfaceRecipes';
 import { PALETTES, type Palette } from '@/theme/tokens';
 import { applyThemeFinish, shouldReduceMotion, type MotionMode, type SystemSettings, type ThemeMode } from '@/types/todo';
+import { feel } from '@/utils/feel';
 import { triggerSelectHaptic } from '@/utils/haptics';
-import { listenForWebAudioGesture, setSoundPlaybackEnabled } from '@/utils/soundEffects';
+import { listenForWebAudioGesture, setSoundPlaybackEnabled, setTouchSoundsEnabled } from '@/utils/soundEffects';
 
-const THEME_TRANSITION_DURATION_MS = 220;
+/** Telefonda perdenin ekranı örtme ve açma süresi. */
+const CURTAIN_MS = { cover: 150, lift: 250 } as const;
 
 interface ThemeContextValue {
   palette: Palette;
-  lightPalette: Palette;
-  darkPalette: Palette;
   settings: SystemSettings;
   settingsLoaded: boolean;
   reducedMotion: boolean;
   setMotionMode: (mode: MotionMode) => void;
-  /** 0 = Fildişi Açık (klasik), 1 = Koyu temalar (bios / amber / sage) */
-  themeProgress: SharedValue<number>;
+  /** 0 yok, 1 ekran örtülü, 2 kalktı. Yalnızca telefonda çalışır. */
+  curtain: SharedValue<number>;
+  curtainTone: SharedValue<string>;
   setThemeMode: (mode: ThemeMode, liquidGlass?: boolean) => void;
   toggleThemeMode: () => void;
   toggleCrt: () => void;
   toggleHaptics: () => void;
   toggleSound: () => void;
+  toggleTouchSounds: () => void;
+  toggleKeepScreenOn: () => void;
   setLanguage: (lang: AppLanguage) => void;
   toggleLanguage: () => void;
 }
@@ -57,11 +66,30 @@ interface ThemeState {
 
 function rememberPalette(settings: SystemSettings, previous?: ThemeState): ThemeState {
   const { themeMode } = settings;
-  if (isUltraTheme(themeMode)) return { settings, lightMode: previous?.lightMode ?? 'klasik', darkMode: previous?.darkMode ?? 'bios' };
+  if (hasOwnFinish(themeMode)) return { settings, lightMode: previous?.lightMode ?? 'klasik', darkMode: previous?.darkMode ?? 'bios' };
   return PALETTES[themeMode].isDark
     ? { settings, lightMode: previous?.lightMode ?? 'klasik', darkMode: themeMode }
     : { settings, lightMode: themeMode, darkMode: previous?.darkMode ?? 'bios' };
 }
+
+const GLASS_PALETTES = new Map<ThemeMode, Palette>();
+/** Cam ve Ultra görünümde yüzeyler arkadaki ışığı geçirir; palet bir kez hesaplanır. */
+function finishedPalette(mode: ThemeMode, glass: boolean): Palette {
+  if (!glass) return PALETTES[mode];
+  const known = GLASS_PALETTES.get(mode);
+  if (known) return known;
+  const made = isOpenAir(mode) ? glassPalette(PALETTES[mode], AIR_BODY) : glassPalette(PALETTES[mode]);
+  GLASS_PALETTES.set(mode, made);
+  return made;
+}
+
+/** Açık Hava'ya girerken ve çıkarken ekran bir baloncuğun içinden geçer; öbür geçişler temanın malzemesine göredir. */
+function lookOf(from: SystemSettings, next: SystemSettings): StageLook {
+  if (isOpenAir(from.themeMode) !== isOpenAir(next.themeMode)) return isOpenAir(next.themeMode) ? 'bubble' : 'pop';
+  return hasOwnFinish(next.themeMode) || next.liquidGlass ? 'bloom' : 'scan';
+}
+
+const lookKey = (settings: SystemSettings) => `${settings.themeMode}:${settings.liquidGlass}`;
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [themeState, setThemeState] = useState(() => rememberPalette(DEFAULT_SETTINGS));
@@ -71,6 +99,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setSoundPlaybackEnabled(settings.soundEnabled);
     if (settingsLoaded && settings.soundEnabled) return listenForWebAudioGesture();
   }, [settings.soundEnabled, settingsLoaded]);
+  useEffect(() => setTouchSoundsEnabled(settings.touchSoundsEnabled !== false), [settings.touchSoundsEnabled]);
   const initialSystemMotion = Boolean(useReducedMotion());
   const [systemReduced, setSystemReduced] = useState(initialSystemMotion);
   const reducedMotion = shouldReduceMotion(settings.motionMode, systemReduced);
@@ -98,8 +127,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }).catch(() => {});
     return () => { active = false; subscription.remove(); };
   }, []);
-  const themeProgress = useSharedValue(PALETTES[DEFAULT_SETTINGS.themeMode].isDark ? 1 : 0);
-  const hasSyncedInitialThemeRef = useRef(false);
+  const curtain = useSharedValue(0);
+  const curtainTone = useSharedValue<string>(PALETTES[DEFAULT_SETTINGS.themeMode].bg);
+  const waitingChange = useRef<(() => void) | null>(null);
+  /** İstenen son görünüm; aynı seçime ikinci dokunuş geçiş başlatmaz. */
+  const requestedLook = useRef('');
+  useEffect(() => trackStageOrigin(), []);
 
   useEffect(() => {
     let active = true;
@@ -114,24 +147,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!settingsLoaded) return;
-    const isDarkTheme = PALETTES[settings.themeMode].isDark;
-    const target = isDarkTheme ? 1 : 0;
-
-    if (!hasSyncedInitialThemeRef.current || reducedMotion) {
-      hasSyncedInitialThemeRef.current = true;
-      themeProgress.set(target);
-      return;
-    }
-
-    themeProgress.set(
-      withTiming(target, {
-        duration: THEME_TRANSITION_DURATION_MS,
-        easing: Easing.out(Easing.cubic),
-      })
-    );
-  }, [reducedMotion, settings.themeMode, settingsLoaded, themeProgress]);
+  useLayoutEffect(() => {
+    requestedLook.current = `${settings.themeMode}:${settings.liquidGlass}`;
+  }, [settings.liquidGlass, settings.themeMode]);
 
   const updateSettings = useCallback((updater: (prev: SystemSettings, themes: ThemeState) => SystemSettings) => {
     setThemeState((prev) => {
@@ -141,41 +159,96 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const liftCurtain = useCallback(() => {
+    waitingChange.current?.();
+    waitingChange.current = null;
+    // Yeni renkler iki kare içinde boyanır; perde ancak ondan sonra kalkar.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (waitingChange.current) return;
+      curtain.set(withTiming(2, { duration: CURTAIN_MS.lift, easing: Easing.bezier(0.3, 0.1, 0.2, 1), reduceMotion: ReduceMotion.Never }));
+    }));
+  }, [curtain]);
+
+  const changeTheme = useCallback((next: SystemSettings, apply: () => void) => {
+    requestedLook.current = lookKey(next);
+    const look: StageLook = lookOf(settings, next);
+    if (Platform.OS === 'web') {
+      stageTheme(apply, look, reducedMotion);
+      return;
+    }
+    waitingChange.current?.();
+    waitingChange.current = null;
+    cancelAnimation(curtain);
+    if (reducedMotion) {
+      curtain.set(0);
+      apply();
+      return;
+    }
+    waitingChange.current = apply;
+    curtainTone.set(PALETTES[next.themeMode].bg);
+    curtain.set(0);
+    curtain.set(withTiming(1, {
+      duration: CURTAIN_MS.cover, easing: Easing.bezier(0.3, 0.1, 0.2, 1), reduceMotion: ReduceMotion.Never,
+    }, (finished) => {
+      'worklet';
+      if (finished) scheduleOnRN(liftCurtain);
+    }));
+  }, [curtain, curtainTone, liftCurtain, reducedMotion, settings]);
+
   const setThemeMode = useCallback(
     (mode: ThemeMode, liquidGlass?: boolean) => {
-      void triggerSelectHaptic(settings.hapticsEnabled);
-      updateSettings((prev) => applyThemeFinish(prev, mode, liquidGlass));
+      const next = applyThemeFinish(settings, mode, liquidGlass);
+      if (requestedLook.current === lookKey(next)) return;
+      feel(lookOf(settings, next) === 'scan' ? 'scan' : 'bloom', settings);
+      changeTheme(next, () => updateSettings((prev) => applyThemeFinish(prev, mode, liquidGlass)));
     },
-    [settings.hapticsEnabled, updateSettings]
+    [changeTheme, settings, updateSettings]
   );
 
   const toggleThemeMode = useCallback(() => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
-    updateSettings((prev, modes) => applyThemeFinish(prev, isUltraTheme(prev.themeMode)
-      ? (prev.themeMode === 'ultra-liquid' ? 'ultra-liquid-light' : 'ultra-liquid')
-      : PALETTES[prev.themeMode].isDark ? modes.lightMode : modes.darkMode));
-  }, [settings.hapticsEnabled, updateSettings]);
+    // Mat temada ekran satır satır yenilenir, camda ışık yayılır; ses de o hareketi anlatır.
+    feel(settings.liquidGlass || hasOwnFinish(settings.themeMode) ? 'bloom' : 'scan', settings);
+    const opposite = (state: SystemSettings, light: ThemeMode, dark: ThemeMode) => applyThemeFinish(state, isOpenAir(state.themeMode)
+      ? (state.themeMode === 'open-air' ? 'open-air-night' : 'open-air')
+      : isUltraTheme(state.themeMode)
+      ? (state.themeMode === 'ultra-liquid' ? 'ultra-liquid-light' : 'ultra-liquid')
+      : PALETTES[state.themeMode].isDark ? light : dark);
+    changeTheme(opposite(settings, lightMode, darkMode),
+      () => updateSettings((prev, modes) => opposite(prev, modes.lightMode, modes.darkMode)));
+  }, [changeTheme, darkMode, lightMode, settings, updateSettings]);
 
   const toggleCrt = useCallback(() => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
+    feel(settings.crtEnabled ? 'toggleOff' : 'toggleOn', settings);
     updateSettings((prev) => ({ ...prev, crtEnabled: !prev.crtEnabled }));
-  }, [settings.hapticsEnabled, updateSettings]);
+  }, [settings, updateSettings]);
 
   const toggleHaptics = useCallback(() => {
-    updateSettings((prev) => {
-      const nextEnabled = !prev.hapticsEnabled;
-      if (nextEnabled) {
-        void triggerSelectHaptic(true);
-      }
-      return { ...prev, hapticsEnabled: nextEnabled };
-    });
-  }, [updateSettings]);
+    const hapticsEnabled = !settings.hapticsEnabled;
+    feel(hapticsEnabled ? 'toggleOn' : 'toggleOff', { ...settings, hapticsEnabled });
+    updateSettings((prev) => ({ ...prev, hapticsEnabled }));
+  }, [settings, updateSettings]);
 
   const toggleSound = useCallback(() => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
-    if (settings.soundEnabled) setSoundPlaybackEnabled(false);
-    updateSettings((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
-  }, [settings.hapticsEnabled, settings.soundEnabled, updateSettings]);
+    const soundEnabled = !settings.soundEnabled;
+    // Açılırken ilk ses anahtarın kendisidir; kapanırken çalan ses hemen susar.
+    setSoundPlaybackEnabled(soundEnabled);
+    feel(soundEnabled ? 'toggleOn' : 'toggleOff', { ...settings, soundEnabled });
+    updateSettings((prev) => ({ ...prev, soundEnabled }));
+  }, [settings, updateSettings]);
+
+  const toggleTouchSounds = useCallback(() => {
+    const touchSoundsEnabled = settings.touchSoundsEnabled === false;
+    // Anahtarın kendi sesi de bir dokunuştur: açılırken duyulur, kapanırken susar.
+    setTouchSoundsEnabled(touchSoundsEnabled);
+    feel(touchSoundsEnabled ? 'toggleOn' : 'toggleOff', settings);
+    updateSettings((prev) => ({ ...prev, touchSoundsEnabled }));
+  }, [settings, updateSettings]);
+
+  const toggleKeepScreenOn = useCallback(() => {
+    const keepScreenOn = !settings.keepScreenOn;
+    feel(keepScreenOn ? 'toggleOn' : 'toggleOff', settings);
+    updateSettings((prev) => ({ ...prev, keepScreenOn }));
+  }, [settings, updateSettings]);
 
   const setMotionMode = useCallback((motionMode: MotionMode) => {
     if (settings.motionMode === motionMode) return;
@@ -199,39 +272,43 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }));
   }, [settings.hapticsEnabled, updateSettings]);
 
-  const activeSettings = useMemo(() => isUltraTheme(settings.themeMode) ? { ...settings, liquidGlass: false } : settings, [settings]);
+  const activeSettings = useMemo(() => hasOwnFinish(settings.themeMode) ? { ...settings, liquidGlass: false } : settings, [settings]);
+  const glass = hasOwnFinish(settings.themeMode) || settings.liquidGlass;
   const value = useMemo<ThemeContextValue>(
     () => ({
-      palette: PALETTES[settings.themeMode],
-      lightPalette: PALETTES[isUltraTheme(settings.themeMode) ? 'ultra-liquid-light' : lightMode],
-      darkPalette: PALETTES[isUltraTheme(settings.themeMode) ? 'ultra-liquid' : darkMode],
+      palette: finishedPalette(settings.themeMode, glass),
       settings: activeSettings,
       settingsLoaded,
       reducedMotion,
       setMotionMode,
-      themeProgress,
+      curtain,
+      curtainTone,
       setThemeMode,
       toggleThemeMode,
       toggleCrt,
       toggleHaptics,
       toggleSound,
+      toggleTouchSounds,
+      toggleKeepScreenOn,
       setLanguage,
       toggleLanguage,
     }),
     [
       activeSettings,
-      darkMode,
-      lightMode,
-      settings,
+      glass,
+      settings.themeMode,
       settingsLoaded,
       reducedMotion,
       setMotionMode,
-      themeProgress,
+      curtain,
+      curtainTone,
       setThemeMode,
       toggleThemeMode,
       toggleCrt,
       toggleHaptics,
       toggleSound,
+      toggleTouchSounds,
+      toggleKeepScreenOn,
       setLanguage,
       toggleLanguage,
     ]

@@ -1,15 +1,18 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CursorTriangleIcon,
   MemoryCardIcon,
 } from '@/components/icons/RetroIcons';
 import { BevelButton } from '@/components/ui/BevelBox';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
 import { getCategoryLabel } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
+import { useGel } from '@/theme/openAir/gel';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
@@ -24,24 +27,31 @@ interface TaskPickerModalProps {
 export function TaskPickerModal({
   visible,
   todos,
-  selectedId,
+  selectedId: linkedId,
   onSelect,
   onClose,
 }: TaskPickerModalProps) {
   const { palette, settings } = useAppTheme();
+  const material = useMaterial();
+  const gel = useGel();
   const { lang, t } = useI18n();
+  // Seçim yapılınca sayfa kapanırken içeriği değişmez; alt düğme belirip sayfayı zıplatmaz.
+  const [selectedId, setSelectedId] = useState(linkedId);
+  if (visible && selectedId !== linkedId) setSelectedId(linkedId);
   const activeTodos = todos.filter((item) => !item.completed);
 
   return (
     <InteractiveBottomSheet
       visible={visible}
       onClose={onClose}
-      title={t('Görev Bağla', 'Link Task')}
+      title={t('Görev bağla', 'Link a task')}
       headerIcon={<MemoryCardIcon size={15} color={palette.inkMuted} />}
       maxWidth={460}
       maxHeightRatio={0.78}
     >
       <ScrollView
+        accessibilityRole={activeTodos.length > 0 ? 'radiogroup' : undefined}
+        accessibilityLabel={activeTodos.length > 0 ? t('Açık görevler', 'Open tasks') : undefined}
         style={styles.listScroll}
         contentContainerStyle={styles.listBody}
         showsVerticalScrollIndicator={false}
@@ -58,8 +68,8 @@ export function TaskPickerModal({
           >
             <Text style={[styles.emptyText, { color: palette.inkMuted, fontFamily: FONTS.mono }]}>
               {t(
-                'Aktif görev bulunmuyor. İstersen görev seçmeden de odak sayacını başlatabilirsin.',
-                'No active tasks right now. You can still start the focus timer without linking a task.'
+                'Açık görev yok. Sayacı görevsiz de başlatabilirsin.',
+                'No open tasks. You can start the timer without one.'
               )}
             </Text>
           </View>
@@ -70,43 +80,36 @@ export function TaskPickerModal({
             const accent = palette[cat.colorKey];
 
             return (
-              <Pressable
+              <TactilePressable
                 key={item.id}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: isSelected }}
+                accessibilityState={{ checked: isSelected }} aria-checked={isSelected}
                 accessibilityLabel={t(`Görev seç: ${item.title}`, `Select task: ${item.title}`)}
                 onPress={() => {
                   void triggerSelectHaptic(settings.hapticsEnabled);
                   onSelect(item.id);
                   onClose();
                 }}
-                style={({ pressed }) => [
-                  styles.itemRow,
-                  {
-                    backgroundColor: isSelected
-                      ? palette.brand.primarySoft
-                      : pressed
-                      ? palette.surfaceInteractive
-                      : palette.bgSecondary,
-                    borderColor: isSelected
-                      ? palette.brand.primary
-                      : palette.borderSubtle,
-                    borderWidth: isSelected ? 1.5 : 1,
-                  },
-                ]}
+                sink={0.015}
+                backgroundColor={isSelected ? palette.brand.primarySoft : palette.surface}
+                pressedBackgroundColor={palette.surfaceInteractive}
+                style={[styles.itemRow, material.row, {
+                  borderColor: isSelected ? palette.brand.primary : palette.borderSubtle,
+                  borderWidth: isSelected ? 1.5 : 1,
+                }]}
               >
                 <View style={styles.itemLeft}>
                   {isSelected ? (
                     <CursorTriangleIcon size={9} color={palette.brand.primary} />
                   ) : (
-                    <View style={[styles.dot, { backgroundColor: accent }]} />
+                    <View style={[styles.dot, gel.dot, { backgroundColor: gel.tint(accent) }]} />
                   )}
                   <View style={styles.itemTextWrap}>
                     <Text
                       numberOfLines={1}
                       style={[
                         styles.itemTitle,
-                        { color: palette.ink, fontFamily: FONTS.monoSemiBold },
+                        { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
                       ]}
                     >
                       {item.title}
@@ -115,7 +118,7 @@ export function TaskPickerModal({
                       <Text
                         style={[
                           styles.itemMeta,
-                          { color: palette.inkSubtle, fontFamily: FONTS.display },
+                          { color: palette.inkMuted, fontFamily: FONTS.uiMedium },
                         ]}
                       >
                         {getCategoryLabel(cat.id, lang)}
@@ -134,7 +137,7 @@ export function TaskPickerModal({
                             style={[
                               styles.countPillText,
                               NUMERIC_TEXT_STYLE,
-                              { color: palette.warning, fontFamily: FONTS.numeric },
+                              { color: palette.text.warning, fontFamily: FONTS.numeric },
                             ]}
                           >
                             {item.pomodoroCount}×
@@ -144,7 +147,7 @@ export function TaskPickerModal({
                     </View>
                   </View>
                 </View>
-              </Pressable>
+              </TactilePressable>
             );
           })
         )}
@@ -154,7 +157,7 @@ export function TaskPickerModal({
         <View style={[styles.footer, { borderTopColor: palette.borderSubtle }]}>
           <BevelButton
             accessibilityRole="button"
-            accessibilityLabel={t('Görev bağlantısını kaldır', 'Unlink task')}
+            accessibilityLabel={t('Görevi ayır', 'Unlink task')}
             onPress={() => {
               void triggerSelectHaptic(settings.hapticsEnabled);
               onSelect(null);
@@ -165,7 +168,7 @@ export function TaskPickerModal({
             contentStyle={styles.clearBtn}
           >
             <Text style={[styles.clearText, { color: palette.inkMuted, fontFamily: FONTS.displayBold }]}>
-              {t('GÖREV BAĞLANTISINI KALDIR', 'UNLINK TASK')}
+              {t('Görevi ayır', 'Unlink task')}
             </Text>
           </BevelButton>
         </View>
@@ -176,7 +179,7 @@ export function TaskPickerModal({
 
 const styles = StyleSheet.create({
   listScroll: {
-    maxHeight: 340,
+    maxHeight: 420,
   },
   listBody: {
     padding: SPACING.lg,
@@ -212,7 +215,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   itemTitle: {
-    fontSize: 13,
+    fontSize: 15,
     lineHeight: 19,
   },
   itemMetaRow: {
@@ -221,17 +224,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   itemMeta: {
-    fontSize: 11,
-    letterSpacing: 0.3,
+    fontSize: 12.5,
   },
   countPill: {
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   countPillText: {
-    fontSize: 10,
+    fontSize: 12,
   },
   footer: {
     paddingHorizontal: SPACING.lg,
@@ -239,11 +241,12 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   clearBtn: {
-    paddingVertical: 10,
+    minHeight: 42,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   clearText: {
     fontSize: 12,
-    letterSpacing: 0.5,
+    letterSpacing: tracking(0.5),
   },
 });

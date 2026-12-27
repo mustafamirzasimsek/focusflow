@@ -1,29 +1,40 @@
 import { OpticalTrial } from '@/theme/OpticalTrial';
-import { isUltraTheme } from '@/types/todo';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import { playNativeUiTap } from '@/utils/soundEffects';
-import React, { useEffect } from 'react';
+import { PRESS_AT_ONCE, withOwnSound } from '@/utils/uiTapPolicy';
+import React, { useEffect, useRef } from 'react';
 import {
   Platform,
   Pressable,
   StyleSheet,
+  View,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import Animated, {
-  Easing,
-  interpolateColor,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
+import { lightLayer, useMaterial } from '@/theme/material';
+import { ColorBlend } from '@/components/ui/ColorBlend';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { type Palette, RADIUS } from '@/theme/tokens';
+import { darken } from '@/theme/surfaceRecipes';
+import { insetRadius, type Palette, RADIUS } from '@/theme/tokens';
+import { CANDY_LIGHT } from '@/theme/openAir/gel';
+import { isOpenAir } from '@/types/todo';
+import { leanDegrees, pressPoint } from '@/utils/pressPoint';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** Camda parmağın altında toplanan ışığın çapı. */
+const GLOW = 132;
+const GLOW_LIGHT = lightLayer('radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.16) 38%, rgba(255, 255, 255, 0) 70%)');
 
 export type BevelBoxVariant = 'raised' | 'inset' | 'flat' | 'elevated';
 
@@ -35,41 +46,7 @@ export interface BevelBoxProps {
   innerStyle?: StyleProp<ViewStyle>;
 }
 
-const SURFACE_TOKEN_KEYS = [
-  'surface',
-  'surfaceElevated',
-  'surfaceSecondary',
-  'bgSecondary',
-  'surfaceAlt',
-  'bg',
-  'surfaceInteractive',
-  'surfacePressed',
-  'primarySoft',
-] as const;
-
-function resolveAnimatedColorPair(
-  explicitColor: string | undefined,
-  currentPalette: Palette,
-  lightPalette: Palette,
-  darkPalette: Palette,
-  fallbackLight: string,
-  fallbackDark: string
-): [string, string] | null {
-  if (!explicitColor) {
-    return [fallbackLight, fallbackDark];
-  }
-  for (const key of SURFACE_TOKEN_KEYS) {
-    if (explicitColor === currentPalette[key]) {
-      return [lightPalette[key], darkPalette[key]];
-    }
-  }
-  return null;
-}
-
-/**
- * Graphite Premium, Sıcak Fildişi ve Pro koleksiyon temaları için rafine donanım kapsayıcısı.
- * Desteklenen varyantlar: raised (varsayılan), inset, flat, elevated.
- */
+/** Gövde parçası: kalkık kart, gömülü oyuk ya da düz yüzey. Işık ve gölge temanın malzemesinden gelir. */
 export function BevelBox({
   children,
   variant = 'raised',
@@ -77,102 +54,16 @@ export function BevelBox({
   style,
   innerStyle,
 }: BevelBoxProps) {
-  const { palette, lightPalette, darkPalette, themeProgress } = useAppTheme();
-
-  const defaultLightBg =
-    variant === 'elevated'
-      ? lightPalette.surfaceElevated
-      : variant === 'inset'
-      ? lightPalette.bgSecondary
-      : lightPalette.surface;
-  const defaultDarkBg =
-    variant === 'elevated'
-      ? darkPalette.surfaceElevated
-      : variant === 'inset'
-      ? darkPalette.bgSecondary
-      : darkPalette.surface;
-
-  const bgPair = resolveAnimatedColorPair(
-    backgroundColor,
-    palette,
-    lightPalette,
-    darkPalette,
-    defaultLightBg,
-    defaultDarkBg
-  );
-  const bgLight = bgPair ? bgPair[0] : (backgroundColor ?? defaultLightBg);
-  const bgDark = bgPair ? bgPair[1] : (backgroundColor ?? defaultDarkBg);
-  const animateBg = bgPair !== null;
-
-  const lightBorderSubtle = lightPalette.borderSubtle;
-  const lightBevelLight = lightPalette.bevelLight;
-  const lightBevelDark = lightPalette.bevelDark;
-  const darkBorderSubtle = darkPalette.borderSubtle;
-  const darkBevelLight = darkPalette.bevelLight;
-  const darkBevelDark = darkPalette.bevelDark;
-
-  const outerAnimatedStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    return {
-      borderColor: interpolateColor(
-        t,
-        [0, 1],
-        [lightBorderSubtle, darkBorderSubtle]
-      ),
-      backgroundColor: animateBg
-        ? interpolateColor(t, [0, 1], [bgLight, bgDark])
-        : bgLight,
-    };
-  }, [animateBg, bgDark, bgLight, darkBorderSubtle, lightBorderSubtle, themeProgress]);
-
-  const innerAnimatedStyle = useAnimatedStyle(() => {
-    if (variant === 'flat') {
-      return {};
-    }
-
-    const t = themeProgress.get();
-    const lightEdge = interpolateColor(
-      t,
-      [0, 1],
-      [lightBevelLight, darkBevelLight]
-    );
-
-    if (variant === 'elevated') {
-      return {
-        borderTopColor: lightEdge,
-      };
-    }
-
-    const darkEdge = interpolateColor(
-      t,
-      [0, 1],
-      [lightBevelDark, darkBevelDark]
-    );
-
-    return variant === 'inset'
-      ? {
-          borderTopColor: darkEdge,
-          borderBottomColor: lightEdge,
-        }
-      : {
-          borderTopColor: lightEdge,
-          borderBottomColor: darkEdge,
-        };
-  }, [darkBevelDark, darkBevelLight, lightBevelDark, lightBevelLight, themeProgress, variant]);
-
-  const innerVariantStyle =
-    variant === 'flat'
-      ? styles.innerFlat
-      : variant === 'elevated'
-      ? styles.innerElevated
-      : styles.innerSubtleBevel;
-
+  const { palette } = useAppTheme();
+  const material = useMaterial();
+  const depth = variant === 'flat' ? null : variant === 'inset' ? material.well : material.card;
+  const fill = backgroundColor
+    ?? (variant === 'elevated' ? palette.surfaceElevated : variant === 'inset' ? palette.bgSecondary : palette.surface);
   return (
-    <Animated.View {...ultraSurface(palette.mode, variant === 'inset' ? 'recessed' : 'card')} style={[styles.outer, outerAnimatedStyle, style]}>
-      <Animated.View style={[innerVariantStyle, innerAnimatedStyle, innerStyle]}>
-        {children}
-      </Animated.View>
-    </Animated.View>
+    <View {...ultraSurface(palette.mode, variant === 'inset' ? 'recessed' : variant === 'elevated' ? 'modal' : 'card')}
+      style={[styles.outer, depth, { backgroundColor: fill, borderColor: palette.borderSubtle }, style]}>
+      <View style={[styles.inner, innerStyle]}>{children}</View>
+    </View>
   );
 }
 
@@ -185,11 +76,16 @@ export interface BevelButtonProps extends Omit<PressableProps, 'style'> {
   contentStyle?: StyleProp<ViewStyle>;
   active?: boolean;
   tourAnchor?: import('@/components/onboarding/guidedTour').TourAnchorId;
+  /** Tuşun yaptığı işin kendi sesi var; genel tuş sesi üstüne binmez. */
+  ownSound?: boolean;
+  /** Değişince eski renk `BLEND_MS` boyunca söner. Tema değişiminde aynı kalır, o zaman renk beklemez. */
+  blendKey?: string;
 }
 
 /**
- * Basıldığında kontrollü derinlik ve tok yay animasyonuyla tamamen UI iş parçacığında
- * tepki veren hassas konsol tuşu.
+ * Uygulamanın tuşu. Mat temada altından kenarı görünen kalıp bir tuştur: basınca kenarına gömülür ve gerçek
+ * bir tuş gibi basılan tarafa hafifçe yatar. Camda kenar yoktur; tuş parmağın altında hafifçe küçülür ve ışık
+ * parmağın değdiği yerde toplanır. Hareket bütünüyle UI iş parçacığındadır.
  */
 export function BevelButton({
   children,
@@ -200,193 +96,115 @@ export function BevelButton({
   contentStyle,
   active = false,
   tourAnchor,
+  ownSound = false,
+  blendKey,
   disabled,
   onPressIn,
   onPressOut,
   onPress,
   ...rest
 }: BevelButtonProps) {
-  const { palette, lightPalette, darkPalette, themeProgress, settings } = useAppTheme();
+  const { palette, settings } = useAppTheme();
+  const material = useMaterial();
   const { reducedMotion } = useMotionPreference();
   const tourRef = useTourAnchor(tourAnchor);
-  const pressProgress = useSharedValue(0);
-  const down = useSharedValue(false);
-  const lightBorderSubtle = lightPalette.borderSubtle;
-  const lightBevelLight = lightPalette.bevelLight;
-  const lightBevelDark = lightPalette.bevelDark;
-  const darkBorderSubtle = darkPalette.borderSubtle;
-  const darkBevelLight = darkPalette.bevelLight;
-  const darkBevelDark = darkPalette.bevelDark;
+  const press = useSharedValue(0);
+  const lean = useSharedValue(0);
+  const touchX = useSharedValue(0);
+  const touchY = useSharedValue(0);
+  const glow = useSharedValue(0);
+  const measured = useRef(0);
 
   useEffect(() => {
-    if (disabled) {
-      pressProgress.set(0);
-      down.set(false);
-    }
-  }, [disabled, down, pressProgress]);
+    if (disabled) press.set(0);
+  }, [disabled, press]);
 
-  const isBrandPrimaryFill =
-    backgroundColor === palette.brand.primary || backgroundColor === palette.primary;
-  const isNeutralSurfaceFill =
-    !backgroundColor ||
-    backgroundColor === palette.surface ||
-    backgroundColor === palette.surfaceElevated ||
-    backgroundColor === palette.surfaceSecondary ||
-    backgroundColor === palette.surfaceAlt ||
-    backgroundColor === palette.bgSecondary;
+  const accent = isAccentFill(palette, backgroundColor);
+  const neutral = isNeutralFill(palette, backgroundColor);
+  const restFill = backgroundColor ?? (variant === 'elevated' ? palette.surfaceElevated : palette.surface);
+  const heldFill = pressedBackgroundColor ?? (accent ? palette.brand.primaryPressed : palette.surfacePressed);
+  const lip = material.lip;
+  const travel = Math.max(0, lip - 1);
 
-  const defaultPressedBg = isBrandPrimaryFill
-    ? palette.brand.primaryPressed
-    : palette.surfacePressed;
+  const face = useAnimatedStyle(() => {
+    const held = active ? Math.max(1, press.get()) : press.get();
+    if (reducedMotion) return { transform: [{ translateY: active ? travel : 0 }, { scale: 1 }] };
+    return { transform: [
+      { translateY: travel * held }, { scale: 1 - (travel ? 0 : 0.035) * press.get() }, { rotateZ: `${lean.get() * press.get()}deg` },
+    ] };
+  }, [active, reducedMotion, travel]);
+  const held = useAnimatedStyle(() => ({ opacity: active ? 1 : Math.min(1, Math.max(0, press.get())) }), [active]);
 
-  const restBg = active
-    ? (pressedBackgroundColor ?? defaultPressedBg)
-    : (backgroundColor ??
-      (variant === 'elevated' ? palette.surfaceElevated : palette.surface));
-  const activeBg = pressedBackgroundColor ?? defaultPressedBg;
-
-  const brandBorderColor = palette.brand.primaryPressed;
-  const brandTopEdge = palette.brand.primaryHover;
-  const brandBottomEdge = palette.brand.primaryPressed;
-
-  const outerAnimatedStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    const borderColor = isBrandPrimaryFill
-      ? brandBorderColor
-      : interpolateColor(
-          t,
-          [0, 1],
-          [lightBorderSubtle, darkBorderSubtle]
-        );
-
-    return {
-      borderColor,
-      backgroundColor: down.get() ? activeBg : restBg,
-    };
-  }, [
-    activeBg,
-    brandBorderColor,
-    down,
-    darkBorderSubtle,
-    isBrandPrimaryFill,
-    lightBorderSubtle,
-    restBg,
-    themeProgress,
-  ]);
-
-  const pressFace = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: reducedMotion ? 0 : pressProgress.get() },
-      { scale: reducedMotion ? 1 : 1 - 0.012 * pressProgress.get() },
-    ],
+  const spot = useAnimatedStyle(() => ({
+    opacity: glow.get(),
+    transform: [{ translateX: touchX.get() - GLOW / 2 }, { translateY: touchY.get() - GLOW / 2 }, { scale: 0.6 + 0.4 * glow.get() }],
   }));
-  const innerAnimatedStyle = useAnimatedStyle(() => {
-    if (variant === 'flat' || (!isNeutralSurfaceFill && !isBrandPrimaryFill)) {
-      return {};
-    }
-
-    const isSunken = active || down.get();
-
-    if (isBrandPrimaryFill) {
-      return isSunken
-        ? {
-            borderTopColor: brandBottomEdge,
-            borderBottomColor: brandTopEdge,
-          }
-        : {
-            borderTopColor: brandTopEdge,
-            borderBottomColor: brandBottomEdge,
-          };
-    }
-
-    const t = themeProgress.get();
-    const lightEdge = interpolateColor(
-      t,
-      [0, 1],
-      [lightBevelLight, darkBevelLight]
-    );
-
-    if (variant === 'elevated') {
-      return {
-        borderTopColor: lightEdge,
-      };
-    }
-
-    const darkEdge = interpolateColor(
-      t,
-      [0, 1],
-      [lightBevelDark, darkBevelDark]
-    );
-
-    return isSunken
-      ? {
-          borderTopColor: darkEdge,
-          borderBottomColor: lightEdge,
-        }
-      : {
-          borderTopColor: lightEdge,
-          borderBottomColor: darkEdge,
-        };
-  }, [
-    active,
-    brandBottomEdge,
-    brandTopEdge,
-    darkBevelDark,
-    darkBevelLight,
-    isBrandPrimaryFill,
-    isNeutralSurfaceFill,
-    lightBevelDark,
-    lightBevelLight,
-    down,
-    themeProgress,
-    variant,
-  ]);
 
   const handlePressIn: PressableProps['onPressIn'] = (event) => {
-    if (!disabled) {
-      down.set(true);
-      if (!reducedMotion) pressProgress.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn, easing: Easing.out(Easing.cubic) }));
+    if (!disabled && !reducedMotion) {
+      const at = pressPoint(event, measured.current);
+      lean.set(travel ? leanDegrees(at.side, at.width, 1.3, 1.6) : 0);
+      if (!lip && at.width > 0) {
+        touchX.set(at.x || at.width / 2);
+        touchY.set(at.y);
+        glow.set(withTiming(1, { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter }));
+      }
     }
+    if (!disabled) press.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn, easing: MOTION_CURVES.enter }));
     onPressIn?.(event);
   };
-
   const handlePressOut: PressableProps['onPressOut'] = (event) => {
-    down.set(false);
-    pressProgress.set(reducedMotion ? 0 : withTiming(0, { duration: MOTION_DURATIONS.pressOut, easing: Easing.out(Easing.cubic) }));
+    press.set(reducedMotion
+      ? withTiming(0, { duration: MOTION_DURATIONS.pressOut, easing: MOTION_CURVES.enter })
+      : withSpring(0, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }));
+    if (!lip) glow.set(withTiming(0, { duration: MOTION_DURATIONS.reveal, easing: MOTION_CURVES.move }));
     onPressOut?.(event);
   };
 
   const opticalKind = rest.testID === 'focus-primary-control' || tourAnchor === 'task-add'
     ? 'action' : tourAnchor === 'search' || tourAnchor === 'settings' ? 'utility' : null;
   const opticalId = rest.testID ?? (opticalKind ? `butino-optical-${tourAnchor}` : undefined);
-  const innerVariantStyle =
-    variant === 'flat' || (!isNeutralSurfaceFill && !isBrandPrimaryFill)
-      ? styles.innerFlat
-      : variant === 'elevated'
-      ? styles.innerElevated
-      : styles.innerSubtleBevel;
+  // Açık Hava'da ana renk dışındaki dolu tuş şekerdir; suyun mavisini değil kendi ışığını yansıtır.
+  const raised = accent ? material.accent : neutral ? material.key : isOpenAir(palette.mode) && !palette.isDark ? CANDY_LIGHT : material.accent;
+  const edge = accent || !neutral ? darken(restFill, 0.2) : palette.borderSubtle;
 
   return (
     <AnimatedPressable
       accessibilityRole="button"
       {...rest}
+      {...PRESS_AT_ONCE}
       testID={opticalId}
-      {...(isNeutralSurfaceFill || isBrandPrimaryFill
-        ? ultraSurface(palette.mode, rest.testID === 'focus-primary-control' || rest.testID === 'ultra-add-task' ? 'hero-pill' : 'pill', isBrandPrimaryFill)
+      {...withOwnSound(ownSound, neutral || accent || isOpenAir(palette.mode)
+        ? ultraSurface(palette.mode, rest.testID === 'focus-primary-control' || rest.testID === 'ultra-add-task' ? 'hero-pill' : 'pill', accent)
         : {})}
       ref={tourAnchor ? tourRef : undefined}
       disabled={disabled}
-      onPress={onPress ? (event) => { playNativeUiTap(settings.soundEnabled); onPress(event); } : undefined}
+      onPress={onPress ? (event) => { if (!ownSound) playNativeUiTap(settings.soundEnabled); onPress(event); } : undefined}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      style={[styles.outer, outerAnimatedStyle, style]}
+      onLayout={Platform.OS === 'web' ? rest.onLayout : (event) => { measured.current = event.nativeEvent.layout.width; rest.onLayout?.(event); }}
+      style={[styles.outer, lip
+        ? { backgroundColor: neutral && !accent ? palette.bevelDark : darken(restFill, 0.42), borderColor: edge }
+        : [raised, { backgroundColor: restFill, borderColor: edge }], style]}
     >
-      {opticalKind && <OpticalTrial kind={opticalKind} tint={restBg} dark={palette.isDark} triggerId={opticalId} disabled={disabled ?? false} />}
-      <Animated.View {...(isUltraTheme(palette.mode) && Platform.OS === 'web' ? { dataSet: { ultraFace: 'true' } } : {})} style={[innerVariantStyle, innerAnimatedStyle, contentStyle, pressFace]}>
+      {opticalKind && <OpticalTrial kind={opticalKind} tint={restFill} dark={palette.isDark} triggerId={opticalId} disabled={disabled ?? false} />}
+      <Animated.View style={[styles.face, lip ? [{ backgroundColor: restFill, marginBottom: lip }, raised] : null, contentStyle, face]}>
+        {blendKey !== undefined && <ColorBlend blendKey={blendKey} color={restFill} style={styles.blend} />}
+        <Animated.View pointerEvents="none" style={[styles.held, { backgroundColor: heldFill }, held]} />
+        {lip || reducedMotion ? null : <Animated.View pointerEvents="none" style={[styles.glow, GLOW_LIGHT, spot]} />}
         {children}
       </Animated.View>
     </AnimatedPressable>
   );
+}
+
+function isAccentFill(palette: Palette, fill: string | undefined): boolean {
+  return fill !== undefined && (fill === palette.brand.primary || fill === palette.primary);
+}
+
+function isNeutralFill(palette: Palette, fill: string | undefined): boolean {
+  return !fill || [palette.surface, palette.surfaceElevated, palette.surfaceSecondary, palette.surfaceAlt,
+    palette.bgSecondary, palette.brand.primarySoft, palette.dangerSoft, palette.successSoft].includes(fill);
 }
 
 const styles = StyleSheet.create({
@@ -395,16 +213,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     overflow: 'hidden',
   },
-  innerSubtleBevel: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderRadius: RADIUS.sm,
-  },
-  innerElevated: {
-    borderTopWidth: 1,
-    borderRadius: RADIUS.sm,
-  },
-  innerFlat: {
-    borderRadius: RADIUS.sm,
-  },
+  inner: { borderRadius: insetRadius('md', 1) },
+  face: { borderRadius: insetRadius('md', 1), overflow: 'hidden' },
+  // Web'de konumlu katman, konumsuz simgenin üstüne çizilir; tuşun yüzeyi her zaman simgenin altında kalır.
+  held: { ...StyleSheet.absoluteFill, zIndex: -1, borderRadius: insetRadius('md', 1) },
+  blend: { zIndex: -1, borderRadius: insetRadius('md', 1) },
+  glow: { position: 'absolute', left: 0, top: 0, width: GLOW, height: GLOW, zIndex: -1 },
 });

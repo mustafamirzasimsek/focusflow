@@ -6,6 +6,7 @@ import type {
   TodoItem,
   TodoSubtask,
 } from '../types/todo';
+import { getLocalDateKey } from './pomodoroHelpers.ts';
 
 const PRIORITY_WEIGHT: Record<PriorityLevel, number> = {
   yuksek: 3,
@@ -175,11 +176,28 @@ export function hasCustomizedStarterText(todo: TodoItem, edited: TodoText, lang:
   return todo.starterTextCustomized === true || !hasSameTodoText(localizeStarterTodo(todo, lang), edited);
 }
 
+const arrived = new WeakMap<TodoItem, TodoItem>();
+
+/** "Yarın" denen görev o gün gelince Bugün'de görünür. Kayıt değişmez; görev düzenlenirse yeni hâliyle saklanır. */
+export function arrivedSchedule(todo: TodoItem, todayKey: string): TodoItem {
+  if (todo.schedule !== 'tomorrow' || (todo.plannedOn ?? getLocalDateKey(new Date(todo.createdAt))) >= todayKey) return todo;
+  const known = arrived.get(todo);
+  if (known) return known;
+  const today: TodoItem = { ...todo, schedule: 'today' };
+  arrived.set(todo, today);
+  return today;
+}
+
+/** I, İ, ı ve i aramada tek harf sayılır: "inbox" yazan "Inbox"ı, "istanbul" yazan "İstanbul"u bulur. */
+function searchable(text: string): string {
+  return text.toLocaleLowerCase('tr-TR').normalize('NFC').replace(/\u0307/g, '').replace(/ı/g, 'i');
+}
+
 /**
  * Görevleri durum, kategori ve Türkçe arama sorgusuna göre filtreler.
  */
 export function filterTodos(todos: TodoItem[], filter: TodoFilterState): TodoItem[] {
-  const normalizedQuery = filter.query.trim().toLocaleLowerCase('tr-TR');
+  const normalizedQuery = searchable(filter.query.trim());
 
   return todos.filter((item) => {
     if (filter.status === 'aktif' && item.completed) return false;
@@ -191,10 +209,8 @@ export function filterTodos(todos: TodoItem[], filter: TodoFilterState): TodoIte
     }
 
     if (normalizedQuery.length > 0) {
-      const titleMatch = item.title.toLocaleLowerCase('tr-TR').includes(normalizedQuery);
-      const noteMatch = item.note
-        ? item.note.toLocaleLowerCase('tr-TR').includes(normalizedQuery)
-        : false;
+      const titleMatch = searchable(item.title).includes(normalizedQuery);
+      const noteMatch = item.note ? searchable(item.note).includes(normalizedQuery) : false;
       if (!titleMatch && !noteMatch) return false;
     }
 

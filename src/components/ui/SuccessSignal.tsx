@@ -1,7 +1,7 @@
 import React, { useEffect, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
-import Animated, { Easing, cancelAnimation, interpolate, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { useMotionPreference } from '@/theme/motion';
+import Animated, { cancelAnimation, interpolate, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import { MOTION_CURVES, useMotionPreference } from '@/theme/motion';
 
 /** A one-shot instrument pulse, not a state change or a repeating effect. */
 export function SuccessSignal({ tint, children }: { tint: string; children: ReactNode }) {
@@ -13,10 +13,10 @@ export function SuccessSignal({ tint, children }: { tint: string; children: Reac
     ring.set(reducedMotion ? 1 : 0);
     face.set(reducedMotion ? 1 : 0.92);
     if (!reducedMotion) {
-      ring.set(withTiming(1, { duration: 370, easing: Easing.out(Easing.cubic) }));
+      ring.set(withTiming(1, { duration: 370, easing: MOTION_CURVES.enter }));
       face.set(withSequence(
-        withTiming(1.065, { duration: 130, easing: Easing.out(Easing.cubic) }),
-        withTiming(1, { duration: 150, easing: Easing.inOut(Easing.quad) }),
+        withTiming(1.065, { duration: 130, easing: MOTION_CURVES.enter }),
+        withTiming(1, { duration: 150, easing: MOTION_CURVES.move }),
       ));
     }
     return () => { cancelAnimation(ring); cancelAnimation(face); };

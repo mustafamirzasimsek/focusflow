@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createStoredList } from './guardedJson.ts';
+import { salvageTodos } from './todoRecords.ts';
 import { isValidLanguage, type AppLanguage } from '@/i18n/core';
 import {
-  CATEGORY_MAP,
-  PRIORITY_MAP,
+  normalizeHomeTheme,
   THEME_MODES,
   normalizeMotionMode,
   normalizeGlassFinish,
@@ -13,9 +14,11 @@ import {
   type TodoItem,
 } from '@/types/todo';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
+import { readReceiptMarks } from '@/utils/receiptMarks';
 import { createStarterTodos } from '@/utils/todoHelpers';
 
-const TODOS_STORAGE_KEY = '@ps1_gorev_karti/todos_v1';
+export const TODOS_STORAGE_KEY = '@ps1_gorev_karti/todos_v1';
+const todoList = createStoredList(AsyncStorage, TODOS_STORAGE_KEY, salvageTodos);
 const SEEDED_STORAGE_KEY = '@ps1_gorev_karti/seeded_v1';
 const SETTINGS_STORAGE_KEY = '@ps1_gorev_karti/settings_v1';
 const POMODORO_STATS_KEY = '@ps1_gorev_karti/pomodoro_stats_v1';
@@ -26,41 +29,16 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   crtEnabled: true,
   hapticsEnabled: true,
   soundEnabled: true,
+  touchSoundsEnabled: true,
+  keepScreenOn: false,
   motionMode: 'smooth',
   language: 'en',
 };
 
-function isStoredTodo(value: unknown): value is TodoItem {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const todo = value as Partial<TodoItem>;
-  return (
-    typeof todo.id === 'string' &&
-    todo.id.length > 0 &&
-    typeof todo.title === 'string' &&
-    typeof todo.completed === 'boolean' &&
-    typeof todo.createdAt === 'number' &&
-    Number.isFinite(todo.createdAt) &&
-    typeof todo.category === 'string' &&
-    Object.prototype.hasOwnProperty.call(CATEGORY_MAP, todo.category) &&
-    typeof todo.priority === 'string' &&
-    Object.prototype.hasOwnProperty.call(PRIORITY_MAP, todo.priority) &&
-    (todo.note == null || typeof todo.note === 'string') &&
-    (todo.subtasks == null || (Array.isArray(todo.subtasks) && todo.subtasks.every((item) =>
-      item != null && typeof item.id === 'string' && typeof item.title === 'string' && typeof item.done === 'boolean'
-    )))
-  );
-}
-
 async function readStoredTodos(lang?: AppLanguage): Promise<TodoItem[]> {
-  const raw = await AsyncStorage.getItem(TODOS_STORAGE_KEY);
-  if (raw !== null) {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed) || !parsed.every(isStoredTodo)) {
-      throw new Error('Local tasks could not be read');
-    }
-    // Existing snapshot is authoritative, including an intentionally empty list.
-    return parsed;
-  }
+  // An existing snapshot is authoritative, including an intentionally empty list.
+  const stored = await todoList.open();
+  if (stored) return stored;
 
   const seeded = await AsyncStorage.getItem(SEEDED_STORAGE_KEY);
   if (seeded !== null) return [];
@@ -88,8 +66,16 @@ export function loadTodos(lang?: AppLanguage): Promise<TodoItem[]> {
   return todosLoadInFlight;
 }
 
+/** The user's way out of a list that cannot be opened. Its text stays on the device. */
+export async function startOverTodos(): Promise<TodoItem[]> {
+  return await todoList.open({ startOver: true }) ?? loadTodos();
+}
+
+/** What another tab of the same browser saved since this one last looked, or null. */
+export const changedTodos = todoList.changed;
+
 export async function saveTodos(todos: TodoItem[]): Promise<void> {
-  await AsyncStorage.setItem(TODOS_STORAGE_KEY, JSON.stringify(todos));
+  await todoList.save(todos);
 }
 
 
@@ -108,9 +94,12 @@ export async function loadSettings(): Promise<SystemSettings> {
       themeMode,
       liquidGlass,
       themeFinishHistory: normalizeThemeFinishHistory(parsed.themeFinishHistory, themeMode, liquidGlass),
+      ...(parsed.homeTheme === undefined ? {} : { homeTheme: normalizeHomeTheme(parsed.homeTheme) }),
       crtEnabled: typeof parsed.crtEnabled === 'boolean' ? parsed.crtEnabled : true,
       hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      touchSoundsEnabled: parsed.touchSoundsEnabled !== false,
+      keepScreenOn: parsed.keepScreenOn === true,
       motionMode: normalizeMotionMode(parsed.motionMode),
       language: isValidLanguage(parsed.language) ? parsed.language : 'en',
     };
@@ -147,7 +136,7 @@ export async function loadPomodoroStats(): Promise<PomodoroDailyStats> {
     }
     return {
       dateKey: todayKey,
-      ...(typeof parsed.lastPomodoroReceiptId === 'string' ? { lastPomodoroReceiptId: parsed.lastPomodoroReceiptId } : {}),
+      ...readReceiptMarks(parsed),
       completedSessions:
         typeof parsed.completedSessions === 'number' ? parsed.completedSessions : 0,
       totalFocusMinutes:
@@ -155,13 +144,5 @@ export async function loadPomodoroStats(): Promise<PomodoroDailyStats> {
     };
   } catch {
     return empty;
-  }
-}
-
-export async function savePomodoroStats(stats: PomodoroDailyStats): Promise<void> {
-  try {
-    await AsyncStorage.setItem(POMODORO_STATS_KEY, JSON.stringify(stats));
-  } catch {
-    // Depolama hatası durumunda akışı kesme
   }
 }

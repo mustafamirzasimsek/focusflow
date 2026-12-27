@@ -2,8 +2,10 @@ import React, { useEffect } from 'react';
 import Animated, {
   cancelAnimation,
   Easing,
+  ReduceMotion,
   useAnimatedProps,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -11,6 +13,10 @@ import Animated, {
 import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
 import { PALETTES } from '@/theme/tokens';
 import { useMotionPreference } from '@/theme/motion';
+import { AirGlyph } from '@/components/openAir/AirGlyph';
+import { useOpenAir } from '@/theme/openAir/useOpenAir';
+import { useAppTheme } from '@/theme/ThemeContext';
+import { isOpenAir } from '@/types/todo';
 
 const AnimatedPolygon = Animated.createAnimatedComponent(Polygon);
 const DEFAULT_ICON_COLOR = PALETTES.klasik.ink;
@@ -38,10 +44,14 @@ export function TileMergeIcon({
   );
 }
 
+/** Kristalin durduğu açı: sırtı ortanın biraz sağındadır. */
+const CRYSTAL_REST = 0.35;
+const CRYSTAL_TURN_MS = 2400;
+
 /**
- * Düşük poligonlu dönen kristal amblemi.
- * Merkez sırtı UI thread üzerinde sinüs eğrisiyle kaydırarak 3D dönüş illüzyonu verir.
- * Sistem "Hareketi Azalt" (Reduced Motion) tercihine saygı gösterir.
+ * Düşük poligonlu kristal amblemi.
+ * Merkez sırtı sinüs eğrisiyle kayarak 3D dönüş illüzyonu verir. Ekranı açılınca bir kez döner ve
+ * başladığı açıda durur; durunca hiçbir kare çizilmez. "Hareketi azalt" açıkken hiç dönmez.
  */
 export function LowPolyCrystal({
   size = 34,
@@ -56,60 +66,36 @@ export function LowPolyCrystal({
   lightColor: string;
   darkColor: string;
 }) {
-  const { reducedMotion: preferenceReduced } = useMotionPreference();
-  const reducedMotion = preferenceReduced || !motionActive;
-  const phase = useSharedValue(0);
-  const floatY = useSharedValue(0.5);
+  const { reducedMotion } = useMotionPreference();
+  /** 0 ile 1 arasında tek tur; iki ucu da duruş. */
+  const turn = useSharedValue(1);
 
   useEffect(() => {
     if (reducedMotion) {
-      cancelAnimation(phase);
-      cancelAnimation(floatY);
-      phase.set(0.35);
-      floatY.set(0.5);
+      cancelAnimation(turn);
+      turn.set(1);
       return;
     }
+    // Sekmeden çıkınca başlamış tur yerinde biter; hemen dönülürse baştan alınmaz.
+    if (!motionActive || turn.get() < 1) return;
+    turn.set(0);
+    turn.set(withTiming(1, {
+      duration: CRYSTAL_TURN_MS, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.Never,
+    }));
+  }, [motionActive, reducedMotion, turn]);
 
-    phase.set(
-      withRepeat(withTiming(Math.PI * 2, { duration: 4200, easing: Easing.linear }), -1, false)
-    );
-    floatY.set(
-      withRepeat(
-        withTiming(1, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
-        -1,
-        true
-      )
-    );
-
-    return () => {
-      cancelAnimation(phase);
-      cancelAnimation(floatY);
-    };
-  }, [reducedMotion, phase, floatY]);
+  const ridge = useDerivedValue(() => (
+    (12 + Math.sin(CRYSTAL_REST + (turn.get() % 1) * Math.PI * 2) * 4.8).toFixed(2)
+  ));
 
   const containerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: reducedMotion ? 0 : (floatY.value - 0.5) * 2.5 }],
+    transform: [{ translateY: (1 - Math.cos((turn.get() % 1) * Math.PI * 2)) * 0.625 }],
   }));
 
-  const topLeftFace = useAnimatedProps(() => {
-    const ridgeX = 12 + Math.sin(phase.value) * 4.8;
-    return { points: `12,2 4,12 ${ridgeX.toFixed(2)},12` };
-  });
-
-  const topRightFace = useAnimatedProps(() => {
-    const ridgeX = 12 + Math.sin(phase.value) * 4.8;
-    return { points: `12,2 ${ridgeX.toFixed(2)},12 20,12` };
-  });
-
-  const bottomLeftFace = useAnimatedProps(() => {
-    const ridgeX = 12 + Math.sin(phase.value) * 4.8;
-    return { points: `4,12 ${ridgeX.toFixed(2)},12 12,22` };
-  });
-
-  const bottomRightFace = useAnimatedProps(() => {
-    const ridgeX = 12 + Math.sin(phase.value) * 4.8;
-    return { points: `${ridgeX.toFixed(2)},12 20,12 12,22` };
-  });
+  const topLeftFace = useAnimatedProps(() => ({ points: `12,2 4,12 ${ridge.get()},12` }));
+  const topRightFace = useAnimatedProps(() => ({ points: `12,2 ${ridge.get()},12 20,12` }));
+  const bottomLeftFace = useAnimatedProps(() => ({ points: `4,12 ${ridge.get()},12 12,22` }));
+  const bottomRightFace = useAnimatedProps(() => ({ points: `${ridge.get()},12 20,12 12,22` }));
 
   return (
     <Animated.View style={containerStyle}>
@@ -132,6 +118,8 @@ export function LowPolyCrystal({
 }
 
 export function MemoryCardIcon({ size = 18, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="tasks" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M5 3H16L19 6V21H5V3ZM7 5V19H17V7H15V5H7Z" fill={color} />
@@ -143,6 +131,8 @@ export function MemoryCardIcon({ size = 18, color = DEFAULT_ICON_COLOR }: IconPr
 }
 
 export function CheckPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="check" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="4" y="12" width="3" height="3" fill={color} />
@@ -155,6 +145,8 @@ export function CheckPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconPr
 }
 
 export function PlusPixelIcon({ size = 18, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="plus" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="10" y="4" width="4" height="16" fill={color} />
@@ -164,6 +156,8 @@ export function PlusPixelIcon({ size = 18, color = DEFAULT_ICON_COLOR }: IconPro
 }
 
 export function EditPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="edit" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="15" y="4" width="4" height="4" fill={color} />
@@ -177,6 +171,8 @@ export function EditPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconPro
 }
 
 export function TrashPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="trash" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="9" y="3" width="6" height="2" fill={color} />
@@ -189,6 +185,8 @@ export function TrashPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconPr
 }
 
 export function SearchPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="search" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="6" y="4" width="8" height="2" fill={color} />
@@ -202,6 +200,8 @@ export function SearchPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconP
 }
 
 export function SettingsPixelIcon({ size = 18, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="gear" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="10" y="3" width="4" height="3" fill={color} />
@@ -215,6 +215,8 @@ export function SettingsPixelIcon({ size = 18, color = DEFAULT_ICON_COLOR }: Ico
 }
 
 export function ThemeConsoleIcon({ size = 18, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const { palette } = useAppTheme();
+  if (isOpenAir(palette.mode)) return <AirGlyph name={palette.isDark ? 'sun' : 'moon'} size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="4" y="5" width="16" height="14" fill="none" stroke={color} strokeWidth="2" />
@@ -226,6 +228,8 @@ export function ThemeConsoleIcon({ size = 18, color = DEFAULT_ICON_COLOR }: Icon
 }
 
 export function ClosePixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="close" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="5" y="5" width="3" height="3" fill={color} />
@@ -242,6 +246,8 @@ export function ClosePixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconPr
 }
 
 export function UndoPixelIcon({ size = 15, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="undo" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="7" y="5" width="3" height="3" fill={color} />
@@ -255,6 +261,8 @@ export function UndoPixelIcon({ size = 15, color = DEFAULT_ICON_COLOR }: IconPro
 }
 
 export function CursorTriangleIcon({ size = 10, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="play" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 12 12">
       <Polygon points="2,1 11,6 2,11" fill={color} />
@@ -263,6 +271,8 @@ export function CursorTriangleIcon({ size = 10, color = DEFAULT_ICON_COLOR }: Ic
 }
 
 export function TimerPixelIcon({ size = 18, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="timer" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="8" y="3" width="8" height="2" fill={color} />
@@ -278,6 +288,8 @@ export function TimerPixelIcon({ size = 18, color = DEFAULT_ICON_COLOR }: IconPr
 }
 
 export function PlayPixelIcon({ size = 15, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="play" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="6" y="4" width="3" height="16" fill={color} />
@@ -289,6 +301,8 @@ export function PlayPixelIcon({ size = 15, color = DEFAULT_ICON_COLOR }: IconPro
 }
 
 export function PausePixelIcon({ size = 15, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="pause" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="6" y="5" width="4" height="14" fill={color} />
@@ -298,6 +312,8 @@ export function PausePixelIcon({ size = 15, color = DEFAULT_ICON_COLOR }: IconPr
 }
 
 export function ResetPixelIcon({ size = 15, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="reset" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="6" y="5" width="3" height="3" fill={color} />
@@ -312,6 +328,8 @@ export function ResetPixelIcon({ size = 15, color = DEFAULT_ICON_COLOR }: IconPr
 }
 
 export function SkipPixelIcon({ size = 15, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="skip" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="4" y="6" width="3" height="12" fill={color} />
@@ -337,6 +355,7 @@ export function ChronoHourglassIcon({
   running: boolean;
 }) {
   const { reducedMotion } = useMotionPreference();
+  const air = useOpenAir();
   const pulse = useSharedValue(1);
 
   useEffect(() => {
@@ -362,6 +381,7 @@ export function ChronoHourglassIcon({
     transform: [{ scale: pulse.value }],
   }));
 
+  if (air) return <AirGlyph name="hourglass" size={size} color={primaryColor} />;
   return (
     <Animated.View style={animStyle}>
       <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -376,6 +396,8 @@ export function ChronoHourglassIcon({
 }
 
 export function ProfilePixelIcon({ size = 18, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="profile" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="9" y="4" width="6" height="2" fill={color} />
@@ -388,6 +410,8 @@ export function ProfilePixelIcon({ size = 18, color = DEFAULT_ICON_COLOR }: Icon
 }
 
 export function ShieldPixelIcon({ size = 18, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="shield" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="5" y="3" width="14" height="2" fill={color} />
@@ -408,6 +432,8 @@ export function EyePixelIcon({
   color = DEFAULT_ICON_COLOR,
   hidden = false,
 }: IconProps & { hidden?: boolean }) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name={hidden ? 'eyeShut' : 'eye'} size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="6" y="7" width="12" height="2" fill={color} />
@@ -421,6 +447,8 @@ export function EyePixelIcon({
 }
 
 export function SyncPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="sync" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="6" y="5" width="10" height="2" fill={color} />
@@ -436,6 +464,8 @@ export function SyncPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconPro
 }
 
 export function LogoutPixelIcon({ size = 16, color = DEFAULT_ICON_COLOR }: IconProps) {
+  const air = useOpenAir();
+  if (air) return <AirGlyph name="logout" size={size} color={color} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="4" y="4" width="9" height="2" fill={color} />
@@ -510,7 +540,7 @@ export function Ps2CycleTowers({
 /**
  * 24 segmentli mimari mat donanım kadranı (neon parıltısız, kardinal işaretli hassas saat halkası).
  */
-export function Ps2SegmentDial({
+export const Ps2SegmentDial = React.memo(function Ps2SegmentDial({
   size = 224,
   progressRatio,
   activeColor,
@@ -617,4 +647,4 @@ export function Ps2SegmentDial({
       })}
     </Svg>
   );
-}
+});

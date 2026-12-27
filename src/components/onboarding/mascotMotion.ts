@@ -3,34 +3,42 @@ import { cancelAnimation, Easing, Extrapolation, interpolate, useAnimatedProps, 
 import { useMotionPreference } from '@/theme/motion';
 import type { MascotId } from './mascotChoices';
 import { mascotBlinkAt } from './mascotBlink';
+import { gestureProgress, gestureWave, LUMA_TWITCH, MASCOT_BLINK_AT, MASCOT_GESTURE, MASCOT_LOOP_MS, MISO_HOP } from './mascotMoments';
+import type { MascotPose } from './useMascotMoments';
 
-const DURATIONS: Record<MascotId, number> = { buti: 3800, luma: 4450, miso: 4850, orbit: 5350 };
-export function useMascotSignature(id: MascotId, active: boolean, size: number) {
+/** `pose` verilmezse maskot sürekli yaşar (karşılama, seçim ve tur). Verilirse yalnız kısa hareketlerini oynar. */
+export function useMascotSignature(id: MascotId, active: boolean, size: number, pose?: MascotPose) {
   const { reducedMotion } = useMotionPreference();
   const enabled = active && !reducedMotion;
-  const phase = useSharedValue(0);
+  const looping = enabled && !pose;
+  const loop = useSharedValue(0);
   useEffect(() => {
-    cancelAnimation(phase);
-    phase.set(0);
-    if (enabled) phase.set(withRepeat(withTiming(1, { duration: DURATIONS[id], easing: Easing.linear }), -1, false));
-    return () => cancelAnimation(phase);
-  }, [enabled, id, phase]);
+    cancelAnimation(loop);
+    loop.set(0);
+    if (looping) loop.set(withRepeat(withTiming(1, { duration: MASCOT_LOOP_MS[id], easing: Easing.linear }), -1, false));
+    return () => cancelAnimation(loop);
+  }, [id, loop, looping]);
+  const phase = pose ? pose.phase : loop;
+  const strength = pose?.strength;
+  const [from, to] = MASCOT_GESTURE[id];
   const unit = Math.min(1.25, Math.max(0.5, size / 72));
   const spriteStyle = useAnimatedStyle(() => {
     const p = enabled ? phase.get() : 0;
-    const wave = Math.sin(p * Math.PI * 2);
-    const hop = interpolate(p, [0, 0.52, 0.61, 0.72, 1], [0, 0, -4, 0, 0], Extrapolation.CLAMP);
+    const gain = strength ? strength.get() : 1;
+    const wave = strength ? gain * gestureWave(gestureProgress(p, from, to)) : Math.sin(p * Math.PI * 2);
+    const hop = gain * interpolate(p, MISO_HOP.at, MISO_HOP.rise, Extrapolation.CLAMP);
     return { transform: [{ translateY: (id === 'miso' ? hop : wave * (id === 'luma' ? 2.3 : 1.6)) * unit },
       { rotate: (id === 'miso' ? hop : wave * (id === 'luma' ? 1.7 : 1)) + 'deg' }] };
   });
   const accentStyle = useAnimatedStyle(() => {
     const p = enabled ? phase.get() : 0;
-    const wave = Math.sin(p * Math.PI * 2);
-    const twitch = interpolate(p, [0, 0.20, 0.26, 0.31, 0.36, 1], [0, 0, -7, 4, 0, 0], Extrapolation.CLAMP);
+    const gain = strength ? strength.get() : 1;
+    const wave = strength ? gain * gestureWave(gestureProgress(p, from, to)) : Math.sin(p * Math.PI * 2);
+    const twitch = gain * interpolate(p, LUMA_TWITCH.at, LUMA_TWITCH.turn, Extrapolation.CLAMP);
     const tilt = id === 'orbit' ? wave * 14 : id === 'miso' ? wave * 7 : twitch;
     return { transform: [{ rotate: tilt + 'deg' }] };
   });
-  const at = id === 'buti' ? 0.68 : id === 'luma' ? 0.56 : id === 'miso' ? 0.76 : 0.43;
+  const at = MASCOT_BLINK_AT[id];
   const blink = useSharedValue(0);
   // The pose is steady for most of the cycle. Avoid setting SVG opacity
   // on every frame of the entire idle loop; only forward actual changes.

@@ -1,34 +1,54 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import {
   CheckPixelIcon,
-  PausePixelIcon,
-  PlayPixelIcon,
   Ps2SegmentDial,
   ResetPixelIcon,
   TimerPixelIcon,
 } from '@/components/icons/RetroIcons';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
-import { MotionReveal } from '@/components/ui/MotionReveal';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { HeldInk } from '@/components/pomodoro/DialClock';
+import { STIR_ON_TOUCH } from '@/theme/openAir/awake';
+import { FocusDial } from '@/components/pomodoro/FocusDial';
+import { ScreenTexture } from '@/components/pomodoro/ScreenTexture';
+import { Collapsible } from '@/components/ui/Collapsible';
+import { TactilePressable } from '@/components/ui/TactilePressable';
+import { useQuestionTime } from '@/components/ui/useQuestionTime';
+import { PlayPauseIcon } from '@/components/icons/PlayPauseIcon';
+import { RollLabel } from '@/components/ui/RollLabel';
+import { timerStorage } from '@/storage/timerStorage';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
   NUMERIC_TEXT_STYLE,
-  THEME_SHADOWS,
+  RADIUS,
+  tracking,
 } from '@/theme/tokens';
-import {
-  triggerImpactHaptic,
-  triggerSelectHaptic,
-} from '@/utils/haptics';
+import { useMotionPreference } from '@/theme/motion';
+import { GLOBE_ASK, GLOBE_INK } from '@/theme/openAir/airRecipes';
+import { hasOwnFinish, isOpenAir } from '@/types/todo';
+import { DIAL_TEXT_MAX_SCALE } from '@/utils/dialSteps';
+import { moveEase, REWIND_MS } from '@/utils/dialTurn';
+import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
+import { followClock } from '@/utils/pomodoroHelpers';
+import { useKeepScreenOn } from '@/utils/useKeepScreenOn';
 import {
   elapsedMsToFocusMinutes,
+  EMPTY_STOPWATCH,
   findExtremeLapIds,
   formatStopwatchMs,
-  type StopwatchLap,
+  markLap,
+  pauseStopwatch,
+  readStopwatch,
+  startStopwatch,
+  stopwatchElapsedMs,
+  type StopwatchState,
 } from '@/utils/stopwatchHelpers';
 
 export interface StopwatchPanelProps {
@@ -36,10 +56,59 @@ export interface StopwatchPanelProps {
   focusedTodoTitle?: string | null;
   onOpenTaskPicker: () => void;
   onSaveFocusMinutes: (minutes: number) => boolean;
+  dialRef?: React.Ref<React.ComponentRef<typeof View>>;
+  /** Pomodoro'dan geçerken kadranın gövdesi kayar, çevresi sonra belirir. */
+  heroStyle?: React.ComponentProps<typeof Animated.View>['style'];
+  aroundStyle?: React.ComponentProps<typeof Animated.View>['style'];
 }
 
+/** Kadranın gövdesi. Açık Hava'da gövde yoktur; küre doğrudan gökyüzünde durur. */
+function DialCase({ bare, innerStyle, children, ...box }: React.ComponentProps<typeof BevelBox> & { bare: boolean }) {
+  return bare ? <View style={innerStyle}>{children}</View> : <BevelBox innerStyle={innerStyle} {...box}>{children}</BevelBox>;
+}
+
+const STOPWATCH_KEY = '@butino/stopwatch_v1';
 const STOPWATCH_TICK_MS = 50;
 const DIAL_SWEEP_MS = 60_000;
+/** Bir dakikayı bulan ölçüm tek dokunuşla silinmez. */
+const RESET_ASKS_FROM_MS = 60_000;
+
+/** Süre saniyede yirmi kez yenilenir; biten turların satırları yeniden çizilmez. */
+const LapRow = React.memo(function LapRow({ id, splitMs, totalMs, divided, mark }: {
+  id: number;
+  splitMs: number;
+  totalMs: number;
+  divided: boolean;
+  mark: 'fastest' | 'slowest' | null;
+}) {
+  const { palette } = useAppTheme();
+  const { t } = useI18n();
+  const tint = mark === 'fastest' ? palette.text.success : mark === 'slowest' ? palette.text.danger : palette.ink;
+  return (
+    <Collapsible open appear>
+      <View style={[styles.lapRow, divided && { borderTopWidth: 1, borderTopColor: palette.divider }]}>
+        <View style={styles.lapColLeft}>
+          <View style={styles.lapIdWrap}>
+            <Text style={[styles.lapIndexText, NUMERIC_TEXT_STYLE, { color: palette.inkMuted, fontFamily: FONTS.numeric }]}>
+              {t(`Tur ${id}`, `Lap ${id}`)}
+            </Text>
+            {mark ? (
+              <Text style={[styles.lapExtremeTag, { color: tint, fontFamily: FONTS.monoSemiBold }]}>
+                {mark === 'fastest' ? t('EN HIZLI', 'FASTEST') : t('EN YAVAŞ', 'SLOWEST')}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        <Text style={[styles.lapSplitText, styles.lapColMid, NUMERIC_TEXT_STYLE, { color: tint, fontFamily: FONTS.numericBold }]}>
+          {formatStopwatchMs(splitMs)}
+        </Text>
+        <Text style={[styles.lapTotalText, styles.lapColRight, NUMERIC_TEXT_STYLE, { color: palette.inkMuted, fontFamily: FONTS.numeric }]}>
+          {formatStopwatchMs(totalMs)}
+        </Text>
+      </View>
+    </Collapsible>
+  );
+});
 
 /**
  * Butino Pro için Apple Watch Ultra hassasiyetinde mat kronometre ve tur kaydı enstrümanı.
@@ -49,18 +118,72 @@ export function StopwatchPanel({
   focusedTodoTitle,
   onOpenTaskPicker,
   onSaveFocusMinutes,
+  dialRef,
+  heroStyle,
+  aroundStyle,
 }: StopwatchPanelProps) {
   const { palette, settings } = useAppTheme();
+  const material = useMaterial();
+  const air = isOpenAir(palette.mode);
   const { t } = useI18n();
   const { isPro, openPaywall } = useSubscription();
 
-  const [isRunning, setIsRunning] = useState(false);
+  const [watch, setWatch] = useState<StopwatchState>(EMPTY_STOPWATCH);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [laps, setLaps] = useState<StopwatchLap[]>([]);
+  const watchRef = useRef<StopwatchState>(EMPTY_STOPWATCH);
+  const touched = useRef(false);
+  const { laps } = watch;
+  const isRunning = watch.startedAt !== null;
+  useKeepScreenOn(isRunning && settings.keepScreenOn === true);
 
-  const startedAtRef = useRef<number | null>(null);
-  const accumulatedMsRef = useRef(0);
-  const lastLapTotalMsRef = useRef(0);
+  /** The device keeps the start moment and the laps, so closing the app does not lose them. */
+  const change = useCallback((next: StopwatchState, now: number) => {
+    touched.current = true;
+    if (next === watchRef.current) return;
+    watchRef.current = next;
+    setWatch(next);
+    setElapsedMs(stopwatchElapsedMs(next, now));
+    void timerStorage.setItem(STOPWATCH_KEY, JSON.stringify(next)).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void timerStorage.getItem(STOPWATCH_KEY).then((raw) => {
+      if (!active || touched.current) return;
+      const now = Date.now();
+      const stored = readStopwatch(raw, now);
+      watchRef.current = stored;
+      setWatch(stored);
+      setElapsedMs(stopwatchElapsedMs(stored, now));
+    }, () => undefined);
+    return () => { active = false; };
+  }, []);
+
+  const { reducedMotion } = useMotionPreference();
+
+  // Sıfırlayınca süre bir anda silinmez: rakamlar ve ışık 420 ms'de sıfıra akar.
+  const [rewindingFrom, setRewindingFrom] = useState<number | null>(null);
+  useEffect(() => {
+    if (rewindingFrom === null) return;
+    let frame = 0;
+    let started: number | undefined;
+    const tick = (now: number) => {
+      if (started === undefined) started = now;
+      const time = (now - started) / REWIND_MS;
+      setElapsedMs(time >= 1 ? 0 : Math.round(rewindingFrom * (1 - moveEase(time))));
+      if (time < 1) frame = requestAnimationFrame(tick);
+      else setRewindingFrom(null);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [rewindingFrom]);
+  const clear = useCallback((from: number) => {
+    change(EMPTY_STOPWATCH, Date.now());
+    if (from <= 0 || reducedMotion) return;
+    // İlk karede sıfır görünmez; geri sarma kalınan yerden başlar.
+    setElapsedMs(from);
+    setRewindingFrom(from);
+  }, [change, reducedMotion]);
 
   useEffect(() => {
     if (!isRunning || !displayActive) return;
@@ -68,6 +191,7 @@ export function StopwatchPanel({
     const isWeb = Platform.OS === 'web' && typeof document !== 'undefined';
     let appState = AppState.currentState;
     let timer: ReturnType<typeof setInterval> | undefined;
+    let seenAt = Date.now();
     function stopDisplay() {
       if (timer === undefined) return;
       clearInterval(timer);
@@ -75,10 +199,13 @@ export function StopwatchPanel({
     }
 
     function tick() {
-      const startedAt = startedAtRef.current;
-      if (startedAt === null) return;
-      const nowTotal = accumulatedMsRef.current + (Date.now() - startedAt);
-      setElapsedMs(nowTotal);
+      const current = watchRef.current;
+      if (current.startedAt === null) return;
+      const now = Date.now();
+      const startedAt = followClock(current.startedAt, seenAt, now);
+      seenAt = now;
+      if (startedAt !== current.startedAt) change({ ...current, startedAt }, now);
+      else setElapsedMs(stopwatchElapsedMs(current, now));
     }
 
     function syncDisplay() {
@@ -91,7 +218,7 @@ export function StopwatchPanel({
       }
       // Resume the display from the same start instant, not an accumulated tick count.
       tick();
-      timer ??= setInterval(tick, STOPWATCH_TICK_MS);
+      if (timer === undefined) timer = setInterval(tick, STOPWATCH_TICK_MS);
     }
 
     if (isWeb) {
@@ -114,81 +241,67 @@ export function StopwatchPanel({
         window.removeEventListener('pageshow', syncDisplay);
       }
     };
-  }, [displayActive, isRunning]);
+  }, [change, displayActive, isRunning]);
 
-  const getCurrentElapsedMs = useCallback(() => {
-    if (isRunning && startedAtRef.current !== null) {
-      return accumulatedMsRef.current + (Date.now() - startedAtRef.current);
-    }
-    return accumulatedMsRef.current;
-  }, [isRunning]);
+  // Soru, Pomodoro'da olduğu gibi kadranın kendi satırında sorulur; başlatınca ya da kaydedince kalkar.
+  const [resetArmed, setResetArmed] = useState(false);
+  const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const questionTime = useQuestionTime();
+  const armReset = useCallback((armed: boolean) => {
+    if (armTimer.current) clearTimeout(armTimer.current);
+    armTimer.current = armed ? setTimeout(() => setResetArmed(false), questionTime()) : null;
+    setResetArmed(armed);
+  }, [questionTime]);
+  useEffect(() => () => {
+    if (armTimer.current) clearTimeout(armTimer.current);
+  }, []);
+  const resetConfirming = resetArmed && !isRunning && elapsedMs >= RESET_ASKS_FROM_MS && rewindingFrom === null;
+  const resetQuestion = t('Ölçülen süre silinecek. Sıfırlamak için tekrar dokun.', 'The measured time will be cleared. Tap again to reset.');
 
   const handleToggleRun = useCallback(() => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
-
-    if (isRunning) {
-      const currentTotal = getCurrentElapsedMs();
-      accumulatedMsRef.current = currentTotal;
-      startedAtRef.current = null;
-      setElapsedMs(currentTotal);
-      setIsRunning(false);
-    } else {
-      startedAtRef.current = Date.now();
-      setIsRunning(true);
-    }
-  }, [getCurrentElapsedMs, isRunning, settings.hapticsEnabled]);
+    armReset(false);
+    // Geri sarılırken yeniden başlatılırsa sıfırdan başlar.
+    setRewindingFrom(null);
+    const now = Date.now();
+    const begun = stopwatchElapsedMs(watchRef.current, now) > 0;
+    feel(isRunning ? 'pause' : begun ? 'resume' : hasOwnFinish(settings.themeMode) ? 'startGlass' : 'start', settings);
+    change((isRunning ? pauseStopwatch : startStopwatch)(watchRef.current, now), now);
+  }, [armReset, change, isRunning, settings]);
 
   const handleRecordLap = useCallback(() => {
     if (!isRunning) return;
-    void triggerSelectHaptic(settings.hapticsEnabled);
-    if (displayActive) void playSoundEffect('lapMarked', settings.soundEnabled);
-
-    const currentTotal = getCurrentElapsedMs();
-    const splitMs = Math.max(0, currentTotal - lastLapTotalMsRef.current);
-    lastLapTotalMsRef.current = currentTotal;
-
-    setElapsedMs(currentTotal);
-    setLaps((prev) => [
-      {
-        id: prev.length + 1,
-        totalMs: currentTotal,
-        splitMs,
-      },
-      ...prev,
-    ]);
-  }, [displayActive, getCurrentElapsedMs, isRunning, settings.hapticsEnabled, settings.soundEnabled]);
+    feel('lap', displayActive ? settings : { ...settings, soundEnabled: false });
+    const now = Date.now();
+    change(markLap(watchRef.current, now), now);
+  }, [change, displayActive, isRunning, settings]);
 
   const handleReset = useCallback(() => {
-    void triggerImpactHaptic(settings.hapticsEnabled);
-    startedAtRef.current = null;
-    accumulatedMsRef.current = 0;
-    lastLapTotalMsRef.current = 0;
-    setIsRunning(false);
-    setElapsedMs(0);
-    setLaps([]);
-  }, [settings.hapticsEnabled]);
+    const from = stopwatchElapsedMs(watchRef.current, Date.now());
+    if (from >= RESET_ASKS_FROM_MS && !resetConfirming) {
+      void triggerSelectHaptic(settings.hapticsEnabled);
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(resetQuestion);
+      armReset(true);
+      return;
+    }
+    armReset(false);
+    if (from > 0) feel('rewind', settings);
+    clear(from);
+  }, [armReset, clear, resetConfirming, resetQuestion, settings]);
 
   const saveableMinutes = elapsedMsToFocusMinutes(elapsedMs);
 
   const handleSaveSession = useCallback(() => {
-    const currentTotal = getCurrentElapsedMs();
-    const minutes = elapsedMsToFocusMinutes(currentTotal);
-    if (minutes <= 0) return;
+    const total = stopwatchElapsedMs(watchRef.current, Date.now());
+    const minutes = elapsedMsToFocusMinutes(total);
+    if (minutes <= 0 || !onSaveFocusMinutes(minutes)) return;
+    armReset(false);
+    clear(total);
+  }, [armReset, clear, onSaveFocusMinutes]);
 
-    if (!onSaveFocusMinutes(minutes)) return;
-
-    startedAtRef.current = null;
-    accumulatedMsRef.current = 0;
-    lastLapTotalMsRef.current = 0;
-    setIsRunning(false);
-    setElapsedMs(0);
-    setLaps([]);
-  }, [
-    getCurrentElapsedMs,
-    onSaveFocusMinutes,
-  ]);
-
-  const extremeLaps = useMemo(() => findExtremeLapIds(laps), [laps]);
+  // Tablo kapanırken satırları yerinde kalsın diye son turlar tutulur.
+  const [shownLaps, setShownLaps] = useState(laps);
+  if (laps.length > 0 && shownLaps !== laps) setShownLaps(laps);
+  const extremeLaps = useMemo(() => findExtremeLapIds(shownLaps), [shownLaps]);
 
   if (!isPro) {
     return (
@@ -196,7 +309,6 @@ export function StopwatchPanel({
         <BevelBox
           variant="raised"
           backgroundColor={palette.surface}
-          style={THEME_SHADOWS[palette.mode].card}
           innerStyle={styles.lockedHousing}
         >
           <View style={styles.lockedHeader}>
@@ -208,7 +320,7 @@ export function StopwatchPanel({
                   { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
                 ]}
               >
-                SERBEST KRONOMETRE
+                {t('KRONOMETRE', 'STOPWATCH')}
               </Text>
             </View>
             <ProBadge label="PRO" active size="sm" />
@@ -229,6 +341,7 @@ export function StopwatchPanel({
               />
               <View pointerEvents="none" style={styles.dialOverlay}>
                 <Text
+                  maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE}
                   style={[
                     styles.previewClock,
                     NUMERIC_TEXT_STYLE,
@@ -238,6 +351,7 @@ export function StopwatchPanel({
                   00:00.00
                 </Text>
                 <Text
+                  maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE}
                   style={[
                     styles.dialStatus,
                     { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
@@ -294,82 +408,90 @@ export function StopwatchPanel({
   const formattedClock = formatStopwatchMs(elapsedMs);
   const isLongFormat = formattedClock.length > 8;
   const sweepRatio = (elapsedMs % DIAL_SWEEP_MS) / DIAL_SWEEP_MS;
-  const dialProgress = isRunning
-    ? Math.max(sweepRatio, 1 / 24)
-    : elapsedMs > 0
-    ? Math.max(sweepRatio, 1 / 24)
-    : 0;
+  const held = !isRunning && elapsedMs > 0 && rewindingFrom === null;
 
-  const statusText = isRunning
-    ? t('ÖLÇÜLÜYOR', 'RUNNING')
-    : elapsedMs > 0
-    ? t('DURAKLATILDI', 'PAUSED')
-    : t('HAZIR', 'READY');
-  const statusColor = isRunning
-    ? palette.brand.primary
-    : elapsedMs > 0
-    ? palette.warning
-    : palette.inkSubtle;
+  const statusText = resetConfirming
+    ? t('Sıfırlansın mı?', 'Reset?')
+    : isRunning
+    ? t('Ölçülüyor', 'Running')
+    : held
+    ? t('Duraklatıldı', 'Paused')
+    : t('Hazır', 'Ready');
+  const statusColor = air ? (resetConfirming ? GLOBE_ASK : GLOBE_INK) : resetConfirming ? palette.text.danger
+    : isRunning ? palette.text.primary : palette.display.ink;
 
   return (
     <View style={styles.root}>
       {/* Ana Kronometre Kasası */}
-      <BevelBox
+      <Animated.View style={heroStyle}>
+      <DialCase
+        bare={air}
         variant="raised"
         backgroundColor={palette.surface}
-        style={THEME_SHADOWS[palette.mode].card}
-        innerStyle={styles.instrumentInner}
+        innerStyle={air ? styles.airInstrument : styles.instrumentInner}
       >
-        <BevelBox
+        <DialCase
+          bare={air}
           variant="inset"
-          backgroundColor={palette.bgSecondary}
-          innerStyle={styles.dialWell}
+          backgroundColor={palette.display.face}
+          innerStyle={air ? styles.airWell : styles.dialWell}
         >
-          <View style={styles.dialContainer}>
-            <Ps2SegmentDial
-              size={216}
-              progressRatio={dialProgress}
-              activeColor={isRunning ? palette.brand.primary : palette.inkMuted}
-              idleColor={palette.surfaceInteractive}
-              highlightColor={isRunning ? palette.brand.primaryMuted : palette.borderSubtle}
+          {settings.crtEnabled && !air && <ScreenTexture display={palette.display} radius={RADIUS.md} />}
+          <View ref={dialRef} collapsable={false} style={styles.dialContainer} {...(air ? STIR_ON_TOUCH : null)}>
+            <FocusDial
+              size={air ? 254 : 216}
+              fills
+              live={displayActive}
+              progressRatio={sweepRatio}
+              running={isRunning}
+              held={held}
+              activeColor={palette.brand.primary}
             />
             <View pointerEvents="none" style={styles.dialOverlay}>
-              <Text
-                accessibilityLiveRegion="none"
-                style={[
-                  styles.clockText,
-                  isLongFormat && styles.clockTextLong,
-                  NUMERIC_TEXT_STYLE,
-                  {
-                    color: isRunning ? palette.brand.primary : palette.ink,
-                    fontFamily: FONTS.numericBold,
-                  },
-                ]}
-              >
-                {formattedClock}
-              </Text>
-              <Text
-                style={[
-                  styles.dialStatus,
-                  { color: statusColor, fontFamily: FONTS.monoSemiBold },
-                ]}
-              >
-                {statusText}
-              </Text>
+              <HeldInk held={held}>
+                {settings.crtEnabled && !air && palette.display.texture === 'ghost' ? (
+                  <Text maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE} aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={[
+                    styles.clockText, isLongFormat && styles.clockTextLong, NUMERIC_TEXT_STYLE, styles.ghostClock,
+                    { color: palette.display.ink, fontFamily: FONTS.numericBold },
+                  ]}>
+                    {formattedClock.replace(/\d/g, '8')}
+                  </Text>
+                ) : null}
+                <Text
+                  accessibilityLiveRegion="none"
+                  maxFontSizeMultiplier={DIAL_TEXT_MAX_SCALE}
+                  style={[
+                    styles.clockText,
+                    isLongFormat && styles.clockTextLong,
+                    NUMERIC_TEXT_STYLE,
+                    material.digits,
+                    {
+                      color: air ? GLOBE_INK : palette.display.ink,
+                      fontFamily: FONTS.numericBold,
+                    },
+                    air && (isLongFormat ? styles.airClockLong : styles.airClock),
+                  ]}
+                >
+                  {formattedClock}
+                </Text>
+              </HeldInk>
+              <RollLabel height={air ? 19 : 15} maxScale={DIAL_TEXT_MAX_SCALE} style={{ minWidth: 134 }} text={statusText}
+                textStyle={[air ? styles.airStatus : styles.dialStatus, { color: statusColor, fontFamily: FONTS.monoSemiBold }]} />
             </View>
           </View>
-        </BevelBox>
+        </DialCase>
 
         {/* Kontroller: Tur/Sıfırla + Başlat/Duraklat */}
-        <View style={styles.controlsRow}>
+        <Animated.View style={[styles.controlsRow, aroundStyle]}>
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={
-              isRunning ? t('Tur kaydet', 'Record lap') : t('Kronometreyi sıfırla', 'Reset stopwatch')
+              isRunning ? t('Tur kaydet', 'Record lap') : resetConfirming ? t('Sıfırlamayı onayla', 'Confirm reset') : t('Kronometreyi sıfırla', 'Reset stopwatch')
             }
             disabled={!isRunning && elapsedMs === 0 && laps.length === 0}
             onPress={isRunning ? handleRecordLap : handleReset}
-            backgroundColor={palette.surfaceSecondary}
+            ownSound={isRunning || resetConfirming || elapsedMs < RESET_ASKS_FROM_MS}
+            backgroundColor={resetConfirming ? palette.dangerSoft : palette.surfaceSecondary}
             pressedBackgroundColor={palette.surfaceInteractive}
             style={styles.secondaryControl}
             contentStyle={[
@@ -379,61 +501,37 @@ export function StopwatchPanel({
                 : undefined,
             ]}
           >
-            {isRunning ? (
-              <TimerPixelIcon size={15} color={palette.ink} />
-            ) : (
-              <ResetPixelIcon size={15} color={palette.inkMuted} />
-            )}
-            <Text
-              style={[
-                styles.secondaryBtnText,
-                { color: palette.ink, fontFamily: FONTS.uiBold },
-              ]}
-            >
-              {isRunning ? t('Tur', 'Lap') : t('Sıfırla', 'Reset')}
-            </Text>
+            {isRunning ? <TimerPixelIcon size={15} color={palette.ink} /> : <ResetPixelIcon size={15} color={resetConfirming ? palette.danger : palette.inkMuted} />}
+            <RollLabel fit height={19} text={isRunning ? t('Tur', 'Lap') : t('Sıfırla', 'Reset')}
+              textStyle={[styles.secondaryBtnText, { color: palette.ink, fontFamily: FONTS.uiBold }]} />
           </BevelButton>
 
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={isRunning ? t('Duraklat', 'Pause') : t('Başlat', 'Start')}
             onPress={handleToggleRun}
-            backgroundColor={isRunning ? palette.warning : palette.brand.primary}
-            pressedBackgroundColor={
-              isRunning ? palette.warning : palette.brand.primaryPressed
-            }
+            ownSound
+            backgroundColor={palette.brand.primary}
+            pressedBackgroundColor={palette.brand.primaryPressed}
             style={styles.primaryControl}
             contentStyle={styles.controlContent}
           >
-            {isRunning ? (
-              <PausePixelIcon size={15} color={palette.brand.onPrimary} />
-            ) : (
-              <PlayPixelIcon size={15} color={palette.brand.onPrimary} />
-            )}
-            <Text
-              style={[
-                styles.primaryBtnText,
-                { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
-              ]}
-            >
-              {isRunning
-                ? t('Duraklat', 'Pause')
-                : elapsedMs > 0
-                ? t('Devam Et', 'Resume')
-                : t('Başlat', 'Start')}
-            </Text>
+            <PlayPauseIcon playing={isRunning} size={15} color={palette.brand.onPrimary} />
+            <RollLabel fit height={20} text={isRunning ? t('Duraklat', 'Pause') : held ? t('Devam et', 'Resume') : t('Başlat', 'Start')}
+              textStyle={[styles.primaryBtnText, { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }]} />
           </BevelButton>
-        </View>
+        </Animated.View>
+        {resetConfirming ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.spoken}>{resetQuestion}</Text> : null}
 
         {/* Odak Süresine Kaydet */}
-        {saveableMinutes > 0 ? (
+        <Collapsible open={saveableMinutes > 0}>
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={t(
-              `Odak süresine ${saveableMinutes} dakika kaydet`,
-              `Log ${saveableMinutes} minutes to focus time`
+              `Odak süresine ${saveableMinutes} dakika ekle`,
+              `Add ${saveableMinutes} minutes to focus time`
             )}
-            onPress={handleSaveSession}
+            ownSound onPress={handleSaveSession}
             backgroundColor={palette.successSoft}
             pressedBackgroundColor={palette.surfaceInteractive}
             style={{ borderColor: palette.success }}
@@ -444,32 +542,34 @@ export function StopwatchPanel({
               style={[
                 styles.saveSessionText,
                 NUMERIC_TEXT_STYLE,
-                { color: palette.success, fontFamily: FONTS.numericBold },
+                { color: palette.text.success, fontFamily: FONTS.numericBold },
               ]}
             >
               {t(
-                `Odak Süresine Kaydet · +${saveableMinutes} dk`,
-                `Log Focus Time · +${saveableMinutes} min`
+                `Odak süresine ekle · +${saveableMinutes} dk`,
+                `Add to focus time · +${saveableMinutes} min`
               )}
             </Text>
           </BevelButton>
-        ) : null}
-      </BevelBox>
+        </Collapsible>
+      </DialCase>
+      </Animated.View>
 
       {/* Görev Bağlantı Kartı */}
+      <Animated.View style={aroundStyle}>
       <BevelBox
         variant="raised"
         backgroundColor={palette.surface}
         innerStyle={styles.taskBindInner}
       >
-        <Pressable
+        <TactilePressable
           accessibilityRole="button"
           accessibilityLabel={t('Kronometre için odak görevi seç', 'Select focus task for stopwatch')}
           onPress={onOpenTaskPicker}
-          style={({ pressed }) => [
-            styles.taskBindHit,
-            { opacity: pressed ? 0.78 : 1 },
-          ]}
+          sink={0.015}
+          backgroundColor={palette.surface}
+          pressedBackgroundColor={palette.surfaceInteractive}
+          style={styles.taskBindHit}
         >
           <View style={styles.taskBindLeft}>
             <Text
@@ -496,16 +596,16 @@ export function StopwatchPanel({
           <Text
             style={[
               styles.taskBindAction,
-              { color: palette.brand.primary, fontFamily: FONTS.uiBold },
+              { color: palette.text.primary, fontFamily: FONTS.uiBold },
             ]}
           >
             {focusedTodoTitle ? t('Değiştir', 'Change') : t('Seç', 'Select')}
           </Text>
-        </Pressable>
+        </TactilePressable>
       </BevelBox>
 
       {/* Tur Kaydı Listesi */}
-      {laps.length > 0 ? (
+      <Collapsible open={laps.length > 0} style={styles.lapsReveal}>
         <BevelBox
           variant="raised"
           backgroundColor={palette.surface}
@@ -541,85 +641,13 @@ export function StopwatchPanel({
             </Text>
           </View>
 
-          {laps.map((lap, idx) => {
-            const isFastest = lap.id === extremeLaps.fastestId;
-            const isSlowest = lap.id === extremeLaps.slowestId;
-            const splitColor = isFastest
-              ? palette.success
-              : isSlowest
-              ? palette.danger
-              : palette.ink;
-
-            const Row = idx === 0 ? MotionReveal : View;
-            return (
-              <Row
-                key={lap.id}
-                style={[
-                  styles.lapRow,
-                  idx > 0
-                    ? { borderTopWidth: 1, borderTopColor: palette.divider }
-                    : undefined,
-                ]}
-              >
-                <View style={styles.lapColLeft}>
-                  <View style={styles.lapIdWrap}>
-                    <Text
-                      style={[
-                        styles.lapIndexText,
-                        NUMERIC_TEXT_STYLE,
-                        { color: palette.inkMuted, fontFamily: FONTS.numeric },
-                      ]}
-                    >
-                      {t(`Tur ${lap.id}`, `Lap ${lap.id}`)}
-                    </Text>
-                    {isFastest ? (
-                      <Text
-                        style={[
-                          styles.lapExtremeTag,
-                          { color: palette.success, fontFamily: FONTS.monoSemiBold },
-                        ]}
-                      >
-                        {t('EN HIZLI', 'FASTEST')}
-                      </Text>
-                    ) : isSlowest ? (
-                      <Text
-                        style={[
-                          styles.lapExtremeTag,
-                          { color: palette.danger, fontFamily: FONTS.monoSemiBold },
-                        ]}
-                      >
-                        {t('EN YAVAŞ', 'SLOWEST')}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-
-                <Text
-                  style={[
-                    styles.lapSplitText,
-                    styles.lapColMid,
-                    NUMERIC_TEXT_STYLE,
-                    { color: splitColor, fontFamily: FONTS.numericBold },
-                  ]}
-                >
-                  {formatStopwatchMs(lap.splitMs)}
-                </Text>
-
-                <Text
-                  style={[
-                    styles.lapTotalText,
-                    styles.lapColRight,
-                    NUMERIC_TEXT_STYLE,
-                    { color: palette.inkMuted, fontFamily: FONTS.numeric },
-                  ]}
-                >
-                  {formatStopwatchMs(lap.totalMs)}
-                </Text>
-              </Row>
-            );
-          })}
+          {shownLaps.map((lap, idx) => (
+            <LapRow key={lap.id} id={lap.id} splitMs={lap.splitMs} totalMs={lap.totalMs} divided={idx > 0}
+              mark={lap.id === extremeLaps.fastestId ? 'fastest' : lap.id === extremeLaps.slowestId ? 'slowest' : null} />
+          ))}
         </BevelBox>
-      ) : null}
+      </Collapsible>
+      </Animated.View>
     </View>
   );
 }
@@ -629,6 +657,7 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: 12,
   },
+  lapsReveal: { paddingTop: 12 },
   lockedHousing: {
     padding: 16,
     gap: 14,
@@ -644,9 +673,9 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   lockedEyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.6,
+    letterSpacing: tracking(0.4),
   },
   lockedDialWell: {
     alignItems: 'center',
@@ -686,6 +715,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 16,
   },
+  airInstrument: { gap: 14 },
+  airWell: { alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
+  airClock: { fontSize: 35, letterSpacing: -0.4 },
+  airClockLong: { fontSize: 30, letterSpacing: -0.4 },
+  airStatus: { fontSize: 13.5, letterSpacing: 0 },
   dialContainer: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -699,19 +733,21 @@ const styles = StyleSheet.create({
   },
   previewClock: {
     fontSize: 28,
-    letterSpacing: 0.4,
+    letterSpacing: tracking(0.4),
   },
   clockText: {
     fontSize: 30,
-    letterSpacing: 0.4,
+    letterSpacing: tracking(0.4),
   },
   clockTextLong: {
     fontSize: 24,
   },
+  ghostClock: { position: 'absolute', left: 0, top: 0, opacity: 0.1 },
   dialStatus: {
-    fontSize: 10,
-    letterSpacing: 1,
+    fontSize: 12,
+    letterSpacing: tracking(0.8),
   },
+  spoken: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0.01 },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -745,7 +781,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   saveSessionContent: {
-    height: 40,
+    height: 42,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -756,11 +792,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     letterSpacing: 0.2,
   },
-  taskBindInner: {
+  taskBindInner: {},
+  taskBindHit: {
+    minHeight: 48,
     paddingHorizontal: 12,
     paddingVertical: 10,
-  },
-  taskBindHit: {
+    borderRadius: RADIUS.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -771,9 +808,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   taskBindLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.6,
+    letterSpacing: tracking(0.4),
   },
   taskBindTitle: {
     fontSize: 13,
@@ -794,8 +831,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   lapsColHead: {
-    fontSize: 10,
-    letterSpacing: 0.7,
+    fontSize: 12,
+    letterSpacing: tracking(0.4),
   },
   lapRow: {
     flexDirection: 'row',
@@ -822,8 +859,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   lapExtremeTag: {
-    fontSize: 9,
-    letterSpacing: 0.4,
+    fontSize: 12,
+    letterSpacing: 0,
   },
   lapSplitText: {
     fontSize: 12.5,

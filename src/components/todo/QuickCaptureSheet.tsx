@@ -2,6 +2,7 @@ import { ultraSurface } from '@/theme/ultraMaterial';
 import React, { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,14 +13,18 @@ import { BevelButton } from '@/components/ui/BevelBox';
 import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
-import { triggerSelectHaptic } from '@/utils/haptics';
+import { FONTS, insetRadius, RADIUS, SPACING } from '@/theme/tokens';
+import { type FlightNode, readFlightRect } from '@/components/nav/FocusTaskFlight';
+import type { FlightRect } from '@/components/nav/focusFlightGeometry';
+import { attempt } from '@/utils/attempt';
 
 export interface QuickCaptureSheetProps {
   visible: boolean;
   onClose: () => void;
-  onCapture: (title: string) => Promise<boolean>;
+  /** `spot`, yazının ekrandaki yeri: yakalanan fikir oradan Liste sekmesine düşer. */
+  onCapture: (title: string, spot: FlightRect | null) => Promise<boolean>;
 }
 
 function QuickCaptureForm({
@@ -27,7 +32,8 @@ function QuickCaptureForm({
   onClose,
   onCapture,
 }: QuickCaptureSheetProps) {
-  const { palette, settings } = useAppTheme();
+  const { palette } = useAppTheme();
+  const material = useMaterial();
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -66,25 +72,25 @@ function QuickCaptureForm({
     if (writing.current) return;
     const trimmed = text.trim();
     if (!trimmed) {
-      setError(t('Önce kısa bir fikir veya görev yaz.', 'Type a quick idea or task first.'));
+      setError(t('Önce aklındakini yaz.', 'Write your idea first.'));
       return;
     }
 
-    void triggerSelectHaptic(settings.hapticsEnabled);
+    let spot: FlightRect | null = null;
+    readFlightRect(inputRef.current as unknown as FlightNode | null, (rect) => { spot = rect; });
     writing.current = true;
     setSaving(true);
     setError(null);
     let saved = false;
-    try {
-      saved = await onCapture(trimmed);
-    } finally {
+    await attempt(async () => {
+      saved = await onCapture(trimmed, spot);
+    }, () => {
       writing.current = false;
-      if (active.current) {
-        setSaving(false);
-        if (saved) onClose();
-        else setError(t('Görev kaydedilemedi. Tekrar dene.', 'Task could not be saved. Try again.'));
-      }
-    }
+      if (!active.current) return;
+      setSaving(false);
+      if (saved) onClose();
+      else setError(t('Görev kaydedilemedi. Tekrar dene.', 'Task could not be saved. Try again.'));
+    });
   };
 
   const borderColor = error
@@ -94,7 +100,8 @@ function QuickCaptureForm({
     : palette.borderSubtle;
 
   return (
-    <View style={styles.body}>
+    <ScrollView bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+      style={styles.scroller} contentContainerStyle={styles.body}>
       <Text
         style={[
           styles.helper,
@@ -102,14 +109,15 @@ function QuickCaptureForm({
         ]}
       >
         {t(
-          'Odağını bölmeden bugünün görev listesine eklenir.',
-          "Added straight to today's task list without breaking focus."
+          'Bugünün listesine eklenir, sayacına dokunmaz.',
+          'Goes to today’s list and leaves your timer alone.'
         )}
       </Text>
 
       <View
         style={[
           styles.inputShell,
+          material.well,
           {
             backgroundColor: palette.bgSecondary,
             borderColor,
@@ -126,12 +134,12 @@ function QuickCaptureForm({
           }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          placeholder={t('Aklındaki fikri yaz...', 'Write down your idea...')}
+          placeholder={t('Aklındakini yaz', 'What’s on your mind?')}
           placeholderTextColor={palette.inkSubtle}
           maxLength={120}
           returnKeyType="done"
           onSubmitEditing={handleSubmit}
-          accessibilityLabel={t('Hızlı yakala metin girişi', 'Quick capture text input')}
+          accessibilityLabel={t('Aklındakini yaz', 'What’s on your mind?')}
           style={[
             styles.input,
             Platform.OS === 'web' && styles.webInput,
@@ -142,7 +150,7 @@ function QuickCaptureForm({
 
       {error ? (
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
-          style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}
+          style={[styles.errorText, { color: palette.text.danger, fontFamily: FONTS.uiMedium }]}
         >
           {error}
         </Text>
@@ -170,8 +178,8 @@ function QuickCaptureForm({
 
         <BevelButton
           accessibilityRole="button"
-          accessibilityLabel={t('Listeye Ekle', 'Add to List')}
-          accessibilityState={{ busy: saving }}
+          accessibilityLabel={t('Listeye ekle', 'Add to list')}
+          accessibilityState={{ busy: saving }} aria-busy={saving}
           disabled={saving}
           onPress={handleSubmit}
           backgroundColor={palette.brand.primary}
@@ -185,11 +193,11 @@ function QuickCaptureForm({
               { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
             ]}
           >
-            {t('Listeye Ekle', 'Add to List')}
+            {t('Listeye ekle', 'Add to list')}
           </Text>
         </BevelButton>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -217,10 +225,10 @@ export function QuickCaptureSheet({
     <InteractiveBottomSheet
       visible={visible}
       onClose={onClose}
-      title={t('Hızlı Yakala', 'Quick Capture')}
+      title={t('Fikir yakala', 'Capture an idea')}
       headerIcon={<PlusPixelIcon size={14} color={palette.inkMuted} />}
       maxWidth={460}
-      accessibilityLabel={t('Hızlı Yakala penceresi', 'Quick Capture sheet')}
+      accessibilityLabel={t('Fikir yakala', 'Capture an idea')}
     >
       <QuickCaptureForm
         key={`quick-capture-${sessionId}`}
@@ -233,6 +241,8 @@ export function QuickCaptureSheet({
 }
 
 const styles = StyleSheet.create({
+  // Yatay ekranda klavye açıkken sayfa kısalır; düğmelere kaydırarak ulaşılır.
+  scroller: { flexGrow: 0, flexShrink: 1 },
   body: {
     padding: SPACING.lg,
     gap: SPACING.md,
@@ -248,6 +258,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   input: {
+    borderRadius: insetRadius('md', 1),
     paddingHorizontal: 12,
     paddingVertical: 12,
     fontSize: 14.5,
@@ -257,7 +268,7 @@ const styles = StyleSheet.create({
     outlineColor: 'transparent',
   },
   errorText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '500',
   },
   footer: {
@@ -273,6 +284,7 @@ const styles = StyleSheet.create({
     flex: 0.6,
   },
   btnContent: {
+    minHeight: 42,
     paddingVertical: 11,
     alignItems: 'center',
     justifyContent: 'center',

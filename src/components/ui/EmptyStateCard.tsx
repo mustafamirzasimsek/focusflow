@@ -1,18 +1,25 @@
-import { useMascotName, withMascotName } from '@/context/MascotContext';
+import { useMascot, useMascotName, withMascotName } from '@/context/MascotContext';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import type { OnboardingSceneId } from '@/components/onboarding/onboardingData';
+import { useMascotMoments } from '@/components/onboarding/useMascotMoments';
 import { BevelButton } from '@/components/ui/BevelBox';
 import type { AppLanguage } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
+import { calmCase } from '@/i18n/calmCase';
+import { lightLayer, useMaterial } from '@/theme/material';
+import { bubbleLook } from '@/theme/openAir/Bubbles';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { isOpenAir } from '@/types/todo';
+import { FONTS, RADIUS, SPACING, tracking } from '@/theme/tokens';
 
 export type EmptyStateVariant = 'all_done' | 'empty' | 'search_empty';
 
 export interface EmptyStateCardProps {
   variant: EmptyStateVariant;
+  /** Kartın bulunduğu sekme açık mı; değilse maskot kıpırdamaz. */
+  isActive?: boolean;
   onAction?: () => void;
   actionLabel?: string;
 }
@@ -33,49 +40,46 @@ const VARIANT_CONTENT: Record<
   tr: {
     all_done: {
       scene: 'breaks',
-      eyebrow: 'ZİHNİN TEMİZ',
-      title: 'Bugünkü tüm görevler tamamlandı.',
-      description:
-        'Zihnin temiz. Kısa bir mola verebilir ya da yarın için sakin bir adım ekleyebilirsin.',
+      eyebrow: 'HEPSİ TAMAM',
+      title: 'Açık görevin kalmadı.',
+      description: 'İstersen biraz dinlen ya da yarın için bir görev ekle.',
       mascotLabel: 'Buti maskotu dinlenerek günün tamamlanmasını kutluyor',
     },
     empty: {
       scene: 'welcome',
-      eyebrow: 'SADE BAŞLANGIÇ',
-      title: 'İlk görevini ekleyerek gününü sadeleştir.',
-      description: 'Önemli adımlarını tek bir yerde topla, gerisini zihninden bırak.',
+      eyebrow: 'BAŞLANGIÇ',
+      title: 'İlk görevini ekle.',
+      description: 'Yapacağın işi yaz. Bitince kutusuna dokun.',
       mascotLabel: 'Buti maskotu ilk görevini eklemen için seni karşılıyor',
     },
     search_empty: {
       scene: 'tasks',
       eyebrow: 'SONUÇ YOK',
-      title: 'Bu aramayla eşleşen görev yok.',
-      description:
-        'Farklı bir kelime deneyebilir ya da filtreleri temizleyerek tüm listeyi görebilirsin.',
+      title: 'Buna uyan görev yok.',
+      description: 'Başka bir kelime dene ya da filtreleri temizle.',
       mascotLabel: 'Buti maskotu arama sonucunun boş olduğunu gösteriyor',
     },
   },
   en: {
     all_done: {
       scene: 'breaks',
-      eyebrow: 'CLEAR MIND',
-      title: "All of today's tasks are done.",
-      description:
-        'Your mind is clear. Take a short break or calmly plan one step for tomorrow.',
+      eyebrow: 'ALL DONE',
+      title: 'No open tasks left.',
+      description: 'Take a rest, or add a task for tomorrow.',
       mascotLabel: 'Buti mascot relaxing to celebrate completing your day',
     },
     empty: {
       scene: 'welcome',
-      eyebrow: 'CLEAN START',
-      title: 'Simplify your day by adding your first task.',
-      description: 'Capture your key steps in one place and clear your headspace.',
+      eyebrow: 'START HERE',
+      title: 'Add your first task.',
+      description: 'Write down what you need to do. Tap its box when it’s done.',
       mascotLabel: 'Buti mascot welcoming you to add your first task',
     },
     search_empty: {
       scene: 'tasks',
       eyebrow: 'NO MATCHES',
-      title: 'No tasks match this filter.',
-      description: 'Try a different keyword or reset your filters to view the full list.',
+      title: 'No tasks match.',
+      description: 'Try another word or clear the filters.',
       mascotLabel: 'Buti mascot showing there are no matching tasks',
     },
   },
@@ -84,21 +88,23 @@ const VARIANT_CONTENT: Record<
 /**
  * Grace-over-Guilt felsefesiyle tasarlanmış, sakin ve Buti eşlikli boş durum kartı.
  */
-export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCardProps) {
+export function EmptyStateCard({ variant, isActive = true, onAction, actionLabel }: EmptyStateCardProps) {
   const { palette } = useAppTheme();
+  const material = useMaterial();
   const { lang } = useI18n();
   const mascotName = useMascotName();
-  const shadows = THEME_SHADOWS[palette.mode];
+  const mascotId = useMascot().mascot ?? 'buti';
+  const { pose } = useMascotMoments(mascotId, isActive);
+  const air = isOpenAir(palette.mode);
   const content = VARIANT_CONTENT[lang][variant];
   const isPrimaryCta = variant === 'empty';
 
   return (
-    <View style={shadows.card}>
+    <View>
       <View
-        accessible
-        accessibilityLabel={`${content.title} ${content.description}`}
         style={[
           styles.card,
+          material.card,
           {
             backgroundColor: palette.surface,
             borderColor: palette.borderSubtle,
@@ -110,26 +116,29 @@ export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCar
           accessibilityLabel={withMascotName(content.mascotLabel, mascotName)}
           style={[
             styles.mascotWell,
-            {
+            air ? styles.airWell : material.well,
+            air ? null : {
               backgroundColor: palette.bgSecondary,
               borderColor: palette.borderSubtle,
             },
           ]}
         >
-          <MascotAvatar scene={content.scene} size={86} />
+          <MascotAvatar id={mascotId} scene={content.scene} size={86} pose={pose} />
+          {air && <View pointerEvents="none" aria-hidden style={[styles.airBubble, bubbleLook(BUBBLE)]} />}
         </View>
 
-        <View style={styles.copyStack}>
+        {/* Yazılar tek durakta okunur. Kart bütün olsaydı ekran okuyucu altındaki düğmeye ulaşamazdı. */}
+        <View accessible style={styles.copyStack}>
           <Text
             style={[
               styles.eyebrow,
               {
-                color: variant === 'all_done' ? palette.success : palette.inkSubtle,
+                color: variant === 'all_done' ? palette.text.success : palette.inkSubtle,
                 fontFamily: FONTS.monoSemiBold,
               },
             ]}
           >
-            {content.eyebrow}
+            {air ? calmCase(content.eyebrow, lang) : content.eyebrow}
           </Text>
           <Text
             style={[
@@ -181,6 +190,8 @@ export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCar
   );
 }
 
+const BUBBLE = 132;
+
 const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
@@ -190,6 +201,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.md,
   },
+  // Açık Hava: maskot, içine gökyüzü dolmuş büyük bir baloncuğun içinde bekler.
+  airWell: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, borderColor: 'transparent',
+    ...lightLayer('radial-gradient(circle at 50% 108%, rgba(176, 238, 255, 0.95) 0%, rgba(82, 178, 238, 0.66) 66%, rgba(46, 142, 214, 0.74) 100%)') },
+  airBubble: { position: 'absolute', left: -1, top: -1 },
   mascotWell: {
     width: 108,
     height: 108,
@@ -204,8 +219,8 @@ const styles = StyleSheet.create({
     maxWidth: 300,
   },
   eyebrow: {
-    fontSize: 10,
-    letterSpacing: 1.2,
+    fontSize: 12,
+    letterSpacing: tracking(0.8),
   },
   title: {
     fontSize: 17,
@@ -223,6 +238,7 @@ const styles = StyleSheet.create({
     minWidth: 168,
   },
   actionBtnContent: {
+    minHeight: 42,
     paddingHorizontal: SPACING.lg,
     paddingVertical: 10,
     alignItems: 'center',

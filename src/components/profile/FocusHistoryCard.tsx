@@ -8,7 +8,8 @@ import {
   type FocusHistoryMap,
 } from '@/storage/focusHistoryStorage';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { useGel } from '@/theme/openAir/gel';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS, tracking } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 
@@ -21,6 +22,7 @@ const PREVIEW_BAR_HEIGHTS = [24, 48, 36, 62, 42, 76, 54] as const;
 
 export function FocusHistoryCard({ history, dailyGoalMinutes = 60 }: FocusHistoryCardProps) {
   const { palette, settings } = useAppTheme();
+  const gel = useGel();
   const { isPro, openPaywall } = useSubscription();
   const shadows = THEME_SHADOWS[palette.mode];
 
@@ -85,7 +87,7 @@ export function FocusHistoryCard({ history, dailyGoalMinutes = 60 }: FocusHistor
                   styles.streakText,
                   NUMERIC_TEXT_STYLE,
                   {
-                    color: streakDays > 0 ? palette.success : palette.inkMuted,
+                    color: streakDays > 0 ? palette.text.success : palette.inkMuted,
                     fontFamily: FONTS.numeric,
                   },
                 ]}
@@ -194,10 +196,10 @@ export function FocusHistoryCard({ history, dailyGoalMinutes = 60 }: FocusHistor
                         {barHeight > 0 ? (
                           <View
                             style={[
-                              styles.barFill,
+                              styles.barFill, gel.tube,
                               {
                                 height: barHeight,
-                                backgroundColor: fillColor,
+                                backgroundColor: gel.tint(fillColor),
                               },
                             ]}
                           />
@@ -317,7 +319,7 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 10,
-    letterSpacing: 1.1,
+    letterSpacing: tracking(1.1),
   },
   metaHint: {
     fontSize: 11,
@@ -326,7 +328,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   streakText: {
     fontSize: 11,

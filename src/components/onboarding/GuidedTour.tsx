@@ -4,22 +4,28 @@ import {
   BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
+import { SheetSky } from '@/components/openAir/Backdrop';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, PALETTES } from '@/theme/tokens';
-import { isUltraTheme, isProThemeMode, THEME_MODES } from '@/types/todo';
+import { FONTS, PALETTES, tracking } from '@/theme/tokens';
+import { hasOwnFinish, isOpenAir, isProThemeMode, THEME_MODES } from '@/types/todo';
 import { MotionReveal } from '../ui/MotionReveal';
 import { MascotAvatar } from './MascotAvatar';
 import { useMascotName } from '@/context/MascotContext';
 import { readFlightRect } from '@/components/nav/FocusTaskFlight';
 import { getTourAnchor } from './tourAnchor';
+import { createTourTrip } from './tourVisits';
 import { ThemeStudio } from './ThemeStudio';
-import { getGuidedTourSteps, getTourSpotlight, stableTourSpot, TOUR_PATHS, TOUR_ROUTES, type TourAnchorId, type TourSpot } from './guidedTour';
+import { getGuidedTourSteps, getTourSpotlight, roundedHole, stableTourSpot, TOUR_PATHS, TOUR_ROUTES, type TourAnchorId, type TourSpot } from './guidedTour';
+
+const SPOT_RADIUS = 12;
 
 export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
-  const { palette: activePalette, settings, settingsLoaded, setThemeMode, toggleThemeMode } = useAppTheme();
+  const { palette: activePalette, settings, settingsLoaded, setThemeMode } = useAppTheme();
   const { lang, t } = useI18n();
   const mascotName = useMascotName();
   const { isPro } = useSubscription();
@@ -35,6 +41,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
   const root = useRef<React.ComponentRef<typeof View>>(null);
   const heading = useRef<React.ComponentRef<typeof Text>>(null);
   const ending = useRef(false);
+  const [trip] = useState(createTourTrip);
   const steps = useMemo(() => getGuidedTourSteps(lang), [lang]);
   const step = steps[stage];
   const [spot, setSpot] = useState<TourSpot | null>(null);
@@ -73,22 +80,27 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
   const theme = stage === -1;
   const short = height < 560;
   const small = height < 730;
-  const themeOptions = THEME_MODES.filter((mode) => isPro || !isProThemeMode(mode));
+  // Açık Hava'nın kapısı ayarlardadır; turda yalnız içerideyken görünür.
+  const themeOptions = THEME_MODES.filter((mode) => (isPro || !isProThemeMode(mode)) && (!isOpenAir(mode) || mode === settings.themeMode));
   const requestedTheme = chosen ?? settings.themeMode;
   const checked = themeOptions.includes(requestedTheme) ? requestedTheme : themeOptions[0];
   const glass = finishDraft ?? settings.liquidGlass;
   const palette = theme ? PALETTES[checked] : activePalette;
+  const material = useMaterial();
+  const air = isOpenAir(palette.mode) && isOpenAir(activePalette.mode);
   const returningIndex = TOUR_PATHS.findIndex((path) => path === origin);
   const finish = useCallback((completed: boolean) => {
     if (ending.current) return;
     ending.current = true;
+    trip.end();
     if (stage >= 0) router.replace(TOUR_ROUTES[isReplay && returningIndex >= 0 ? returningIndex : 0]);
     if (completed) completeOnboarding();
     else skipOnboarding();
-  }, [completeOnboarding, isReplay, returningIndex, router, skipOnboarding, stage]);
+  }, [completeOnboarding, isReplay, returningIndex, router, skipOnboarding, stage, trip]);
 
   const go = (next: number) => {
     const nextStep = steps[next];
+    if (nextStep) trip.enter(nextStep.path);
     if (nextStep && pathname !== nextStep.path) router.replace(nextStep.route);
     setStage(next);
   };
@@ -137,16 +149,16 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
   const next = () => {
     if (welcome) { go(-1); return; }
     if (theme && settingsLoaded && (checked !== settings.themeMode || glass !== settings.liquidGlass)) {
-      setThemeMode(checked, isUltraTheme(checked) ? undefined : glass);
+      setThemeMode(checked, hasOwnFinish(checked) ? undefined : glass);
     }
     if (stage === steps.length - 1) finish(true);
     else go(stage + 1);
   };
-  const primary = welcome ? t('Evet, tanıtımı başlat', 'Yes, show me around')
+  const primary = welcome ? t('Evet, kısa turu başlat', 'Yes, show me around')
     : theme ? t('Bu temayla devam et', 'Continue with this theme')
     : stage === steps.length - 1 ? t('Başlayalım', 'Let’s get started')
     : t('Sonraki', 'Next');
-  const bottom = Math.max(insets.bottom, 8) + (settings.liquidGlass || isUltraTheme(settings.themeMode) ? 64 : 58);
+  const bottom = Math.max(insets.bottom, 8) + (settings.liquidGlass || hasOwnFinish(settings.themeMode) ? 64 : 58);
   const shade = palette.isDark ? '#03050B92' : '#1D20336E';
 
   return (
@@ -158,7 +170,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
       aria-modal
       accessibilityViewIsModal
       role="dialog"
-      aria-label={t(`${mascotName} ile tanıtım`, `Tour with ${mascotName}`)}
+      aria-label={t(`${mascotName} ile kısa tur`, `Quick tour with ${mascotName}`)}
       style={[
         StyleSheet.absoluteFill, styles.overlay,
         { backgroundColor: step
@@ -167,15 +179,12 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
       ]}
     >
       {spotRect && <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
-        {[
-          { left: 0, top: 0, right: 0, height: spotRect.y },
-          { left: 0, top: spotRect.y, width: spotRect.x, height: spotRect.height },
-          { left: spotRect.x + spotRect.width, right: 0, top: spotRect.y, height: spotRect.height },
-          { left: 0, right: 0, top: spotRect.y + spotRect.height, bottom: 0 },
-        ].map((bounds, i) => <View key={i} style={[styles.cover, bounds, { backgroundColor: shade }]} />)}
+        <Svg width={overlaySize.width} height={overlaySize.height} style={StyleSheet.absoluteFill}>
+          <Path fill={shade} fillRule="evenodd" d={`M0 0H${overlaySize.width}V${overlaySize.height}H0Z${roundedHole(spotRect, SPOT_RADIUS)}`} />
+        </Svg>
         <View testID={`tour-spotlight-${spot?.id}`} style={[styles.highlight, { left: spotRect.x, top: spotRect.y, width: spotRect.width, height: spotRect.height, borderColor: palette.primary, shadowColor: palette.ink }]} />
         <View style={[styles.pin, { left: Math.max(6, Math.min(overlaySize.width - 34, spotRect.x + spotRect.width / 2 - 14)), top: topPanel ? Math.max(5, spotRect.y - 29) : Math.min(overlaySize.height - 29, spotRect.y + spotRect.height + 3), backgroundColor: palette.primary }]}>
-          <Text style={{ color: palette.primaryText, fontSize: 17, fontFamily: FONTS.uiBold }}>{topPanel ? '↓' : '↑'}</Text>
+          <Text style={{ color: palette.primaryText, fontSize: 17, fontFamily: FONTS.uiBold, fontWeight: '700' }}>{topPanel ? '↓' : '↑'}</Text>
         </View>
       </View>}
       <View style={[styles.body, { paddingTop: Math.max(insets.top, 8) + 8, paddingBottom: step && !topPanel ? bottom + 8 : Math.max(insets.bottom, 10) + 10 }, step && (topPanel ? styles.withStepTop : styles.withStepBottom)]}>
@@ -184,6 +193,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
           step && styles.coachPanel,
           { backgroundColor: palette.surfaceElevated, borderColor: theme && glass ? palette.bevelLight : palette.borderSubtle, shadowColor: palette.isDark ? '#000' : '#221D14' },
         ]}>
+          {air && <SheetSky />}
           <ScrollView bounces={false} contentContainerStyle={[styles.panelInner, step && styles.coachInner, short && styles.tight]} keyboardShouldPersistTaps="handled">
             <MotionReveal key={stage} travel={7}>
               <View style={styles.top}>
@@ -191,7 +201,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
                   {step && <View style={[styles.avatar, { backgroundColor: palette.primarySoft }]} aria-hidden>
                     <MascotAvatar scene={(['tasks', 'focus', 'dates', 'progress'] as const)[step.pane]} size={31} />
                   </View>}
-                  <Text style={[styles.label, { color: palette.inkMuted }]}>{step ? `${stage + 1} / ${steps.length} · ${step.tab}` : `BUTINO / ${mascotName.toUpperCase()}`}</Text>
+                  <Text style={[styles.label, { color: palette.inkMuted }]}>{step ? `${stage + 1} / ${steps.length} · ${step.tab}` : air ? `Butino / ${mascotName}` : `BUTINO / ${mascotName.toUpperCase()}`}</Text>
                 </View>
               </View>
               {welcome && <View style={[styles.mascot, { backgroundColor: palette.primarySoft }]}>
@@ -207,12 +217,8 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
               </Text>
               {theme && <ThemeStudio modes={themeOptions} mode={checked} glass={glass} onMode={setChosen} onGlass={setFinishDraft} />}
             </MotionReveal>
-            {step?.target === 'theme' && <Pressable testID="tour-try-theme" accessibilityRole="button" onPress={toggleThemeMode}
-              style={[styles.tryTheme, { backgroundColor: palette.surfaceSecondary, borderColor: palette.borderSubtle }]}>
-              <Text style={[styles.link, { color: palette.ink }]}>{palette.isDark ? t('Açık görünüme geç', 'Try light colors') : t('Gece görünümünü dene', 'Try night colors')}</Text>
-            </Pressable>}
             <Pressable testID="tour-next" accessibilityRole="button" disabled={theme && !settingsLoaded}
-              onPress={next} style={({ pressed }) => [styles.primary, { backgroundColor: palette.primary, opacity: pressed ? 0.82 : 1 }]}>
+              onPress={next} style={({ pressed }) => [styles.primary, air && [material.accent, styles.capsule], { backgroundColor: palette.primary, opacity: pressed ? 0.82 : 1 }]}>
               <Text style={[styles.primaryText, { color: palette.primaryText }]}>{primary}</Text>
               <Text accessible={false} style={[styles.primaryText, { color: palette.primaryText }]}>›</Text>
             </Pressable>
@@ -221,7 +227,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
                 <Text style={[styles.link, { color: palette.ink }]}>{t('Geri', 'Back')}</Text>
               </Pressable>}
               <Pressable accessibilityRole="button" onPress={() => finish(false)} style={styles.touch}>
-                <Text style={[styles.link, { color: palette.inkMuted }]}>{t('Tanıtımı geç', 'Skip tour')}</Text>
+                <Text style={[styles.link, { color: palette.inkMuted }]}>{t('Kısa turu geç', 'Skip quick tour')}</Text>
               </Pressable>
             </View>
           </ScrollView>
@@ -236,27 +242,26 @@ const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14 },
   withStepTop: { justifyContent: 'flex-start' },
   withStepBottom: { justifyContent: 'flex-end' },
-  cover: { position: 'absolute' },
-  highlight: { position: 'absolute', borderWidth: 2, borderRadius: 12, shadowOpacity: 0.38, shadowRadius: 8, shadowOffset: { height: 1, width: 0 } },
+  highlight: { position: 'absolute', borderWidth: 2, borderRadius: SPOT_RADIUS, shadowOpacity: 0.38, shadowRadius: 8, shadowOffset: { height: 1, width: 0 } },
   pin: { position: 'absolute', width: 27, height: 27, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  tryTheme: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderRadius: 12, justifyContent: 'center' },
   panel: { width: '100%', maxWidth: 474, flexShrink: 1, borderRadius: 26, borderWidth: 1, overflow: 'hidden', shadowOpacity: 0.21, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
   coachPanel: { maxWidth: 415, borderRadius: 20 },
   coachInner: { padding: 13, paddingBottom: 3 },
+  capsule: { borderRadius: 9999, paddingHorizontal: 20 },
   panelInner: { padding: 18, paddingBottom: 7 },
   tight: { paddingTop: 10, paddingBottom: 2 },
   top: { minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   topIdentity: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 7 },
   avatar: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, width: 35, height: 35, marginBottom: 2 },
-  label: { fontSize: 11, fontFamily: FONTS.monoSemiBold, letterSpacing: 1.15, flexShrink: 1 },
+  label: { fontSize: 12, fontFamily: FONTS.monoSemiBold, letterSpacing: tracking(0.9), flexShrink: 1 },
   mascot: { borderRadius: 38, alignSelf: 'flex-start', padding: 5, marginBottom: 8 },
-  title: { fontFamily: FONTS.uiBold, fontSize: 29, marginBottom: 6 },
+  title: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 29, marginBottom: 6 },
   smallTitle: { fontSize: 23 },
   stepTitle: { fontSize: 22 },
   description: { fontFamily: FONTS.ui, fontSize: 15, marginBottom: 10 },
   primary: { marginTop: 6, minHeight: 47, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'center' },
-  primaryText: { fontSize: 15, fontFamily: FONTS.uiBold, flexShrink: 1 },
+  primaryText: { fontSize: 15, fontFamily: FONTS.uiBold, fontWeight: '700', flexShrink: 1 },
   footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   touch: { minHeight: 44, minWidth: 44, paddingHorizontal: 7, justifyContent: 'center' },
-  link: { fontFamily: FONTS.uiSemiBold, fontSize: 13 },
+  link: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 13 },
 });

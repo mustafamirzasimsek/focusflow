@@ -11,21 +11,23 @@ import {
   isOnboardingDevToolsEnabled,
   loadOnboardingState,
   saveOnboardingState,
-  shouldShowOnboardingOnBoot,
 } from '@/storage/onboardingStorage';
+import { FLOW_FOR, flowOnLaunch, type OnboardingFlow } from '@/components/onboarding/firstFocus';
 
 export interface OnboardingContextValue {
   isHydrated: boolean;
   isVisible: boolean;
   isPreviewMode: boolean;
   isReplay: boolean;
-  flow: 'story' | 'tour';
+  flow: OnboardingFlow;
   guidedInitialStage: -1 | -2;
   completed: boolean;
   devForceShow: boolean;
   isDevToolsEnabled: boolean;
   previewNonce: number;
   initialSceneIndex: number;
+  /** Tanıtımın bittiğini yazar, rehberi kapatmaz: önce kayıt, sonra sayfanın kendi çıkışı. */
+  saveCompletion: () => Promise<void>;
   completeOnboarding: () => void;
   skipOnboarding: () => void;
   openPreview: (startIndex?: number) => void;
@@ -47,7 +49,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   const [isVisible, setIsVisible] = useState(false);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isReplay, setIsReplay] = useState(false);
-  const [flow, setFlow] = useState<'story' | 'tour'>('story');
+  const [flow, setFlow] = useState<OnboardingFlow>(FLOW_FOR.launch);
   const [guidedInitialStage, setGuidedInitialStage] = useState<-1 | -2>(-2);
   const [completed, setCompleted] = useState(false);
   const [devForceShow, setDevForceShow] = useState(false);
@@ -77,7 +79,9 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       setDevForceShow(persisted.devForceShow);
       setIsHydrated(true);
 
-      if (shouldShowOnboardingOnBoot(persisted, isDevToolsEnabled)) {
+      const launch = flowOnLaunch(persisted, isDevToolsEnabled);
+      if (launch) {
+        setFlow(launch);
         setInitialSceneIndex(0);
         setIsPreviewMode(false);
         setIsVisible(true);
@@ -89,6 +93,13 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     };
   }, [isDevToolsEnabled]);
 
+  const saveCompletion = useCallback(async () => {
+    if (stateRef.current.isPreviewMode || stateRef.current.completed) return;
+    stateRef.current.completed = true;
+    setCompleted(true);
+    await saveOnboardingState({ completed: true, devForceShow: stateRef.current.devForceShow });
+  }, []);
+
   const completionPending = useRef(false);
   const markCompletedAndClose = useCallback(async () => {
     if (completionPending.current) return;
@@ -99,22 +110,16 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     }
 
     completionPending.current = true;
-    const nextState = {
-      completed: true,
-      devForceShow: stateRef.current.devForceShow,
-    };
-    stateRef.current.completed = true;
-    setCompleted(true);
     try {
       // Commit completion before removing the guide so an immediate reload
       // after dismissal restores the same first-run state.
-      await saveOnboardingState(nextState);
+      await saveCompletion();
     } finally {
       setIsVisible(false);
       setIsPreviewMode(false);
       completionPending.current = false;
     }
-  }, []);
+  }, [saveCompletion]);
 
   const completeOnboarding = useCallback(() => {
     void markCompletedAndClose();
@@ -127,7 +132,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   const openStoryPreview = useCallback((startIndex: number, replay: boolean) => {
     const safeIndex = Number.isFinite(startIndex) ? Math.max(0, Math.floor(startIndex)) : 0;
     stateRef.current.isPreviewMode = true;
-    setFlow('story');
+    setFlow(replay ? FLOW_FOR.replay : FLOW_FOR.preview);
     setIsReplay(replay);
     setInitialSceneIndex(safeIndex);
     setIsPreviewMode(true);
@@ -142,7 +147,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     setIsPreviewMode(true);
     setIsReplay(true);
     setGuidedInitialStage(-2);
-    setFlow('tour');
+    setFlow(FLOW_FOR.tour);
     setPreviewNonce((prev) => prev + 1);
     setIsVisible(true);
   }, []);
@@ -152,17 +157,14 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     completionPending.current = true;
     try {
       if (!stateRef.current.isPreviewMode && !stateRef.current.completed) {
-        const nextState = { completed: true, devForceShow: stateRef.current.devForceShow };
-        stateRef.current.completed = true;
-        setCompleted(true);
-        await saveOnboardingState(nextState);
+        await saveCompletion();
       }
       setGuidedInitialStage(-1);
-      setFlow('tour');
+      setFlow(FLOW_FOR.tour);
     } finally {
       completionPending.current = false;
     }
-  }, []);
+  }, [saveCompletion]);
 
   const restartPreview = useCallback(() => openStoryPreview(0, isReplay), [isReplay, openStoryPreview]);
 
@@ -206,6 +208,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       isDevToolsEnabled,
       previewNonce,
       initialSceneIndex,
+      saveCompletion,
       completeOnboarding,
       skipOnboarding,
       openPreview,
@@ -229,6 +232,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       isDevToolsEnabled,
       previewNonce,
       initialSceneIndex,
+      saveCompletion,
       completeOnboarding,
       skipOnboarding,
       openPreview,

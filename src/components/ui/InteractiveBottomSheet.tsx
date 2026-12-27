@@ -1,7 +1,7 @@
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { LIQUID_GLASS_FILL } from '@/theme/glassTokens';
 import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -19,11 +19,12 @@ import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 import Animated, {
-  Easing,
   Extrapolation,
   cancelAnimation,
   interpolate,
+  useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withSpring,
   withTiming,
@@ -31,16 +32,23 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ClosePixelIcon } from '@/components/icons/RetroIcons';
+import { focusTitle } from '@/components/onboarding/dialogKeys';
+import { shieldTaps } from '@/components/ui/TapShield';
 import { useI18n } from '@/i18n/useI18n';
 import {
+  MOTION_CURVES,
   GESTURE_THRESHOLDS,
   MOTION_DURATIONS,
   MOTION_SPRINGS,
   useMotionPreference,
 } from '@/theme/motion';
+import { sceneDepth } from '@/theme/sceneDepth';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, MIN_TOUCH_TARGET, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { isOpenAir } from '@/types/todo';
+import { SheetSky } from '@/components/openAir/Backdrop';
+import { airRadius, FONTS, MIN_TOUCH_TARGET, SHEET_RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
+import { useStableCallback } from '@/utils/useStableCallback';
 
 const UPWARD_RUBBER_BAND = 0.25;
 const MAX_UPWARD_PULL = -40;
@@ -50,6 +58,8 @@ const DEFAULT_SHEET_HEIGHT = 440;
 export interface InteractiveBottomSheetProps {
   visible: boolean;
   onClose: () => void;
+  /** Sayfa düğmeyle ya da üstünden kapatılıyor; inmeye başladığı an. Parmakla indirilince çağrılmaz. */
+  onLeave?: () => void;
   title: string;
   headerIcon?: React.ReactNode;
   maxWidth?: number;
@@ -66,6 +76,7 @@ export interface InteractiveBottomSheetProps {
 export function InteractiveBottomSheet({
   visible,
   onClose,
+  onLeave,
   title,
   headerIcon,
   maxWidth = 480,
@@ -75,6 +86,7 @@ export function InteractiveBottomSheet({
 }: InteractiveBottomSheetProps) {
   const supportsGlass = useGlassSurface();
   const { palette, settings } = useAppTheme();
+  const air = isOpenAir(palette.mode);
   const crystal = settings.liquidGlass;
   const glass = crystal && supportsGlass;
   const { t } = useI18n();
@@ -86,6 +98,9 @@ export function InteractiveBottomSheet({
   if (visible && !mounted) {
     setMounted(true);
   }
+
+  const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
+  useEffect(() => { if (mounted) focusTitle(titleRef.current); }, [mounted]);
 
   const initialOffscreenY = Math.max(Math.round(windowHeight * 0.62), DEFAULT_SHEET_HEIGHT);
   const translateY = useSharedValue(initialOffscreenY);
@@ -100,6 +115,13 @@ export function InteractiveBottomSheet({
     void triggerSelectHaptic(settings.hapticsEnabled);
   }, [settings.hapticsEnabled]);
 
+  // Sayfa açıkken üst bileşen yeniden çizilebilir (işleyen sayaç, açılan klavye). Kapanış işlevi yenilenir,
+  // açılış hareketi baştan oynamaz.
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
+  const leave = useStableCallback(() => onLeave?.());
+  const shown = useRef(false);
+
   const finishCloseIfCurrent = useCallback(
     (token: number, notifyParent: boolean) => {
       if (token !== lifecycleToken.get()) return;
@@ -107,23 +129,20 @@ export function InteractiveBottomSheet({
       passedThreshold.set(0);
       setMounted(false);
       if (notifyParent) {
-        onClose();
+        close.current();
       }
     },
-    [isDismissing, lifecycleToken, onClose, passedThreshold]
+    [isDismissing, lifecycleToken, passedThreshold]
   );
 
-  const finishGestureDismiss = useCallback(
-    (token: number) => {
-      finishCloseIfCurrent(token, true);
-    },
-    [finishCloseIfCurrent]
-  );
+  const finishGestureDismiss = useStableCallback((token: number) => finishCloseIfCurrent(token, true));
 
   const animateClosed = useCallback(
     (notifyParent: boolean) => {
       if (isDismissing.get() === 1) return;
       isDismissing.set(1);
+      leave();
+      shieldTaps();
       const token = lifecycleToken.get();
       const targetY = Math.max(sheetHeight.get() + BOTTOM_SKIRT_HEIGHT, DEFAULT_SHEET_HEIGHT);
 
@@ -140,7 +159,7 @@ export function InteractiveBottomSheet({
         translateY.set(
           withTiming(
             targetY,
-            { duration: MOTION_DURATIONS.instant, easing: Easing.out(Easing.quad) },
+            { duration: MOTION_DURATIONS.instant, easing: MOTION_CURVES.enter },
             (finished) => {
               if (finished) {
                 scheduleOnRN(finishCloseIfCurrent, token, notifyParent);
@@ -152,7 +171,7 @@ export function InteractiveBottomSheet({
         translateY.set(
           withTiming(
             targetY,
-            { duration: MOTION_DURATIONS.fast + 30, easing: Easing.out(Easing.cubic) },
+            { duration: MOTION_DURATIONS.fast + 30, easing: MOTION_CURVES.exit },
             (finished) => {
               if (finished) {
                 scheduleOnRN(finishCloseIfCurrent, token, notifyParent);
@@ -166,6 +185,7 @@ export function InteractiveBottomSheet({
       backdropProgress,
       finishCloseIfCurrent,
       isDismissing,
+      leave,
       lifecycleToken,
       reducedMotion,
       sheetHeight,
@@ -179,6 +199,8 @@ export function InteractiveBottomSheet({
 
   useEffect(() => {
     if (visible) {
+      if (shown.current) return;
+      shown.current = true;
       lifecycleToken.set(lifecycleToken.get() + 1);
       isDismissing.set(0);
       passedThreshold.set(0);
@@ -201,8 +223,9 @@ export function InteractiveBottomSheet({
         );
         translateY.set(withSpring(0, MOTION_SPRINGS.sheet));
       }
-    } else if (mounted) {
-      animateClosed(false);
+    } else {
+      shown.current = false;
+      if (mounted) animateClosed(false);
     }
   }, [
     animateClosed,
@@ -365,18 +388,16 @@ export function InteractiveBottomSheet({
 
   const backdropMaxOpacity = palette.isDark ? 0.74 : 0.42;
 
-  const backdropAnimatedStyle = useAnimatedStyle(() => {
-    const referenceHeight = Math.max(sheetHeight.get(), 280);
-    const dragFade = interpolate(
-      translateY.get(),
-      [0, referenceHeight],
-      [1, 0],
-      Extrapolation.CLAMP
-    );
-    return {
-      opacity: backdropProgress.get() * dragFade * backdropMaxOpacity,
-    };
-  }, [backdropMaxOpacity, backdropProgress, sheetHeight, translateY]);
+  // Karartma ve arkadaki ekranın geri çekilmesi aynı değerden gelir: sayfa ne kadar açıksa o kadar.
+  const openness = useDerivedValue(() => backdropProgress.get() * interpolate(
+    translateY.get(), [0, Math.max(sheetHeight.get(), 280)], [1, 0], Extrapolation.CLAMP
+  ), [backdropProgress, sheetHeight, translateY]);
+  useAnimatedReaction(() => openness.get(), (value, before) => {
+    if (before !== null && value !== before) sceneDepth.set(value);
+  });
+  const backdropAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: openness.get() * backdropMaxOpacity,
+  }), [backdropMaxOpacity, openness]);
 
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.get() }],
@@ -413,6 +434,7 @@ export function InteractiveBottomSheet({
         <Pressable
           accessible={false}
           focusable={false}
+          tabIndex={-1}
           aria-hidden
           importantForAccessibility="no-hide-descendants"
           onPress={requestClose}
@@ -441,20 +463,20 @@ export function InteractiveBottomSheet({
                 styles.sheetSurface,
                 {
                   backgroundColor: crystal && glass ? LIQUID_GLASS_FILL : glassTint(palette.surfaceElevated, palette.isDark, glass),
-                  ...(crystal && { borderTopLeftRadius: 30, borderTopRightRadius: 30 }),
                   borderColor: palette.borderSubtle,
                   paddingBottom: bottomPadding,
                 },
               ]}
             >
+              <SheetSky />
               {/* 1:1 parmak takipli tutamak + rafine başlık şeridi */}
               <GestureDetector gesture={panGesture} touchAction="none">
                 <View
                   style={[
                     styles.dragZone,
                     {
-                      backgroundColor: glass ? 'transparent' : palette.surfaceElevated,
-                      borderBottomColor: palette.borderSubtle,
+                      backgroundColor: glass || air ? 'transparent' : palette.surfaceElevated,
+                      borderBottomColor: air ? 'transparent' : palette.borderSubtle,
                     },
                   ]}
                 >
@@ -483,6 +505,7 @@ export function InteractiveBottomSheet({
                         </View>
                       ) : null}
                       <Text
+                        ref={titleRef}
                         accessibilityRole="header"
                         style={[
                           styles.headerTitle,
@@ -537,16 +560,19 @@ const styles = StyleSheet.create({
   },
   sheetPositioner: {
     width: '100%',
+    // Klavye açılınca sayfa kısalır; içerik kayar, alttaki düğmeler görünür kalır.
+    flexShrink: 1,
     alignSelf: 'center',
     marginBottom: -BOTTOM_SKIRT_HEIGHT,
-    borderTopLeftRadius: RADIUS.lg + 4,
-    borderTopRightRadius: RADIUS.lg + 4,
+    borderTopLeftRadius: SHEET_RADIUS,
+    borderTopRightRadius: SHEET_RADIUS,
   },
   sheetSurface: {
+    flexShrink: 1,
     borderWidth: 1,
     borderBottomWidth: 0,
-    borderTopLeftRadius: RADIUS.lg + 4,
-    borderTopRightRadius: RADIUS.lg + 4,
+    borderTopLeftRadius: SHEET_RADIUS,
+    borderTopRightRadius: SHEET_RADIUS,
     overflow: 'hidden',
   },
   dragZone: {
@@ -583,7 +609,7 @@ const styles = StyleSheet.create({
   headerIconBadge: {
     width: 28,
     height: 28,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -596,7 +622,7 @@ const styles = StyleSheet.create({
   closeBtn: {
     minWidth: MIN_TOUCH_TARGET,
     minHeight: MIN_TOUCH_TARGET,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

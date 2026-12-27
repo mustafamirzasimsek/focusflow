@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS } from '@/theme/tokens';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE, tracking } from '@/theme/tokens';
 import { SHOW_SUBSCRIPTIONS } from '@/types/subscription';
 
 export interface ProBadgeProps {
@@ -47,7 +47,7 @@ export function ProBadge({ label = 'PRO', active = false, size = 'sm' }: ProBadg
           isXs ? styles.textXs : styles.textSm,
           NUMERIC_TEXT_STYLE,
           {
-            color: active ? palette.brand.onPrimary : palette.brand.primary,
+            color: active ? palette.brand.onPrimary : palette.text.primary,
             fontFamily: FONTS.monoBold,
           },
         ]}
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   pillXs: {
     paddingHorizontal: 5,
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     height: 5,
   },
   text: {
-    letterSpacing: 0.7,
+    letterSpacing: tracking(0.7),
   },
   textXs: {
     fontSize: 9,

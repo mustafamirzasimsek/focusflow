@@ -15,4 +15,6 @@ export const GLASS_FINISH_ALPHA = {
   light: { center: .70, dock: .68, glint: .30 },
   crystal: { center: .62, dock: .58 },
   dark: { center: .89, dock: .88, glint: .12 },
+  /** Üstünde form olan pencereler, her temada. */
+  sheet: .96,
 } as const;

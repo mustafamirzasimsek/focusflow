@@ -15,9 +15,8 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   Easing,
-  Extrapolation,
-  interpolate,
-  interpolateColor,
+  ReduceMotion,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -26,32 +25,85 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { MemoryCardIcon, ThemeConsoleIcon, TimerPixelIcon } from '@/components/icons/RetroIcons';
+import { keepTabInside } from '@/components/onboarding/dialogKeys';
+import { FirstFocusPage } from '@/components/onboarding/FirstFocusPage';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
+import { MascotOrbit } from '@/components/onboarding/MascotOrbit';
 import { getOnboardingScenes, type OnboardingScene } from '@/components/onboarding/onboardingData';
 import { SceneVisuals } from '@/components/onboarding/SceneVisuals';
 import { StoryProgressBar } from '@/components/onboarding/StoryProgressBar';
-import { MotionReveal } from '@/components/ui/MotionReveal';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useI18n } from '@/i18n/useI18n';
 import {
   GESTURE_THRESHOLDS,
+  MOTION_CURVES,
   MOTION_DURATIONS,
   MOTION_SPRINGS,
   useMotionPreference,
 } from '@/theme/motion';
+import { PageSky } from '@/components/openAir/Backdrop';
+import { calmCase } from '@/i18n/calmCase';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { isOpenAir } from '@/types/todo';
 import {
+  airRadius,
   FONTS,
   NUMERIC_TEXT_STYLE,
   RADIUS,
   SPACING,
 } from '@/theme/tokens';
-import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { feel } from '@/utils/feel';
+import { triggerSelectHaptic } from '@/utils/haptics';
 
 const STORY_SWIPE_DISTANCE = 56;
+const PAGE_MS = 340;
 const FINISH_DELAY_MS = 260;
+
+/** Tanıtımın bir sayfası: komşularıyla birlikte, ekranın kenarına kadar kayar. */
+function StoryPage({ index, track, distance, active, children }: {
+  index: number; track: SharedValue<number>; distance: number; active: boolean; children: React.ReactNode;
+}) {
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: (index - track.get()) * distance }] }), [distance, index]);
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, place]} pointerEvents={active ? 'auto' : 'none'} aria-hidden={!active || undefined}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!active}>
+      {children}
+    </Animated.View>
+  );
+}
+
+function StoryScene({ scene, compact, finishing }: { scene: OnboardingScene; compact: boolean; finishing: boolean }) {
+  const { palette } = useAppTheme();
+  const { lang } = useI18n();
+  const mascotName = useMascotName();
+  return (
+    <ScrollView bounces={false} showsVerticalScrollIndicator={false}
+      contentContainerStyle={[styles.stageScrollContent, compact && styles.stageScrollContentCompact]}>
+      <View style={styles.stageCard}>
+        {scene.id === 'launch' ? <LaunchFinale scene={scene} compact={compact} finishing={finishing} /> : <>
+          <View accessible accessibilityRole="image" accessibilityLabel={withMascotName(scene.mascotAccessibilityLabel, mascotName)}
+            style={[styles.mascotWrap, compact && styles.mascotWrapCompact]}>
+            <MascotAvatar scene={scene.id} size={compact ? 84 : 112} celebrating={finishing} />
+          </View>
+          <View style={[styles.copyBlock, compact && styles.copyBlockCompact]}>
+            <Text style={[styles.eyebrow, { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold }]}>{isOpenAir(palette.mode) ? calmCase(scene.eyebrow, lang) : scene.eyebrow}</Text>
+            <Text accessibilityRole="header"
+              style={[styles.title, compact && styles.titleCompact, { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>
+              {withMascotName(scene.title, mascotName)}
+            </Text>
+            <Text style={[styles.description, compact && styles.descriptionCompact, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+              {scene.description}
+            </Text>
+          </View>
+          <View style={[styles.visualWrap, compact && styles.visualWrapCompact]}>
+            <SceneVisuals scene={scene.id} compact={compact} />
+          </View>
+        </>}
+      </View>
+    </ScrollView>
+  );
+}
 
 interface OnboardingStoryContentProps {
   initialSceneIndex: number;
@@ -59,34 +111,27 @@ interface OnboardingStoryContentProps {
 
 function LaunchFinale({ scene, compact, finishing }: { scene: OnboardingScene; compact: boolean; finishing: boolean }) {
   const { palette } = useAppTheme();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const mascotName = useMascotName();
-  const size = compact ? 152 : 190;
   return (
     <View style={styles.finaleLayout}>
-      <View accessible accessibilityRole="image" accessibilityLabel={withMascotName(scene.mascotAccessibilityLabel, mascotName)}
-        style={[styles.finaleOrbit, { width: size, height: size, borderRadius: size / 2, borderColor: palette.borderSubtle }]}>
-        <View style={[styles.finaleHalo, { backgroundColor: palette.brand.primarySoft, borderColor: palette.borderSubtle, borderRadius: size / 2 }]} />
-        <View style={[styles.finalePixel, styles.finalePixelTop, { backgroundColor: palette.brand.primary }]} />
-        <View style={[styles.finalePixel, styles.finalePixelBottom, { backgroundColor: palette.brand.primary }]} />
-        <MascotAvatar scene="launch" size={compact ? 98 : 124} celebrating={finishing} />
-      </View>
+      <MascotOrbit label={withMascotName(scene.mascotAccessibilityLabel, mascotName)} size={compact ? 152 : 190} mascot={compact ? 98 : 124} celebrating={finishing} />
 
       <View style={styles.finaleCopy}>
-        <Text style={[styles.eyebrow, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{scene.eyebrow}</Text>
-        <Text accessibilityRole="header" style={[styles.finaleTitle, compact && styles.finaleTitleCompact, { color: palette.ink, fontFamily: FONTS.uiBold }]}>{withMascotName(scene.title, mascotName)}</Text>
+        <Text style={[styles.eyebrow, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{isOpenAir(palette.mode) ? calmCase(scene.eyebrow, lang) : scene.eyebrow}</Text>
+        <Text accessibilityRole="header" style={[styles.finaleTitle, compact && styles.finaleTitleCompact, { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' }]}>{withMascotName(scene.title, mascotName)}</Text>
         <Text style={[styles.description, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{scene.description}</Text>
       </View>
 
       <View style={[styles.finalePath, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
         <View style={styles.finaleStep}>
           <MemoryCardIcon size={17} color={palette.brand.primary} />
-          <Text style={[styles.finaleStepText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{t('Görevini seç', 'Choose a task')}</Text>
+          <Text style={[styles.finaleStepText, { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>{t('Görevini seç', 'Choose a task')}</Text>
         </View>
         <Text accessible={false} style={[styles.finaleArrow, { color: palette.inkMuted }]}>›</Text>
         <View style={styles.finaleStep}>
           <TimerPixelIcon size={17} color={palette.brand.primary} />
-          <Text style={[styles.finaleStepText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{t('Sayacı başlat', 'Start the timer')}</Text>
+          <Text style={[styles.finaleStepText, { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }]}>{t('Sayacı başlat', 'Start the timer')}</Text>
         </View>
       </View>
     </View>
@@ -94,12 +139,12 @@ function LaunchFinale({ scene, compact, finishing }: { scene: OnboardingScene; c
 }
 
 function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentProps) {
-  const { palette, lightPalette, darkPalette, settings, themeProgress, toggleThemeMode } = useAppTheme();
+  const { palette, settings, toggleThemeMode } = useAppTheme();
   const { lang, t } = useI18n();
   const mascotName = useMascotName();
   const { reducedMotion } = useMotionPreference();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const {
     isPreviewMode,
     isReplay,
@@ -148,20 +193,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
         else skipOnboarding();
         return;
       }
-      if (event.key !== 'Tab') return;
-      const root = storyRoot.current as unknown as HTMLElement | null;
-      if (!root) return;
-      const controls = Array.from(root.querySelectorAll<HTMLElement>(
-        'button, a[href], [tabindex="0"]'
-      )).filter((control) => control.tabIndex >= 0 && control.getClientRects().length > 0
-        && !control.hasAttribute('disabled') && control.getAttribute('aria-disabled') !== 'true');
-      const active = document.activeElement;
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      if (!first || !last || !root.contains(active) || (event.shiftKey ? active === first || active === root : active === last)) {
-        event.preventDefault();
-        (event.shiftKey ? last ?? root : first ?? root).focus({ preventScroll: true });
-      }
+      if (event.key === 'Tab') keepTabInside(storyRoot.current as unknown as HTMLElement | null, event);
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
@@ -170,9 +202,14 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
   const finishTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const overlayOpacity = useSharedValue(reducedMotion ? 1 : 0);
-  const dragX = useSharedValue(0);
-  const sceneEnter = useSharedValue(1);
-  const sceneDirSV = useSharedValue(1);
+  // Sayfaların yeri tek değerdir: 1.4, birinci ile ikincinin arasında demek. Parmak da düğme de onu yürütür.
+  const track = useSharedValue(clampedInitial);
+  const grabbed = useSharedValue(clampedInitial);
+  const [onStage, setOnStage] = useState<readonly number[]>([clampedInitial]);
+  const settleStage = useCallback((index: number) => setOnStage([index]), []);
+  const showNeighbours = useCallback(() => {
+    setOnStage([currentIndex - 1, currentIndex, currentIndex + 1].filter((index) => index >= 0 && index <= lastIndex));
+  }, [currentIndex, lastIndex]);
 
   useEffect(() => {
     if (reducedMotion) {
@@ -192,23 +229,18 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
     if (finishTimeoutRef.current) clearTimeout(finishTimeoutRef.current);
   }, []);
 
-  const animateSceneEntrance = useCallback(
-    (direction: 1 | -1) => {
-      sceneDirSV.set(direction);
-      cancelAnimation(dragX);
-      cancelAnimation(sceneEnter);
-      dragX.set(0);
-
-      if (reducedMotion) {
-        sceneEnter.set(1);
-        return;
-      }
-
-      sceneEnter.set(0);
-      sceneEnter.set(withSpring(1, MOTION_SPRINGS.snappy));
-    },
-    [dragX, reducedMotion, sceneDirSV, sceneEnter]
-  );
+  const turnTo = useCallback((index: number) => {
+    cancelAnimation(track);
+    if (reducedMotion) {
+      track.set(index);
+      setOnStage([index]);
+      return;
+    }
+    setOnStage((shown) => shown.includes(index) ? shown : [...shown, index]);
+    track.set(withTiming(index, { duration: PAGE_MS, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }, (finished) => {
+      if (finished) scheduleOnRN(settleStage, index);
+    }));
+  }, [reducedMotion, settleStage, track]);
 
   const goToScene = useCallback(
     (nextIndex: number) => {
@@ -216,17 +248,16 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
       const bounded = Math.max(0, Math.min(lastIndex, nextIndex));
       if (bounded === currentIndex) return;
 
-      const direction: 1 | -1 = bounded > currentIndex ? 1 : -1;
       void triggerSelectHaptic(settings.hapticsEnabled);
       setCurrentIndex(bounded);
-      animateSceneEntrance(direction);
+      turnTo(bounded);
     },
     [
-      animateSceneEntrance,
       currentIndex,
       isFinishing,
       lastIndex,
       settings.hapticsEnabled,
+      turnTo,
     ]
   );
 
@@ -240,8 +271,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
   const handleFinish = useCallback(() => {
     if (isFinishing) return;
     setIsFinishing(true);
-    void triggerSuccessHaptic(settings.hapticsEnabled);
-    void playSoundEffect('complete', settings.soundEnabled);
+    feel('saved', settings);
 
     const finalize = () => {
       if (isPreviewMode) {
@@ -273,8 +303,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
     isPreviewMode,
     overlayOpacity,
     reducedMotion,
-    settings.hapticsEnabled,
-    settings.soundEnabled,
+    settings,
   ]);
 
   const handleSkipOrClose = useCallback(() => {
@@ -314,101 +343,44 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
   const isFinalScene = currentIndex === lastIndex;
   const scene = scenes[currentIndex] ?? scenes[0];
   const offersTour = isFinalScene && (!isPreviewMode || isReplay);
-  const primaryLabel = offersTour ? t(`${mascotName} ile gez`, `Take the tour with ${mascotName}`) : scene.primaryLabel;
+  const primaryLabel = offersTour ? t(`${mascotName} ile kısa tur`, `Quick tour with ${mascotName}`) : scene.primaryLabel;
 
-  const panGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .activeOffsetX([-14, 14])
-        .failOffsetY([-12, 12])
-        .onBegin(() => {
-          cancelAnimation(dragX);
-        })
-        .onUpdate((event) => {
-          const tx = event.translationX;
-          if ((tx > 0 && !canGoPrev) || (tx < 0 && !canGoNext)) {
-            dragX.set(tx * GESTURE_THRESHOLDS.rubberBandFactor);
-          } else {
-            dragX.set(tx);
-          }
-        })
-        .onEnd((event) => {
-          const tx = event.translationX;
-          const vx = event.velocityX;
-
-          const swipeNext =
-            canGoNext &&
-            (tx <= -STORY_SWIPE_DISTANCE ||
-              (vx <= -GESTURE_THRESHOLDS.swipeVelocity && tx < -14));
-          const swipePrev =
-            canGoPrev &&
-            (tx >= STORY_SWIPE_DISTANCE ||
-              (vx >= GESTURE_THRESHOLDS.swipeVelocity && tx > 14));
-
-          if (swipeNext) {
-            dragX.set(0);
-            scheduleOnRN(stepScene, 1);
-            return;
-          }
-
-          if (swipePrev) {
-            dragX.set(0);
-            scheduleOnRN(stepScene, -1);
-            return;
-          }
-
-          dragX.set(
-            reducedMotion
-              ? withTiming(0, { duration: MOTION_DURATIONS.instant })
-              : withSpring(0, {
-                  ...MOTION_SPRINGS.cardReturn,
-                  velocity: vx,
-                })
-          );
-        })
-        .onFinalize((_event, success) => {
-          if (success) return;
-          dragX.set(
-            reducedMotion
-              ? withTiming(0, { duration: MOTION_DURATIONS.instant })
-              : withSpring(0, MOTION_SPRINGS.cardReturn)
-          );
-        }),
-    [canGoNext, canGoPrev, dragX, reducedMotion, stepScene]
-  );
-
-  const lightBg = lightPalette.bg;
-  const darkBg = darkPalette.bg;
-
-  const rootAnimatedStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    return {
-      opacity: overlayOpacity.get(),
-      backgroundColor: interpolateColor(t, [0, 1], [lightBg, darkBg]),
+  const panGesture = useMemo(() => {
+    const back = (velocity: number) => {
+      'worklet';
+      track.set(reducedMotion ? withTiming(currentIndex, { duration: MOTION_DURATIONS.instant })
+        : withSpring(currentIndex, { ...MOTION_SPRINGS.cardReturn, velocity: -velocity / width }, (finished) => {
+          if (finished) scheduleOnRN(settleStage, currentIndex);
+        }));
     };
-  }, [darkBg, lightBg, overlayOpacity, themeProgress]);
+    return Gesture.Pan()
+      .activeOffsetX([-14, 14])
+      .failOffsetY([-12, 12])
+      .onStart(() => {
+        cancelAnimation(track);
+        grabbed.set(track.get());
+        scheduleOnRN(showNeighbours);
+      })
+      .onUpdate((event) => {
+        const at = grabbed.get() - event.translationX / width;
+        const edge = Math.max(0, Math.min(lastIndex, at));
+        track.set(edge + (at - edge) * GESTURE_THRESHOLDS.rubberBandFactor);
+      })
+      .onEnd((event) => {
+        const tx = event.translationX;
+        const vx = event.velocityX;
+        const swipeNext = canGoNext && (tx <= -STORY_SWIPE_DISTANCE || (vx <= -GESTURE_THRESHOLDS.swipeVelocity && tx < -14));
+        const swipePrev = canGoPrev && (tx >= STORY_SWIPE_DISTANCE || (vx >= GESTURE_THRESHOLDS.swipeVelocity && tx > 14));
+        if (swipeNext) scheduleOnRN(stepScene, 1);
+        else if (swipePrev) scheduleOnRN(stepScene, -1);
+        else back(vx);
+      })
+      .onFinalize((_event, success) => {
+        if (!success && track.get() !== currentIndex) back(0);
+      });
+  }, [canGoNext, canGoPrev, currentIndex, grabbed, lastIndex, reducedMotion, settleStage, showNeighbours, stepScene, track, width]);
 
-  const stageAnimatedStyle = useAnimatedStyle(() => {
-    if (reducedMotion) return { opacity: 1, transform: [{ translateX: 0 }, { scale: 1 }] };
-    const enter = sceneEnter.get();
-    const dir = sceneDirSV.get();
-    const drag = dragX.get();
-
-    const enterOffset = interpolate(enter, [0, 1], [dir * 24, 0]);
-    const enterOpacity = interpolate(enter, [0, 1], [0.25, 1], Extrapolation.CLAMP);
-    const dragOpacity = interpolate(
-      Math.abs(drag),
-      [0, 180],
-      [1, 0.72],
-      Extrapolation.CLAMP
-    );
-    const dragScale = interpolate(Math.abs(drag), [0, 180], [1, 0.985], Extrapolation.CLAMP);
-
-    return {
-      opacity: enterOpacity * dragOpacity,
-      transform: [{ translateX: enterOffset + drag * 0.45 }, { scale: dragScale }],
-    };
-  }, [dragX, reducedMotion, sceneDirSV, sceneEnter]);
+  const rootAnimatedStyle = useAnimatedStyle(() => ({ opacity: overlayOpacity.get() }));
 
   const topPad = Math.max(insets.top, compact ? 12 : 18);
   const bottomPad = Math.max(insets.bottom, compact ? 12 : 18);
@@ -421,15 +393,16 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
       ref={storyRoot}
       role="dialog"
       aria-modal
-      accessibilityLabel={t('Butino tanıtımı', 'Butino tour')}
+      accessibilityLabel={t('Butino tanıtımı', 'Butino introduction')}
       accessibilityViewIsModal
       style={[
         StyleSheet.absoluteFill,
         styles.overlayRoot,
         rootAnimatedStyle,
-        { paddingTop: topPad, paddingBottom: bottomPad },
+        { backgroundColor: palette.bg, paddingTop: topPad, paddingBottom: bottomPad },
       ]}
     >
+      <PageSky />
       <View style={[styles.shell, compact && styles.shellCompact]}>
         {/* Üst Çubuk: İlerleme + Adım Sayacı + Tema / Atla */}
         <View style={styles.topSection}>
@@ -476,16 +449,22 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                 accessibilityRole="button"
                 accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 onPress={toggleThemeMode}
-                style={({ pressed }) => [
-                  styles.iconActionBtn,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.borderSubtle,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                ]}
+                style={[styles.topHit, styles.iconHit]}
               >
-                <ThemeConsoleIcon size={15} color={palette.inkMuted} />
+                {({ pressed }) => (
+                  <View
+                    style={[
+                      styles.iconActionBtn,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: palette.borderSubtle,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <ThemeConsoleIcon size={15} color={palette.inkMuted} />
+                  </View>
+                )}
               </Pressable>
               )}
 
@@ -494,29 +473,35 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                   accessibilityRole="button"
                   accessibilityLabel={
                     isReplay
-                      ? t('Tanıtımı kapat', 'Close tour')
+                      ? t('Tanıtımı kapat', 'Close introduction')
                       : isPreviewMode
                       ? t('Önizlemeyi kapat', 'Close preview')
-                      : t('Tanıtımı atla', 'Skip onboarding')
+                      : t('Tanıtımı atla', 'Skip introduction')
                   }
                   onPress={handleSkipOrClose}
-                  style={({ pressed }) => [
-                    styles.skipBtn,
-                    {
-                      backgroundColor: palette.surface,
-                      borderColor: palette.borderSubtle,
-                      opacity: pressed ? 0.75 : 1,
-                    },
-                  ]}
+                  style={styles.topHit}
                 >
-                  <Text
-                    style={[
-                      styles.skipText,
-                      { color: palette.inkMuted, fontFamily: FONTS.uiMedium, fontWeight: '500' },
-                    ]}
-                  >
-                    {isPreviewMode ? t('Kapat', 'Close') : t('Atla', 'Skip')}
-                  </Text>
+                  {({ pressed }) => (
+                    <View
+                      style={[
+                        styles.skipBtn,
+                        {
+                          backgroundColor: palette.surface,
+                          borderColor: palette.borderSubtle,
+                          opacity: pressed ? 0.75 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.skipText,
+                          { color: palette.inkMuted, fontFamily: FONTS.uiMedium, fontWeight: '500' },
+                        ]}
+                      >
+                        {isPreviewMode ? t('Kapat', 'Close') : t('Atla', 'Skip')}
+                      </Text>
+                    </View>
+                  )}
                 </Pressable>
               ) : null}
             </View>
@@ -526,67 +511,11 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
         {/* Orta Sahne: Yatay Kaydırma + Maskot + Metin + Mini Önizleme */}
         <GestureDetector gesture={panGesture}>
           <View style={styles.stageGestureArea}>
-            <ScrollView
-              bounces={false}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={[
-                styles.stageScrollContent,
-                compact && styles.stageScrollContentCompact,
-              ]}
-            >
-              <Animated.View style={[styles.stageCard, stageAnimatedStyle]}>
-                {scene.id === 'launch' ? <MotionReveal key={scene.id}><LaunchFinale scene={scene} compact={compact} finishing={isFinishing} /></MotionReveal> : <>
-                <View
-                  accessible
-                  accessibilityRole="image"
-                  accessibilityLabel={withMascotName(scene.mascotAccessibilityLabel, mascotName)}
-                  style={[styles.mascotWrap, compact && styles.mascotWrapCompact]}
-                >
-                  <MascotAvatar
-                    scene={scene.id}
-                    size={compact ? 84 : 112}
-                    celebrating={isFinishing}
-                  />
-                </View>
-
-                <View style={[styles.copyBlock, compact && styles.copyBlockCompact]}>
-                  <Text
-                    style={[
-                      styles.eyebrow,
-                      { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
-                    ]}
-                  >
-                    {scene.eyebrow}
-                  </Text>
-
-                  <Text
-                    accessibilityRole="header"
-                    style={[
-                      styles.title,
-                      compact && styles.titleCompact,
-                      { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' },
-                    ]}
-                  >
-                    {withMascotName(scene.title, mascotName)}
-                  </Text>
-
-                  <Text
-                    style={[
-                      styles.description,
-                      compact && styles.descriptionCompact,
-                      { color: palette.inkMuted, fontFamily: FONTS.ui },
-                    ]}
-                  >
-                    {scene.description}
-                  </Text>
-                </View>
-
-                <MotionReveal key={scene.id} delay={65} style={[styles.visualWrap, compact && styles.visualWrapCompact]}>
-                  <SceneVisuals scene={scene.id} compact={compact} />
-                </MotionReveal>
-                </>}
-              </Animated.View>
-            </ScrollView>
+            {onStage.map((index) => (
+              <StoryPage key={scenes[index].id} index={index} track={track} distance={width} active={index === currentIndex}>
+                <StoryScene scene={scenes[index]} compact={compact} finishing={isFinishing} />
+              </StoryPage>
+            ))}
           </View>
         </GestureDetector>
 
@@ -618,7 +547,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
             <BevelButton
               accessibilityRole="button"
               accessibilityLabel={primaryLabel}
-              accessibilityState={{ busy: isFinishing }}
+              accessibilityState={{ busy: isFinishing }} aria-busy={isFinishing}
               disabled={isFinishing}
               onPress={offersTour ? () => { void startGuidedTour(); } : isFinalScene ? handleFinish : () => stepScene(1)}
               backgroundColor={palette.brand.primary}
@@ -640,7 +569,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
           {offersTour && (
             <Pressable accessibilityRole="button" disabled={isFinishing} onPress={handleFinish}
               style={({ pressed }) => ({ minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 14, opacity: pressed ? 0.75 : 1 })}>
-              <Text style={{ color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontSize: 13 }}>
+              <Text style={{ color: palette.inkMuted, fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 13 }}>
                 {scene.primaryLabel}
               </Text>
             </Pressable>
@@ -773,8 +702,8 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
 }
 
 /**
- * Butino tam ekran, maskot rehberli etkileşimli tanıtım hikayesi.
- * `OnboardingContext` üzerinden otomatik veya geliştirici önizlemesiyle açılır.
+ * Rehberin tek kapısı: ilk açılışta tek sayfa ("İlk görevin ne?"), Ayarlar'dan dört sayfalık tanıtım ya da kısa tur.
+ * Hangisinin açılacağını `OnboardingContext` söyler.
  */
 export function OnboardingStoryModal() {
   const { isVisible, flow, guidedInitialStage, previewNonce, initialSceneIndex } = useOnboarding();
@@ -784,6 +713,7 @@ export function OnboardingStoryModal() {
   }
 
   if (flow === 'tour') return <GuidedTour key={previewNonce} initialStage={guidedInitialStage} />;
+  if (flow === 'first') return <FirstFocusPage />;
 
   return (
     <OnboardingStoryContent
@@ -797,6 +727,7 @@ const styles = StyleSheet.create({
   overlayRoot: {
     zIndex: 100,
     elevation: 100,
+    overflow: 'hidden',
   },
   shell: {
     flex: 1,
@@ -828,14 +759,14 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   stepCounter: {
-    fontSize: 11,
-    letterSpacing: 0.4,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   previewTag: {
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   previewTagText: {
     fontSize: 10,
@@ -846,11 +777,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  // Düğmeler 30 piksel görünür; dokunma alanı 44'tür ve satırın yüksekliğini değiştirmez.
+  topHit: { minHeight: 44, minWidth: 44, marginVertical: -7, alignItems: 'center', justifyContent: 'center' },
+  iconHit: { marginHorizontal: -6 },
   iconActionBtn: {
     width: 32,
     height: 30,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -858,7 +792,7 @@ const styles = StyleSheet.create({
     height: 30,
     paddingHorizontal: 11,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -886,28 +820,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 20,
   },
-  finaleOrbit: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  finaleHalo: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    bottom: 12,
-    left: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  finalePixel: {
-    position: 'absolute',
-    width: 7,
-    height: 7,
-    borderRadius: 1,
-    transform: [{ rotate: '45deg' }],
-  },
-  finalePixelTop: { right: 23, top: 23 },
-  finalePixelBottom: { left: 23, bottom: 23, opacity: 0.55 },
   finaleCopy: { alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   finaleTitle: { fontSize: 34, lineHeight: 39, letterSpacing: -0.85, textAlign: 'center', maxWidth: 360 },
   finaleTitleCompact: { fontSize: 28, lineHeight: 33, letterSpacing: -0.65 },
@@ -943,8 +855,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   eyebrow: {
-    fontSize: 11,
-    letterSpacing: 0.9,
+    fontSize: 12,
+    letterSpacing: 0.7,
     textTransform: 'uppercase',
   },
   title: {
@@ -1025,7 +937,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 28,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,

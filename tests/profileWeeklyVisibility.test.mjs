@@ -9,7 +9,8 @@ test('weekly card is independent of auth and recent sessions expansion', () => {
   assert.match(profile, /<FocusInsightsCard[\s\S]*?\{authLoading \? \(/);
   const insights = get('../src/components/profile/FocusInsightsCard.tsx');
   assert.match(insights, /testID="weekly-focus-chart"[\s\S]*?series\.map/);
-  assert.match(insights, /!showSessions \|\| !isPro \? null/);
+  assert.match(insights, /\{isPro \? \([\s\S]*?<Collapsible open=\{showSessions\}/);
+  assert.match(get('../src/components/ui/Collapsible.tsx'), /if \(!mounted\) return null;/);
   assert.doesNotMatch(insights, /activeTab|aria-hidden=\{!showSessions/);
 });
 

@@ -23,7 +23,24 @@ test('guest configuration does not create an auth client when credentials are ab
   assert.match(source, /EXPO_PUBLIC_BUTINO_EMAIL_AUTH === 'true'/);
   assert.match(source, /const hasPublishableKey = .*sb_publishable_.*\.test\(supabasePublishableKey\)/);
   assert.match(source, /const isSupabaseConfigured = wantsFirstPartyEmail\s*\? emailWebAccounts\s*:\s*supabaseUrl\.length > 0 && hasPublishableKey/);
-  assert.match(source, /const supabase: SupabaseClient \| null = isSupabaseConfigured\s*\? createClient[\s\S]*?\)\s*:\s*null;/);
+  assert.match(source, /const supabase: SupabaseClient \| null = isSupabaseConfigured && createClient\s*\? createClient\([\s\S]*?\)\s*:\s*null;/);
+});
+
+test('the account package is bundled only with an account server, and then starts synchronously', () => {
+  const source = read('src/lib/supabase.ts');
+  // Metro can drop the package only while the condition is a plain comparison of the build's own value.
+  assert.match(source, /const supabaseUrl = process\.env\.EXPO_PUBLIC_SUPABASE_URL \?\? '';/);
+  assert.match(source, /const createClient = supabaseUrl !== ''\s*\? \(require\('\.\/supabaseClient'\) as [^)]+\)\.createClient\s*: null;/);
+  // Email links carry a one-time code in the URL. The client and its recovery listener exist before the module ends.
+  assert.doesNotMatch(source, /import\(|\bawait\b|setTimeout/);
+  const created = source.indexOf('? createClient(');
+  const listening = source.indexOf('supabase.auth.onAuthStateChange(');
+  assert.ok(created > 0 && listening > created);
+  const runtime = new URL('src/', root);
+  for (const path of readdirSync(runtime, { recursive: true })) {
+    if (!/\.tsx?$/.test(path) || path === 'lib/supabaseClient.ts') continue;
+    assert.doesNotMatch(readFileSync(new URL(path, runtime), 'utf8'), /^(?:import(?! type\b)|export)[^;]*?['"]@supabase\//m, path);
+  }
 });
 
 test('tracked SQL scopes authenticated account rows and writes to their owner', () => {

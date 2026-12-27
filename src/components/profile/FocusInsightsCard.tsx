@@ -1,30 +1,44 @@
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
-  Easing,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import { useWeekScrub, type WeekScrub } from '@/components/profile/useWeekScrub';
+import { Collapsible } from '@/components/ui/Collapsible';
+import { DisclosureGlyph } from '@/components/ui/DisclosureGlyph';
+import { RollingText } from '@/components/ui/RollingText';
+import { RollLabel } from '@/components/ui/RollLabel';
+import { TactilePressable } from '@/components/ui/TactilePressable';
 import { ProBadge } from '@/components/pro/ProBadge';
+import { BAR_LIGHT, SessionLogCard } from '@/components/profile/SessionLogCard';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import {
-  computeStreakDays,
+  computeStreak,
   getLast7DaysSeries,
+  getRestDayKeys,
   type FocusHistoryMap,
 } from '@/storage/focusHistoryStorage';
 import {
   type FocusSessionLogEntry,
 } from '@/storage/sessionLogStorage';
-import { useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
+import { useMaterial } from '@/theme/material';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { useGel } from '@/theme/openAir/gel';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
+import { isOpenAir } from '@/types/todo';
+import { formatFocusMinutes } from '@/utils/weeklySplit';
 
 interface FocusInsightsCardProps {
   history: FocusHistoryMap;
@@ -34,11 +48,28 @@ interface FocusInsightsCardProps {
   isActive?: boolean;
 }
 
-function RhythmBar({ height, color, visible, reducedMotion }: {
+/** Dinlenme günü: yuvası olmayan, altta yatan kısa dilim. */
+const REST_SEGMENT = { width: 14, height: 4, borderRadius: 2 } as const;
+/** 360 pt genişlikte ve normal yazı boyunda özetin sağına ikinci satır sığar; daha darında grafiği iterdi. */
+const ACTIVE_DAYS_MIN_WIDTH = 350;
+
+/** Parmak gezinirken altındaki gün tam ışıkta kalır, uzaklaştıkça öbürleri geri çekilir. */
+function DayColumn({ order, scrub, label, children }: { order: number; scrub: WeekScrub; label: string; children: React.ReactNode }) {
+  const focus = useAnimatedStyle(() => {
+    const near = Math.max(0, 1 - Math.abs(scrub.at.get() - order));
+    return { opacity: 1 - 0.58 * scrub.on.get() * (1 - near), transform: [{ translateY: -3 * scrub.on.get() * near }] };
+  }, [order]);
+  return <Animated.View accessible accessibilityLabel={label} style={[styles.barCol, focus]}>{children}</Animated.View>;
+}
+
+function RhythmBar({ height, order, color, visible, reducedMotion, rest = false }: {
   height: number;
+  /** Haftanın kaçıncı günü; çubuklar soldan sağa sırayla yükselir. */
+  order: number;
   color: string;
   visible: boolean;
   reducedMotion: boolean;
+  rest?: boolean;
 }) {
   const currentHeight = useSharedValue(reducedMotion ? height : 0);
   useEffect(() => {
@@ -46,17 +77,20 @@ function RhythmBar({ height, color, visible, reducedMotion }: {
     if (reducedMotion) {
       currentHeight.set(height);
     } else if (visible && currentHeight.get() !== height) {
-      currentHeight.set(withTiming(height, { duration: 235, easing: Easing.out(Easing.cubic) }));
+      currentHeight.set(withDelay(order * 34, withTiming(height, {
+        duration: MOTION_DURATIONS.reorder, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
+      })));
     }
     return () => cancelAnimation(currentHeight);
-  }, [currentHeight, height, reducedMotion, visible]);
+  }, [currentHeight, height, order, reducedMotion, visible]);
   const growthStyle = useAnimatedStyle(() => ({
     transform: [{ scaleY: reducedMotion ? (height > 0 ? 1 : 0) : currentHeight.get() / Math.max(1, height) }],
   }), [height, reducedMotion]);
+  const gel = useGel();
   return (
     <Animated.View
-      testID="weekly-rhythm-bar"
-      style={[styles.barFill, { backgroundColor: color, height: Math.max(1, height) }, growthStyle]}
+      testID={rest ? 'weekly-rest-day' : 'weekly-rhythm-bar'}
+      style={[styles.barFill, rest ? REST_SEGMENT : gel.tube ?? BAR_LIGHT, { backgroundColor: rest ? color : gel.tint(color), height: Math.max(1, height) }, growthStyle]}
     />
   );
 }
@@ -69,11 +103,13 @@ export function FocusInsightsCard({
   isActive = true,
 }: FocusInsightsCardProps) {
   const { palette, settings } = useAppTheme();
+  const material = useMaterial();
+  // Boş günün izi camda kaybolmasın: Açık Hava'da soluk su rengi taşır.
+  const restColor = isOpenAir(palette.mode) ? palette.brand.primaryMuted : palette.inkSubtle;
   const weeklyAnchor = useTourAnchor('weekly');
   const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { isPro, openPaywall } = useSubscription();
-  const shadows = THEME_SHADOWS[palette.mode];
 
   const [showSessions, setShowSessions] = useState(false);
 
@@ -82,18 +118,25 @@ export function FocusInsightsCard({
     () => getLast7DaysSeries(history, todayKey, lang),
     [history, todayKey, lang]
   );
-  const streakDays = useMemo(() => computeStreakDays(history, todayKey), [history, todayKey]);
+  const { days: streakDays, activeLast7 } = useMemo(() => computeStreak(history, todayKey), [history, todayKey]);
+  const restKeys = useMemo(() => getRestDayKeys(history, series), [history, series]);
+  const { width, fontScale } = useWindowDimensions();
+  const onStreak = streakDays >= 2;
+  const activeLabel = t(`Odaklı gün ${activeLast7}/7`, `Focus days ${activeLast7}/7`);
 
   const weeklyMinutes = useMemo(
     () => series.reduce((sum, item) => sum + item.minutes, 0),
     [series]
   );
   const locale = lang === 'tr' ? 'tr-TR' : 'en-US';
-  const hours = Math.floor(weeklyMinutes / 60);
-  const minutes = weeklyMinutes % 60;
-  const durationLabel = hours > 0
-    ? `${hours} ${t('sa', 'h')}${minutes ? ` ${minutes} ${t('dk', 'min')}` : ''}`
-    : `${minutes} ${t('dk', 'min')}`;
+  const { day: pickedDay, gesture, scrub, measure } = useWeekScrub(series.length, reducedMotion,
+    () => { void triggerSelectHaptic(settings.hapticsEnabled); });
+  const picked = pickedDay === null ? null : series[pickedDay] ?? null;
+  const fullDayName = ({ dateKey, isToday }: { dateKey: string; isToday: boolean }) => {
+    if (isToday) return t('Bugün', 'Today');
+    const [year, month, date] = dateKey.split('-').map(Number);
+    return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(year, month - 1, date));
+  };
   const dateRange = useMemo(() => {
     const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
     const day = (key: string) => {
@@ -107,18 +150,17 @@ export function FocusInsightsCard({
     return Math.max(dailyGoalMinutes, peak, 25);
   }, [series, dailyGoalMinutes]);
 
-  const visibleEntries = entries.slice(0, 8);
-
   const handleUnlockPress = () => {
     void triggerSelectHaptic(settings.hapticsEnabled);
     openPaywall('analytics');
   };
 
   return (
-    <View style={shadows.card}>
+    <View>
       <View {...ultraSurface(palette.mode, 'hero')}
         style={[
           styles.card,
+          material.card,
           {
             backgroundColor: palette.surface,
             borderColor: palette.borderSubtle,
@@ -139,32 +181,34 @@ export function FocusInsightsCard({
           </View>
 
           {isPro ? (
-            <View
-              accessible
-              accessibilityLabel={t(`${streakDays} gün odak serisi`, `${streakDays}-day focus streak`)}
-              style={[
-                styles.streakPill,
-                {
-                  backgroundColor:
-                    streakDays > 0 ? palette.successSoft : palette.bgSecondary,
-                  borderColor:
-                    streakDays > 0 ? palette.success : palette.borderSubtle,
-                },
-              ]}
-            >
-              <Text
+            activeLast7 > 0 ? (
+              <View
+                accessible
+                accessibilityLabel={onStreak
+                  ? t(`${streakDays} gün odak serisi`, `${streakDays}-day focus streak`)
+                  : t(`Son 7 günde ${activeLast7} gün odaklandın`, `Focused on ${activeLast7} of the last 7 days`)}
                 style={[
-                  styles.streakText,
-                  NUMERIC_TEXT_STYLE,
+                  styles.streakPill,
                   {
-                    color: streakDays > 0 ? palette.success : palette.inkMuted,
-                    fontFamily: FONTS.numeric,
+                    backgroundColor: onStreak ? palette.successSoft : palette.bgSecondary,
+                    borderColor: onStreak ? palette.success : palette.borderSubtle,
                   },
                 ]}
               >
-                {t(`${streakDays} gün seri`, `${streakDays}d streak`)}
-              </Text>
-            </View>
+                <Text
+                  style={[
+                    styles.streakText,
+                    NUMERIC_TEXT_STYLE,
+                    {
+                      color: onStreak ? palette.text.success : palette.inkMuted,
+                      fontFamily: FONTS.numeric,
+                    },
+                  ]}
+                >
+                  {onStreak ? t(`${streakDays} gün seri`, `${streakDays}-day streak`) : activeLabel}
+                </Text>
+              </View>
+            ) : null
           ) : (
             <Text
               style={[
@@ -180,25 +224,61 @@ export function FocusInsightsCard({
 
             <View style={[styles.summaryRow, { borderBottomColor: palette.divider }]}>
               <View style={styles.summaryCopy}>
-                <Text accessibilityRole="header" style={[styles.weeklyUnit, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>{t('7 günlük odak', '7-day focus')}</Text>
-                <Text testID="weekly-focus-duration" style={[styles.weeklyValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numericBold }]}>{durationLabel}</Text>
+                <View accessibilityRole="header">
+                <RollLabel quick={picked !== null} height={16} align="flex-start" style={styles.weeklyLabel} text={picked ? fullDayName(picked) : t('7 günlük odak', '7-day focus')}
+                  textStyle={[styles.weeklyUnit, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]} />
+                </View>
+                {/* Gün seçiliyken çubuğun üstündeki dakika okunur; saat hanesi açılıp kapanmaz. */}
+                <RollingText testID="weekly-focus-duration" height={28} still={!isActive} quick={picked !== null} cells={12}
+                  value={picked ? `${picked.minutes} ${t('dk', 'min')}` : formatFocusMinutes(weeklyMinutes, lang)}
+                  textStyle={[styles.weeklyValue, NUMERIC_TEXT_STYLE, { color: palette.ink, fontFamily: FONTS.numericBold }]} />
               </View>
-              <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{dateRange}</Text>
+              <View style={styles.summaryAside}>
+                <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{dateRange}</Text>
+                {isPro && onStreak && width / fontScale >= ACTIVE_DAYS_MIN_WIDTH ? (
+                  <Text style={[styles.goalHint, { color: palette.inkSubtle, fontFamily: FONTS.ui }]}>{activeLabel}</Text>
+                ) : null}
+              </View>
             </View>
+            {isPro && onStreak ? (
+              <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                {t('Haftada iki gün dinlensen de seri bozulmaz.', 'You can rest two days a week and keep your streak.')}
+              </Text>
+            ) : null}
                 <View ref={weeklyAnchor} collapsable={false} testID="weekly-focus-chart"
                   style={[
                     styles.chartWell,
+                    material.well,
                     {
                       backgroundColor: palette.bgSecondary,
                       borderColor: palette.borderSubtle,
                     },
                   ]}
                 >
-                  <Text style={[styles.goalHint, { color: palette.inkMuted, marginBottom: 10, fontFamily: FONTS.ui }]}>
-                    {t(`Günlük odak (dk) · Hedef ${dailyGoalMinutes} dk`, `Focus per day (min) · Goal ${dailyGoalMinutes} min`)}
-                  </Text>
-                  <View style={styles.barsRow}>
-                    {series.map((day) => {
+                  {restKeys.length > 0 ? (
+                    <View
+                      accessible
+                      accessibilityLabel={t(`Hedef ${dailyGoalMinutes} dakika. Alttaki kısa çizgi dinlenme günü.`,
+                        `Goal ${dailyGoalMinutes} minutes. A short line at the bottom is a rest day.`)}
+                      style={styles.chartCaption}
+                    >
+                      <Text style={[styles.goalHint, styles.captionText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                        {t(`Günlük odak (dk) · Hedef ${dailyGoalMinutes} dk`, `Focus per day (min) · Goal ${dailyGoalMinutes} min`)}
+                      </Text>
+                      <View style={styles.captionGap} />
+                      <View style={[REST_SEGMENT, { backgroundColor: restColor }]} />
+                      <Text style={[styles.goalHint, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                        {t('dinlenme', 'rest')}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text style={[styles.goalHint, { color: palette.inkMuted, marginBottom: 10, fontFamily: FONTS.ui }]}>
+                      {t(`Günlük odak (dk) · Hedef ${dailyGoalMinutes} dk`, `Focus per day (min) · Goal ${dailyGoalMinutes} min`)}
+                    </Text>
+                  )}
+                  <GestureDetector gesture={gesture} touchAction="pan-y">
+                  <View testID="weekly-bars" collapsable={false} style={styles.barsRow} onLayout={(event) => measure(event.nativeEvent.layout.width)}>
+                    {series.map((day, order) => {
                       const ratio =
                         day.minutes > 0 ? Math.max(0.1, day.minutes / maxMinutes) : 0;
                       const barHeight = Math.round(ratio * 76);
@@ -208,16 +288,18 @@ export function FocusInsightsCard({
                         : day.isToday
                         ? palette.brand.primary
                         : palette.brand.primaryMuted;
+                      const rest = restKeys.includes(day.dateKey);
+                      const dayName = day.isToday ? t('Bugün', 'Today') : day.shortLabel;
 
                       return (
-                        <View
+                        <DayColumn
                           key={day.dateKey}
-                          accessible
-                          accessibilityLabel={t(
-                            `${day.isToday ? 'Bugün' : day.shortLabel}: ${day.minutes} dakika`,
-                            `${day.isToday ? 'Today' : day.shortLabel}: ${day.minutes} minutes`
-                          )}
-                          style={styles.barCol}
+                          order={order}
+                          scrub={scrub}
+                          label={rest ? t(`${dayName}: dinlenme`, `${dayName}: rest day`)
+                            : day.minutes > 0 ? t(`${dayName}: ${day.minutes} dakika`, `${dayName}: ${day.minutes} minutes`)
+                            : day.isToday ? t(`${dayName}: henüz odak yok`, `${dayName}: no focus yet`)
+                            : t(`${dayName}: kayıt yok`, `${dayName}: no record`)}
                         >
                           <Text
                             numberOfLines={1}
@@ -225,17 +307,18 @@ export function FocusInsightsCard({
                               styles.barTopLabel,
                               NUMERIC_TEXT_STYLE,
                               {
-                                color: day.minutes > 0 ? palette.inkMuted : palette.inkSubtle,
+                                color: palette.inkMuted,
                                 fontFamily: FONTS.numeric,
                               },
                             ]}
                           >
-                            {day.minutes}
+                            {day.minutes > 0 ? day.minutes : ''}
                           </Text>
 
                           <View
                             style={[
                               styles.barTrack,
+                              rest && styles.restTrack,
                               {
                                 backgroundColor: palette.surfaceSecondary,
                                 borderColor: day.isToday
@@ -244,7 +327,9 @@ export function FocusInsightsCard({
                               },
                             ]}
                           >
-                            <RhythmBar height={barHeight} color={fillColor}
+                            <RhythmBar rest={rest} order={order}
+                              height={rest ? REST_SEGMENT.height : barHeight}
+                              color={rest ? restColor : fillColor}
                               visible={isActive}
                               reducedMotion={reducedMotion} />
                           </View>
@@ -261,10 +346,11 @@ export function FocusInsightsCard({
                           >
                             {day.shortLabel}
                           </Text>
-                        </View>
+                        </DayColumn>
                       );
                     })}
                   </View>
+                  </GestureDetector>
                 </View>
             {weeklyMinutes === 0 ? (
               <View style={[styles.emptyWell, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]}>
@@ -272,144 +358,33 @@ export function FocusInsightsCard({
                   {t('Son 7 günde odak kaydı yok', 'No focus recorded in the last 7 days')}
                 </Text>
                 <Text style={[styles.emptySub, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                  {t('Bir seans tamamladığında ilerlemen burada görünecek.', 'Your progress appears here after you complete a session.')}
+                  {t('Odaklandığın her dakika burada birikir.', 'Every minute you focus adds up here.')}
                 </Text>
                 {onOpenFocus ? (
-                  <Pressable accessibilityRole="button" onPress={onOpenFocus}
-                    style={({ pressed }) => [styles.emptyAction, { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.brand.primaryBorder }]}>
-                    <Text style={{ color: palette.brand.primary, fontFamily: FONTS.uiBold }}>{t('Odak ekranını aç', 'Open Focus')}</Text>
-                  </Pressable>
+                  <TactilePressable accessibilityRole="button" onPress={onOpenFocus}
+                    backgroundColor={palette.surface} pressedBackgroundColor={palette.surfaceInteractive}
+                    style={[styles.emptyAction, { borderColor: palette.brand.primaryBorder }]}>
+                    <Text style={{ color: palette.text.primary, fontFamily: FONTS.uiBold, fontWeight: '700' }}>{t('Odak ekranını aç', 'Open Focus')}</Text>
+                  </TactilePressable>
                 ) : null}
               </View>
             ) : null}
             {isPro ? (
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSessions }}
+              <View>
+              <TactilePressable accessibilityRole="button" accessibilityState={{ expanded: showSessions }} aria-expanded={showSessions}
                 onPress={() => { void triggerSelectHaptic(settings.hapticsEnabled); setShowSessions((value) => !value); }}
-                style={({ pressed }) => [styles.sessionsToggle, {
-                  backgroundColor: pressed ? palette.surfaceInteractive : palette.bgSecondary, borderColor: palette.borderSubtle,
-                }]}>
-                <Text style={{ color: palette.ink, fontFamily: FONTS.uiSemiBold }}>
-                  {t('Son oturumlar', 'Recent Sessions')}{entries.length ? ` · ${entries.length}` : ''}
+                sink={0.012} backgroundColor={palette.bgSecondary} pressedBackgroundColor={palette.surfaceInteractive}
+                style={[styles.sessionsToggle, { borderColor: palette.borderSubtle }]}>
+                <Text style={{ color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' }}>
+                  {t('Haftanın dağılımı', 'Where your week went')}
                 </Text>
-                <Text aria-hidden style={{ color: palette.inkMuted, fontSize: 17 }}>{showSessions ? '−' : '+'}</Text>
-              </Pressable>
+                <DisclosureGlyph open={showSessions} color={palette.inkMuted} />
+              </TactilePressable>
+              <Collapsible open={showSessions} style={styles.sessionsBody}>
+                <SessionLogCard entries={entries} history={history} todayKey={todayKey} />
+              </Collapsible>
+              </View>
             ) : null}
-            {!showSessions || !isPro ? null : visibleEntries.length === 0 ? (
-              <View
-                style={[
-                  styles.emptyWell,
-                  {
-                    backgroundColor: palette.bgSecondary,
-                    borderColor: palette.borderSubtle,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.emptyTitle,
-                    { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
-                  ]}
-                >
-                  {t('Henüz kayıtlı odak oturumu yok.', 'No focus sessions logged yet.')}
-                </Text>
-                <Text
-                  style={[
-                    styles.emptySub,
-                    { color: palette.inkSubtle, fontFamily: FONTS.ui },
-                  ]}
-                >
-                  {t(
-                    'Bir Pomodoro veya Kronometre oturumu tamamladığında burada listelenir.',
-                    'Completed Pomodoro or Stopwatch sessions will appear here.'
-                  )}
-                </Text>
-              </View>
-            ) : (
-              <View
-                style={[
-                  styles.listWell,
-                  {
-                    backgroundColor: palette.bgSecondary,
-                    borderColor: palette.borderSubtle,
-                  },
-                ]}
-              >
-                {visibleEntries.map((entry, idx) => {
-                  const isStopwatch = entry.mode === 'stopwatch';
-                  const modeLabel = isStopwatch
-                    ? t('Kronometre', 'Stopwatch')
-                    : t('Odak', 'Focus');
-                  const titleText = entry.todoTitle?.trim() || modeLabel;
-                  const timeText = new Date(entry.completedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-
-                  return (
-                    <React.Fragment key={entry.id}>
-                      {idx > 0 ? (
-                        <View style={[styles.divider, { backgroundColor: palette.divider }]} />
-                      ) : null}
-                      <View
-                        accessible
-                        accessibilityLabel={t(
-                          `${entry.minutes} dakika, ${titleText}, saat ${timeText}`,
-                          `${entry.minutes} minutes, ${titleText}, at ${timeText}`
-                        )}
-                        style={styles.logRow}
-                      >
-                        <View
-                          style={[
-                            styles.modeDot,
-                            {
-                              backgroundColor: isStopwatch
-                                ? palette.success
-                                : palette.brand.primary,
-                            },
-                          ]}
-                        />
-
-                        <Text
-                          style={[
-                            styles.durationText,
-                            NUMERIC_TEXT_STYLE,
-                            { color: palette.ink, fontFamily: FONTS.numericBold },
-                          ]}
-                        >
-                          {entry.minutes} {t('dk', 'min')}
-                        </Text>
-
-                        <Text
-                          style={[
-                            styles.sepDot,
-                            { color: palette.inkSubtle, fontFamily: FONTS.ui },
-                          ]}
-                        >
-                          ·
-                        </Text>
-
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.titleText,
-                            { color: palette.inkMuted, fontFamily: FONTS.uiMedium },
-                          ]}
-                        >
-                          {titleText}
-                        </Text>
-
-                        <Text
-                          style={[
-                            styles.timeText,
-                            NUMERIC_TEXT_STYLE,
-                            { color: palette.inkSubtle, fontFamily: FONTS.numeric },
-                          ]}
-                        >
-                          {timeText}
-                        </Text>
-                      </View>
-                    </React.Fragment>
-                  );
-                })}
-              </View>
-            )}
         {!isPro ? (
           <View
             style={[
@@ -480,6 +455,7 @@ const styles = StyleSheet.create({
     minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderRadius: RADIUS.md,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
   },
+  sessionsBody: { paddingTop: 8 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -492,20 +468,20 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   eyebrow: {
-    fontSize: 10,
-    letterSpacing: 1.1,
+    fontSize: 12,
+    letterSpacing: tracking(0.9),
   },
   metaHint: {
-    fontSize: 11,
+    fontSize: 12,
   },
   streakPill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   streakText: {
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.2,
   },
   segmentOuter: {
@@ -526,7 +502,7 @@ const styles = StyleSheet.create({
     left: 0,
     width: '50%',
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
   segmentItem: {
     flex: 1,
@@ -544,7 +520,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   segmentCount: {
-    fontSize: 10.5,
+    fontSize: 12,
   },
   summaryRow: {
     borderBottomWidth: 1,
@@ -556,18 +532,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   summaryCopy: { flexShrink: 1, minWidth: 0, gap: 3 },
-  emptyAction: { minHeight: 44, alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 12,
+  summaryAside: { alignItems: 'flex-end', gap: 3 },
+  emptyAction: { minHeight: 44, alignSelf: 'center', marginTop: 8, paddingHorizontal: 12,
     paddingVertical: 9, justifyContent: 'center', borderWidth: 1, borderRadius: RADIUS.md },
   weeklyValue: {
     fontSize: 24,
     lineHeight: 28,
   },
+  weeklyLabel: { minWidth: 172 },
   weeklyUnit: {
     fontSize: 12,
     fontWeight: '500',
   },
   goalHint: {
-    fontSize: 11,
+    fontSize: 12,
   },
   hiddenChart: { display: 'none' },
   chartWell: {
@@ -575,6 +553,12 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     paddingHorizontal: 10,
     paddingVertical: 12,
+  },
+  chartCaption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 10,
   },
   barsRow: {
     flexDirection: 'row',
@@ -588,8 +572,9 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   barTopLabel: {
-    fontSize: 10,
-    lineHeight: 13,
+    fontSize: 12,
+    lineHeight: 15,
+    minHeight: 15,
   },
   barTrack: {
     width: '100%',
@@ -600,13 +585,17 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     overflow: 'hidden',
   },
+  /** Dinlenme günü de haftanın günüdür: yuvası durur, dibinde kısa bir çizgi vardır. */
+  restTrack: { alignItems: 'center', paddingBottom: 3 },
+  captionText: { flexShrink: 1 },
+  captionGap: { flex: 1 },
   barFill: {
     transformOrigin: 'bottom center',
     width: '100%',
     borderRadius: 2,
   },
   dayLabel: {
-    fontSize: 11,
+    fontSize: 12,
   },
   emptyWell: {
     borderWidth: 1,
@@ -621,45 +610,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptySub: {
-    fontSize: 11.5,
+    fontSize: 12,
     lineHeight: 16,
     textAlign: 'center',
-  },
-  listWell: {
-    borderWidth: 1,
-    borderRadius: RADIUS.md,
-    overflow: 'hidden',
-  },
-  logRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 7,
-  },
-  modeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  durationText: {
-    fontSize: 12,
-    minWidth: 42,
-  },
-  sepDot: {
-    fontSize: 12,
-  },
-  titleText: {
-    flex: 1,
-    fontSize: 12.5,
-    fontWeight: '500',
-  },
-  timeText: {
-    fontSize: 11,
-  },
-  divider: {
-    height: 1,
-    marginHorizontal: 12,
   },
   lockedWell: {
     borderWidth: 1,
@@ -701,6 +654,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   unlockBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     marginTop: 4,
     paddingHorizontal: 16,
     paddingVertical: 9,

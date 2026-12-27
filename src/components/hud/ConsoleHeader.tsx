@@ -1,14 +1,19 @@
+import { lightLayer, useMaterial } from '@/theme/material';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
-  interpolateColor,
+  ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import {
   SearchPixelIcon,
@@ -17,13 +22,19 @@ import {
 } from '@/components/icons/RetroIcons';
 import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { MASCOT_OPTIONS } from '@/components/onboarding/mascotChoices';
+import { finishedATask, MOMENT_PRAISE_MS } from '@/components/onboarding/mascotMoments';
+import { useMascotMoments } from '@/components/onboarding/useMascotMoments';
 import { useMascot } from '@/context/MascotContext';
 import { BevelButton } from '@/components/ui/BevelBox';
+import { RollingText } from '@/components/ui/RollingText';
 import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
-import { useMotionPreference } from '@/theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING } from '@/theme/tokens';
+import { useGel } from '@/theme/openAir/gel';
+import { bubbleLook } from '@/theme/openAir/Bubbles';
+import { isOpenAir } from '@/types/todo';
+import { airRadius, FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING, tracking } from '@/theme/tokens';
 import { getGreetingTr, type MemoryStats } from '@/utils/todoHelpers';
 
 interface ConsoleHeaderProps {
@@ -33,9 +44,83 @@ interface ConsoleHeaderProps {
   onOpenSettings: () => void;
   scrollY?: SharedValue<number>;
   isActive?: boolean;
+  /** Yan yatırılmış telefonda başlık dar bir sütunda durur. */
+  narrow?: boolean;
 }
 
 const COMPACT_SCROLL_DISTANCE = 56;
+const BUBBLE = 50;
+const GLINT_WIDTH = 72;
+/** Ortası parlak, iki ucu yumuşak; düz bir parça dolguda delik gibi dururdu. */
+const GLINT_LIGHT = lightLayer('linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.8) 50%, rgba(255, 255, 255, 0) 100%)');
+
+/** Günün ilerlemesi: dolgu yeni orana kayar, son görev bitince üstünden bir kez ışık geçer. */
+function DayProgressFill({ ratio, color, motionActive }: {
+  ratio: number; color: string; motionActive: boolean;
+}) {
+  const { reducedMotion } = useMotionPreference();
+  const still = reducedMotion || !motionActive;
+  const fill = useSharedValue(ratio);
+  const glint = useSharedValue(1);
+  const track = useSharedValue(0);
+  const before = useRef(ratio);
+
+  useEffect(() => {
+    const completedNow = ratio >= 1 && before.current < 1;
+    before.current = ratio;
+    fill.set(still ? ratio : withTiming(ratio, {
+      duration: MOTION_DURATIONS.slow, easing: MOTION_CURVES.glide, reduceMotion: ReduceMotion.Never,
+    }));
+    if (completedNow && !still) {
+      glint.set(0);
+      glint.set(withDelay(MOTION_DURATIONS.normal, withTiming(1, {
+        duration: 720, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never,
+      })));
+    }
+  }, [fill, glint, ratio, still]);
+
+  const gel = useGel();
+  const fillStyle = useAnimatedStyle(() => ({ width: `${fill.get() * 100}%` }));
+  const glintStyle = useAnimatedStyle(() => ({
+    opacity: glint.get() >= 1 ? 0 : 0.85,
+    transform: [{ translateX: interpolate(glint.get(), [0, 1], [-GLINT_WIDTH, track.get()]) }],
+  }));
+  return (
+    <View style={styles.progressLane} onLayout={(event) => { track.set(event.nativeEvent.layout.width); }}>
+      <Animated.View style={[styles.progressFill, gel.fill, { backgroundColor: color }, fillStyle]} />
+      <Animated.View pointerEvents="none" style={[styles.progressGlint, GLINT_LIGHT, glintStyle]} />
+    </View>
+  );
+}
+
+/** Biten görev maskotu yerinde hoplatır; son görev bitince iki kez hoplar. Boşta kıpırdamaz. */
+function MascotHop({ done, all, still, children }: { done: number; all: boolean; still: boolean; children: React.ReactNode }) {
+  const hop = useSharedValue(0);
+  const before = useRef(done);
+  useEffect(() => {
+    const finished = done > before.current;
+    before.current = done;
+    if (!finished || still) return;
+    const rise = (height: number) => withSequence(
+      withTiming(-0.35, { duration: 80, easing: MOTION_CURVES.move, reduceMotion: ReduceMotion.Never }),
+      withTiming(height, { duration: 170, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }),
+      withTiming(0, { duration: 150, easing: MOTION_CURVES.exit, reduceMotion: ReduceMotion.Never }),
+      withTiming(-0.22, { duration: 60, easing: MOTION_CURVES.enter, reduceMotion: ReduceMotion.Never }),
+      withSpring(0, { ...MOTION_SPRINGS.tactile, reduceMotion: ReduceMotion.Never }),
+    );
+    hop.set(all ? withSequence(withDelay(120, rise(1.25)), rise(0.8)) : withDelay(60, rise(1)));
+  }, [all, done, hop, still]);
+  const pose = useAnimatedStyle(() => {
+    const height = Math.max(0, hop.get());
+    const squash = Math.max(0, -hop.get());
+    return { transform: [
+      { translateY: -7 * height + 3 * squash },
+      { scaleX: 1 + 0.16 * squash - 0.04 * height }, { scaleY: 1 - 0.2 * squash + 0.05 * height },
+      { rotateZ: `${4 * height}deg` },
+    ] };
+  });
+  return <Animated.View pointerEvents="none" aria-hidden style={pose}>{children}</Animated.View>;
+}
 
 /**
  * Butino Görevler ekranı için editoryal, kaydırmaya duyarlı Grafit / Fildişi üst şerit.
@@ -47,30 +132,35 @@ export function ConsoleHeader({
   onOpenSettings,
   scrollY,
   isActive = true,
+  narrow = false,
 }: ConsoleHeaderProps) {
-  const { palette, lightPalette, darkPalette, themeProgress, settings, toggleThemeMode } = useAppTheme();
+  const { palette, settings, toggleThemeMode } = useAppTheme();
+  const material = useMaterial();
+  const air = isOpenAir(palette.mode);
+  const gel = useGel();
   const mascotAnchor = useTourAnchor('mascot');
   const headerAnchor = useTourAnchor('list-header');
   const { lang, t } = useI18n();
   const { mascot, openMascotPicker } = useMascot();
   const mascotId = mascot ?? 'buti';
   const mascotName = MASCOT_OPTIONS.find(option => option.id === mascotId)?.name[lang] ?? 'Buti';
+  const { pose: mascotPose, nudge: nudgeMascot } = useMascotMoments(mascotId, isActive);
+  const { completedCount, totalCount } = stats;
+  const counted = useRef({ completedCount, totalCount });
+  useEffect(() => {
+    const before = counted.current;
+    counted.current = { completedCount, totalCount };
+    if (finishedATask(before, counted.current)) nudgeMascot(MOMENT_PRAISE_MS);
+  }, [completedCount, nudgeMascot, totalCount]);
   const { syncStatus } = useAppData();
   const { reducedMotion } = useMotionPreference();
   const { width, fontScale } = useWindowDimensions();
-  const compactHeader = width < 470 || fontScale > 1.1;
+  const compactHeader = narrow || width < 470 || fontScale > 1.1;
   const stackedHeader = fontScale > 1.25 || width < 345;
 
   const fallbackScrollY = useSharedValue(0);
   const activeScrollY = scrollY ?? fallbackScrollY;
   const isDark = palette.isDark;
-  const lightSurface = lightPalette.surface;
-  const lightBorder = lightPalette.borderSubtle;
-  const lightRim = lightPalette.bevelLight;
-  const darkSurface = darkPalette.surface;
-  const darkBorder = darkPalette.borderSubtle;
-  const darkRim = darkPalette.bevelLight;
-
   const outerAnimStyle = useAnimatedStyle(() => {
     const y = activeScrollY.value;
     const shadowOpacity = interpolate(
@@ -115,15 +205,6 @@ export function ConsoleHeader({
       ],
     };
   });
-
-  const panelThemeStyle = useAnimatedStyle(() => {
-    const t = themeProgress.get();
-    return {
-      backgroundColor: interpolateColor(t, [0, 1], [lightSurface, darkSurface]),
-      borderColor: interpolateColor(t, [0, 1], [lightBorder, darkBorder]),
-      borderTopColor: interpolateColor(t, [0, 1], [lightRim, darkRim]),
-    };
-  }, [darkBorder, darkRim, darkSurface, lightBorder, lightRim, lightSurface, themeProgress]);
 
   const innerAnimStyle = useAnimatedStyle(() => {
     if (reducedMotion) {
@@ -192,7 +273,6 @@ export function ConsoleHeader({
   const greetingText = getGreetingTr(new Date().getHours(), lang);
   const completionRatio =
     stats.totalCount > 0 ? Math.min(1, Math.max(0, stats.completedCount / stats.totalCount)) : 0;
-  const progressPercent = `${Math.round(completionRatio * 100)}%` as const;
 
   return (
     <Animated.View
@@ -202,32 +282,36 @@ export function ConsoleHeader({
         outerAnimStyle,
       ]}
     >
-      <Animated.View ref={headerAnchor} collapsable={false} {...ultraSurface(palette.mode, 'card')} testID={settings.liquidGlass ? 'crystal-task-header' : undefined} style={[styles.panel, panelThemeStyle]}>
+      <Animated.View ref={headerAnchor} collapsable={false} {...ultraSurface(palette.mode, 'card')} testID={settings.liquidGlass ? 'crystal-task-header' : undefined} style={[styles.panel, material.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
         <Animated.View style={[styles.inner, innerAnimStyle]}>
           <View style={[styles.topRow, stackedHeader && styles.topRowStacked]}>
-            <Animated.View style={[styles.brandRow, stackedHeader && styles.brandRowStacked, brandAnimStyle]}>
+            <Animated.View style={[styles.brandRow, !stackedHeader && styles.brandRowBeside, brandAnimStyle]}>
               <Pressable
                 ref={mascotAnchor}
                 testID={`list-mascot-${mascotId}-${settings.themeMode}`}
                 accessibilityRole="button"
                 accessibilityLabel={t(`Maskotu değiştir: ${mascotName}`, `Change mascot: ${mascotName}`)}
+                onPressIn={() => { nudgeMascot(); }}
                 onPress={openMascotPicker}
                 style={({ pressed }) => [
                   styles.mascotSlot,
-                  { backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
+                  air ? [styles.bubbleSlot, pressed && styles.bubblePressed] : { backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
                     borderColor: palette.borderSubtle },
                 ]}
               >
-                <View pointerEvents="none" aria-hidden>
-                  <MascotAvatar id={mascotId} size={40} still={!isActive || reducedMotion} />
-                </View>
+                <MascotHop done={stats.completedCount} all={allCompleted} still={!isActive || reducedMotion}>
+                  <MascotAvatar id={mascotId} size={40} pose={mascotPose} />
+                </MascotHop>
+                {/* Açık Hava'da maskot bir sabun baloncuğunun içindedir. */}
+                {air && <View pointerEvents="none" aria-hidden style={[styles.bubble, bubbleLook(BUBBLE)]} />}
               </Pressable>
-              <View style={styles.brandTextWrap}>
+              {/* Dar sütunda ad düğmelerin altına girmez; maskot yeter. */}
+              {narrow && width < 740 ? null : <View style={styles.brandTextWrap}>
                 <View style={styles.brandTitleRow}>
-                  <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
-                    BUTINO
+                  <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }, air && styles.airTitle]}>
+                    {air ? 'Butino' : 'BUTINO'}
                   </Text>
-                  <View style={[styles.syncLed, { backgroundColor: ledColor }]} />
+                  {narrow ? null : <View style={[styles.syncLed, gel.dot, { backgroundColor: gel.tint(ledColor) }]} />}
                 </View>
                 <View style={styles.pulseRow}>
                   {!compactHeader ? (<>
@@ -260,7 +344,7 @@ export function ConsoleHeader({
                     >
                       {compactHeader
                         ? t(`${stats.activeCount} görev`, `${stats.activeCount} ${stats.activeCount === 1 ? 'task' : 'tasks'}`)
-                        : t(`${stats.activeCount} aktif görev`, `${stats.activeCount} active ${stats.activeCount === 1 ? 'task' : 'tasks'}`)}
+                        : t(`${stats.activeCount} açık görev`, `${stats.activeCount} open ${stats.activeCount === 1 ? 'task' : 'tasks'}`)}
                     </Text>
                   ) : (
                     <Text
@@ -268,24 +352,25 @@ export function ConsoleHeader({
                       style={[
                         styles.pulseText,
                         {
-                          color: allCompleted ? palette.success : palette.inkSubtle,
+                          color: allCompleted ? palette.text.success : palette.inkSubtle,
                           fontFamily: FONTS.uiMedium,
                         },
                       ]}
                     >
                       {allCompleted
-                        ? t('Tümü tamamlandı', 'All completed')
-                        : t('Gün temiz', 'Clear day')}
+                        ? t('Tümü tamam', 'All done')
+                        : t('Görev yok', 'No tasks')}
                     </Text>
                   )}
                 </View>
-              </View>
+              </View>}
             </Animated.View>
 
             <View style={[styles.actions, stackedHeader && styles.actionsStacked]}>
               <BevelButton
                 tourAnchor="search"
                 accessibilityLabel={t('Ara ve sırala', 'Search and sort')}
+                accessibilityState={{ expanded: searchOpen }} aria-expanded={searchOpen}
                 active={searchOpen}
                 backgroundColor={searchOpen ? palette.brand.primarySoft : palette.surfaceSecondary}
                 pressedBackgroundColor={
@@ -314,7 +399,7 @@ export function ConsoleHeader({
               </BevelButton>
               <BevelButton
                 tourAnchor="settings"
-                accessibilityLabel={t('Sistem ayarları', 'Settings')}
+                accessibilityLabel={t('Ayarlar', 'Settings')}
                 backgroundColor={palette.surfaceSecondary}
                 pressedBackgroundColor={palette.surfaceInteractive}
                 onPress={onOpenSettings}
@@ -342,42 +427,27 @@ export function ConsoleHeader({
                 now: stats.completedCount,
               }}
               style={[
-                styles.progressTrack,
+                styles.progressTrack, air && [styles.airTrack, material.well],
                 {
                   backgroundColor: palette.bgSecondary,
                   borderColor: palette.borderSubtle,
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: progressPercent,
-                    backgroundColor: allCompleted ? palette.success : palette.brand.primary,
-                  },
-                ]}
-              />
+              <DayProgressFill ratio={completionRatio} motionActive={isActive}
+                color={air ? '#5DBB2A' : allCompleted ? palette.success : palette.brand.primary} />
             </View>
 
             <View style={styles.ratioWrap}>
-              <Text
-                style={[
-                  styles.ratioText,
-                  NUMERIC_TEXT_STYLE,
-                  {
-                    color: allCompleted ? palette.success : palette.ink,
-                    fontFamily: FONTS.numeric,
-                  },
-                ]}
-              >
-                {stats.completedCount}/{stats.totalCount}
-              </Text>
+              <RollingText value={`${stats.completedCount}/${stats.totalCount}`} height={17} still={!isActive}
+                textStyle={[styles.ratioText, NUMERIC_TEXT_STYLE, {
+                  color: allCompleted ? palette.text.success : palette.ink, fontFamily: FONTS.numeric,
+                }]} />
               <Text
                 style={[
                   styles.ratioSuffix,
                   {
-                    color: allCompleted ? palette.success : palette.inkMuted,
+                    color: allCompleted ? palette.text.success : palette.inkMuted,
                     fontFamily: FONTS.uiMedium,
                   },
                 ]}
@@ -433,14 +503,19 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   topRowStacked: { flexDirection: 'column', alignItems: 'stretch' },
-  brandRowStacked: { flex: 0 },
+  // Üst üste dizilince kendi boyunda kalır; `flex: 0` web'de satırı sıfıra indirip adı kartın dışına iterdi.
+  brandRowBeside: { flex: 1 },
   brandRow: {
     minWidth: 0,
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
+  airTitle: { letterSpacing: -0.1, lineHeight: 26 },
+  airTrack: { height: 14, borderRadius: 9999 },
+  bubbleSlot: { width: 50, height: 50, borderRadius: 25, borderColor: 'transparent', ...lightLayer('radial-gradient(circle at 50% 100%, rgba(150, 226, 255, 0.95) 0%, rgba(70, 168, 232, 0.72) 62%, rgba(46, 142, 214, 0.8) 100%)') },
+  bubblePressed: { transform: [{ scale: 0.94 }] },
+  bubble: { position: 'absolute', left: -1, top: -1 },
   mascotSlot: { width: 44, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   brandTextWrap: {
     minWidth: 0,
@@ -461,23 +536,23 @@ const styles = StyleSheet.create({
   },
   pulseText: {
     flexShrink: 1,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     lineHeight: 15,
   },
   pulseSep: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     lineHeight: 15,
   },
   pulseCount: {
     flexShrink: 1,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 15,
   },
   title: {
     fontSize: 21,
-    letterSpacing: 1.2,
+    letterSpacing: tracking(1.2),
     lineHeight: 24,
   },
   syncLed: {
@@ -511,24 +586,26 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 7,
     borderWidth: 1,
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
     overflow: 'hidden',
   },
+  progressLane: { flex: 1, overflow: 'hidden' },
   progressFill: {
     height: '100%',
-    borderRadius: RADIUS.sm,
+    borderRadius: airRadius('key'),
   },
+  progressGlint: { position: 'absolute', top: 0, bottom: 0, left: 0, width: GLINT_WIDTH },
   ratioWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
   ratioText: {
-    fontSize: 11.5,
+    fontSize: 12,
     letterSpacing: 0.2,
   },
   ratioSuffix: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
   },
 });
