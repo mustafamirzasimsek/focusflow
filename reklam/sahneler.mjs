@@ -20,7 +20,7 @@ export default {
     for (let i = 0; i < 60; i++) await p.step((1500 - 1.2 - 3) * 1000 / 60);
     await p.rects('once'); const clip = { x: 55, y: 60, width: 280, height: 500 }; report.clip = clip; p.start('bitis', clip); let k = 0;
     for (let i = 0; i < 90; i++) { await p.step(1000 / 20); if (/Odak turu tamamlandı/.test(await text(p))) { p.mark('bitti'); k = 1; break; } }
-    await p.run(2200); await p.rects('bitti'); await p.stop(); report.ok = k;
+    await p.run(4600); await p.rects("bitti"); await p.stop(); report.ok = k;
   },
   async sayimgezi(open, report) {
     const at = (s) => Date.parse(s), e = [{ id: 'c1', title: 'Kapadokya gezisi', kind: 'event', targetMs: at('2027-01-09T08:00:00+03:00') }, { id: 'c2', title: 'Annemin doğum günü', kind: 'special_day', targetMs: at('2027-02-02T09:00:00+03:00') }, { id: 'c3', title: 'Proje teslimi', kind: 'deadline', targetMs: at('2027-01-15T17:00:00+03:00') }];
