@@ -48,7 +48,10 @@ const events = [
   { id: 'c2', title: 'Fizik finali', kind: 'exam', targetMs: Date.parse('2027-01-08T13:30:00+03:00') },
   { id: 'c3', title: 'Proje teslimi', kind: 'deadline', targetMs: Date.parse('2027-01-15T17:00:00+03:00') },
 ];
-const log = [0, 1, 2].map((i) => ({ id: 'l' + i, mode: 'pomodoro', minutes: 25, todoTitle: ['Matematik finaline çalış', 'Fizik formüllerini tekrar et', 'Matematik finaline çalış'][i], completedAt: now - i * 5400000 - 600000 }));
+// One log line per finished round, so the week's own numbers agree with each other.
+const rounds = [[-6, [25, 25]], [-5, [25, 25, 25]], [-4, [25]], [-3, [25, 25, 25, 25]], [-2, [25, 25]], [-1, [25, 25, 30]], [0, [25, 25, 25]]];
+const log = rounds.flatMap(([o, list]) => list.map((minutes, i) => ({ id: 'l' + o + '-' + i, mode: 'pomodoro', minutes, completedAt: now + o * DAY - (list.length - i) * 2700000,
+  ...[{ todoTitle: 'Matematik finaline çalış', taskId: 't1', category: 'acil' }, { todoTitle: 'Fizik formüllerini tekrar et', taskId: 't2', category: 'genel' }, { todoTitle: 'Topluluk sunumunu bitir', taskId: 't3', category: 'genel' }][(i - o) % 3] }))).sort((a, b) => b.completedAt - a.completedAt);
 const seed = ({ theme = 'klasik', glass = false, timer = null, mascot = 'buti' } = {}) => {
   const p = '@ps1_gorev_karti/';
   const local = {

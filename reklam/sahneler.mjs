@@ -1,6 +1,6 @@
 const TASK = 'Matematik finaline çalış';
 const lit = (p) => p.js(`document.querySelectorAll('[data-testid=precision-dial-active]').length`);
-async function toFocus(p) { await p.tap('Bu görevde Pomodoro'); await p.run(1800); }
+async function toFocus(p) { await p.tap('Odak’a taşı: ' + TASK); await p.run(3000); }
 // 25 minutes pass in `frames` frames; the app's own motion keeps its real speed.
 async function lapse(p, report, label, frames) {
   const left = 1500 - 1.2 - 5; // the last seconds are shown one by one: 00:03, 00:02, 00:01
@@ -10,7 +10,7 @@ async function lapse(p, report, label, frames) {
   for (let i = 0; i < 60; i++) { await p.step(1000 / 3); const n = await lit(p); if (n !== last) { cross.push([frames + i, n]); last = n; } if (await done()) break; }
   report.marks[label + '-cross'] = cross; p.mark('lapse-end');
 }
-const running = (left) => `JSON.stringify({phase:'odak',presetId:'klasik',customDurations:{},cycleCount:2,focusedTodoId:'t1',endTimestamp:Date.now()+${left * 1000},pausedSeconds:null})`;
+const running = (left, phase = 'odak') => `JSON.stringify({phase:'${phase}',presetId:'klasik',customDurations:{},cycleCount:2,focusedTodoId:'t1',endTimestamp:Date.now()+${left * 1000},pausedSeconds:null})`;
 export default {
   async odak(open, report) {
     const p = await open(); await toFocus(p);
@@ -30,12 +30,12 @@ export default {
     await p.rects('sayim'); p.start('sayim'); await p.run(1200); await p.tap('Odaklan', { hold: 8 }); await p.run(1100); await p.tap('Görev seç: ' + TASK, { hold: 8 }); await p.run(1500); await p.stop();
   },
   async liste(open) {
-    let p = await open(); p.start('liste-akis'); await p.run(500); await p.tap('Bu görevde Pomodoro', { hold: 8 }); await p.run(1400); await p.stop();
+    let p = await open(); p.start('liste-akis'); await p.run(500); await p.tap('Odak’a taşı: ' + TASK, { hold: 8 }); await p.run(1400); await p.stop();
     p = await open(); await p.rects('liste'); p.start('liste-tamam'); await p.run(500); await p.tap(TASK, { hold: 7 }); await p.run(1700); await p.rects('liste-son'); await p.stop();
   },
   async profil(open, report) { const p = await open(); await p.run(300); p.start('profil'); p.probe(`[...document.querySelectorAll('[data-testid=weekly-rhythm-bar]')].map(e=>{const r=e.getBoundingClientRect();return[+r.left.toFixed(2),+r.top.toFixed(2),+r.width.toFixed(2),+r.height.toFixed(2)]})`); await p.run(200); await p.tap('Profil sekmesi', { hold: 6 }); await p.run(2600); await p.rects('profil'); await p.stop(); },
   async oyun(open, report) {
-    const p = await open(); await p.tap('Odak sekmesi'); await p.run(900); await p.tap('2048 mola oyununu aç'); await p.run(1200);
+    const p = await open({ path: '/pomodoro', timer: running(299, 'kisa_mola') }); await p.run(1200); await p.tap('2048 mola oyununu aç'); await p.run(1200);
     const board = () => p.js(`Array.from({length:16},(_,i)=>{const e=document.querySelector('[data-testid="2048-cell-'+i+'"]');return e?+(e.textContent||0):0})`);
     const D = { left: [-110, 0], right: [110, 0], up: [0, -110], down: [0, 110] };
     const cell = (l, i, d) => { const o = d === 'down' || d === 'right' ? 3 - i : i; return d === 'left' || d === 'right' ? l * 4 + o : o * 4 + l; };
