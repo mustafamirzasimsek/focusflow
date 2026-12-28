@@ -15,6 +15,10 @@ const steps = async (p, report, clip, label) => {
 };
 export default {
   async tam(open, report) { const p = await open({ theme: 'open-air', dpr: 3 }); await toFocus(p); await steps(p, report, null, 'tam'); },
+  async genis(open, report) {
+    const p = await open({ theme: 'open-air', dpr: 5 }); await toFocus(p); const g = await dial(p); report.g = g;
+    const cx = g.x + g.width / 2, cy = g.y + g.height / 2, clip = { x: Math.round(cx - 118), y: Math.round(cy - 212), width: 236, height: 424 }; report.clip = clip; await steps(p, report, clip, 'genis');
+  },
   async kure(open, report) {
     const p = await open({ theme: 'open-air', dpr: 6 }); await toFocus(p); const g = await dial(p); report.g = g;
     const m = 46, clip = { x: Math.floor(g.x - m), y: Math.floor(g.y - m), width: Math.ceil(g.width + 2 * m), height: Math.ceil(g.height + 2 * m) }; report.clip = clip; await steps(p, report, clip, 'kure');
