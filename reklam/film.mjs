@@ -52,13 +52,13 @@ const events = [
 const rounds = [[-6, [25, 25]], [-5, [25, 25, 25]], [-4, [25]], [-3, [25, 25, 25, 25]], [-2, [25, 25]], [-1, [25, 25, 30]], [0, [25, 25, 25]]];
 const log = rounds.flatMap(([o, list]) => list.map((minutes, i) => ({ id: 'l' + o + '-' + i, mode: 'pomodoro', minutes, completedAt: now + o * DAY - (list.length - i) * 2700000,
   ...[{ todoTitle: 'Matematik finaline çalış', taskId: 't1', category: 'acil' }, { todoTitle: 'Fizik formüllerini tekrar et', taskId: 't2', category: 'genel' }, { todoTitle: 'Topluluk sunumunu bitir', taskId: 't3', category: 'genel' }][(i - o) % 3] }))).sort((a, b) => b.completedAt - a.completedAt);
-const seed = ({ theme = 'klasik', glass = false, timer = null, mascot = 'buti' } = {}) => {
+const seed = ({ theme = 'klasik', glass = false, timer = null, mascot = 'buti', extra = {} } = {}) => {
   const p = '@ps1_gorev_karti/';
   const local = {
     [p + 'todos_v1']: todos, [p + 'seeded_v1']: 1, [p + 'onboarding_v1']: { completed: true, devForceShow: false },
     [p + 'settings_v1']: { themeMode: theme, liquidGlass: glass, crtEnabled: true, hapticsEnabled: true, soundEnabled: false, motionMode: 'smooth', language: 'tr' },
     [p + 'pomodoro_stats_v1']: { dateKey: key(0), completedSessions: 3, totalFocusMinutes: 75 },
-    [p + 'focus_history_v1']: history, [p + 'session_log_v1']: log, '@butino/countdowns_v1': events, '@butino/2048/best_v1': 4820,
+    [p + 'focus_history_v1']: history, [p + 'session_log_v1']: log, '@butino/countdowns_v1': events, '@butino/2048/best_v1': 4820, ...extra,
   };
   const entries = Object.entries(local).map(([k, v]) => [k, JSON.stringify(v)]).concat([['@butino/mascot_v1', mascot]]);
   return `if(!sessionStorage.__s){sessionStorage.__s=1;for(const [k,v] of ${JSON.stringify(entries)})localStorage.setItem(k,v);${timer ? `sessionStorage.setItem('@butino/pomodoro_timer_v1',${timer});` : ''}}`;
